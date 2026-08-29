@@ -6,7 +6,7 @@
  * round-trip. See eventCoalesce `weaponCoalescer` / `armorCoalescer`.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { createDbRefSelect } from './dbRefSelect';
 
 const OPERATION_OPTIONS = [

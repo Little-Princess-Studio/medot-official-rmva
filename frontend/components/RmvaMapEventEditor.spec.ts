@@ -3,9 +3,9 @@ import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RmvaMapEventEditor from './RmvaMapEventEditor.vue';
-import { useProjectStore, type MapEventPageSummary } from '../../../store/useProjectStore';
+import { useProjectStore, type MapEventPageSummary } from '@core/store/useProjectStore';
 
-vi.mock('../../../components/EventLogicEditor.vue', () => ({
+vi.mock('@core/components/EventLogicEditor.vue', () => ({
   default: {
     name: 'EventLogicEditor',
     props: { eventId: { type: String, required: true } },

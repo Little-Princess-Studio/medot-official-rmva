@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import type { FieldSchema } from '../../../../schema/types';
+import type { FieldSchema } from '@core/schema/types';
 
 const props = defineProps<{ field: FieldSchema; modelValue: unknown }>();
 

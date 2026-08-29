@@ -1,5 +1,5 @@
 import { dumpRvdata2 } from './templateBridge';
-import type { RenderLayer } from '../../store/useProjectStore';
+import type { RenderLayer } from '@core/store/useProjectStore';
 import type { ImportedMap, ImportedMapEvent, JsonGraph } from './mapImport';
 
 interface RubyObjectNode extends JsonGraph {

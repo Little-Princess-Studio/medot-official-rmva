@@ -6,7 +6,7 @@
  * boundary regenerates a fresh 129 (see eventCoalesce `changePartyMemberCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_CHANGE_PARTY_MEMBER_NODE_TYPE } from '../database/eventCoalesce';
 import { createDbRefSelect } from './dbRefSelect';
 

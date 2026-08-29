@@ -5,7 +5,7 @@
  * their count determines the retained 302/605 command-run shape.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_SHOP_NODE_TYPE } from '../database/eventCoalesce';
 import { createDbRefSelect } from './dbRefSelect';
 

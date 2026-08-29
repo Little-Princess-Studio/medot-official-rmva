@@ -1,5 +1,5 @@
 import { markRaw } from 'vue';
-import type { MapEvent, MapEventPageSummary, RenderLayer } from '../../store/useProjectStore';
+import type { MapEvent, MapEventPageSummary, RenderLayer } from '@core/store/useProjectStore';
 import { assertNoUnlistedDrop, FIDELITY_MANIFEST as RMVA_FIDELITY_MANIFEST } from './fidelityManifest';
 import { mapEventPageId } from './database/eventConvert';
 

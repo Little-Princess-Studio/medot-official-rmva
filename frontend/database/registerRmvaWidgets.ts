@@ -1,4 +1,4 @@
-import { registerSchemaWidget } from '../../../schema/widgetRegistry';
+import { registerSchemaWidget } from '@core/schema/widgetRegistry';
 import RefEquipsWidget from '../components/widgets/RefEquipsWidget.vue';
 import RmvaAnimationEditorWidget from '../components/widgets/RmvaAnimationEditorWidget.vue';
 import RmvaAnimationWidget from '../components/widgets/RmvaAnimationWidget.vue';

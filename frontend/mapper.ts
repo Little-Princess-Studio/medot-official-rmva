@@ -1,4 +1,4 @@
-import type { DatabaseDocument } from '../../database/models';
+import type { DatabaseDocument } from '@core/database/models';
 
 export const RMVA_TABLE_IDS = [
   'actors',

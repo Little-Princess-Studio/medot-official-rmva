@@ -6,7 +6,7 @@
  * export boundary regenerates a fresh 261 (see eventCoalesce `playMovieCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_PLAY_MOVIE_NODE_TYPE } from '../database/eventCoalesce';
 
 function asString(value: unknown): string {

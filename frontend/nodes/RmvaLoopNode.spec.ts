@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import RmvaLoopNode from './RmvaLoopNode';
 import { RMVA_LOOP_NODE_TYPE, LOOP_BODY_HANDLE } from '../database/eventStructural';
-import { createPluginMetadataReader } from '../../core/jsPluginManifest';
+import { createPluginMetadataReader } from '@core/plugins/core/jsPluginManifest';
 
 const editor = createPluginMetadataReader();
 

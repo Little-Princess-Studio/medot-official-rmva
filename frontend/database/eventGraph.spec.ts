@@ -13,7 +13,7 @@ import { parseCommandTree, flattenCommandTree } from './eventTree';
 import { RICH_COALESCERS } from './eventCoalesce';
 import { STRUCTURAL_COALESCERS } from './eventStructural';
 import type { RmvaEventCommand } from '../eventCommands';
-import type { FlowNode } from '../../../types/event';
+import type { FlowNode } from '@core/types/event';
 
 function cmd(code: number, indent: number, parameters: unknown[] = []): RmvaEventCommand {
   return { code, indent, parameters };

@@ -6,7 +6,7 @@
  * See eventCoalesce `showPictureCoalescer`.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_SHOW_PICTURE_NODE_TYPE } from '../database/eventCoalesce';
 import { createAssetPickerInput } from './assetPickerInput';
 

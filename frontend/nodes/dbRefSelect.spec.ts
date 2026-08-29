@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { useDatabaseStore } from '../../../store/useDatabaseStore';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
 import { createDbRefSelect, createSwitchVarSelect } from './dbRefSelect';
 
 function seedActors(): void {

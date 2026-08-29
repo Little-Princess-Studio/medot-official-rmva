@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { i18n } from '../../../../i18n';
-import { useDatabaseStore } from '../../../../store/useDatabaseStore';
+import { i18n } from '@core/i18n';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
 
 /**
  * Shared reference dropdown for RMVA composite editors. Resolves a numeric id to

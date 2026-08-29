@@ -4,7 +4,7 @@ import { importEventCommands, exportEventCommands, type JsonGraph } from '../eve
 import { marshalEqual } from '../marshalEqual';
 import { RMVA_IF_NODE_TYPE } from './eventStructural';
 import { RMVA_TEXT_NODE_TYPE } from './eventCoalesce';
-import type { FlowNode, FlowEdge } from '../../../types/event';
+import type { FlowNode, FlowEdge } from '@core/types/event';
 
 let nextRubyId = 1;
 function rubyArray(items: unknown[]): JsonGraph {

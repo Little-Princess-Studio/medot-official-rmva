@@ -7,7 +7,7 @@
  * ids). All plain numbers. See eventCoalesce `locationInfoCoalescer`.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_LOCATION_INFO_NODE_TYPE } from '../database/eventCoalesce';
 import { createSwitchVarSelect } from './dbRefSelect';
 

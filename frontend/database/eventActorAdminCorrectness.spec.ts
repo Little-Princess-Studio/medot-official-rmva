@@ -7,7 +7,7 @@ import {
   RMVA_CHANGE_SKILLS_NODE_TYPE,
   RMVA_NAME_INPUT_NODE_TYPE
 } from './eventCoalesce';
-import type { FlowNode } from '../../../types/event';
+import type { FlowNode } from '@core/types/event';
 
 let nextRubyId = 1;
 function rubyArray(items: unknown[]): JsonGraph {

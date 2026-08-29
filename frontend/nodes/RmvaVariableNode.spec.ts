@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import RmvaVariableNode from './RmvaVariableNode';
 import { RMVA_VARIABLE_NODE_TYPE } from '../database/eventCoalesce';
-import { MedotEditorImpl } from '../../core/MedotEditorSDK';
-import type { NodeContext } from '../../types/sdk';
+import { MedotEditorImpl } from '@core/plugins/core/MedotEditorSDK';
+import type { NodeContext } from '@core/plugins/types/sdk';
 
 function sdkFor(params: Record<string, unknown>) {
   const context: NodeContext = { id: 'n1', type: RMVA_VARIABLE_NODE_TYPE, params };

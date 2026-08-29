@@ -1,6 +1,6 @@
 import { readDir, readFile, mkdir, exists } from '@tauri-apps/plugin-fs';
-import { joinPaths, normalizePath } from '../../utils/path';
-import { safeWriteFile } from '../../services/persistence';
+import { joinPaths, normalizePath } from '@core/utils/path';
+import { safeWriteFile } from '@core/services/persistence';
 
 /**
  * Tileset / graphics asset copy for RMVA import.

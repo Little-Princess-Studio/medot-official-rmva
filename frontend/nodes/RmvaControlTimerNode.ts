@@ -7,7 +7,7 @@
  * `controlTimerCoalescer`, which omits the duration for a stop).
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_CONTROL_TIMER_NODE_TYPE } from '../database/eventCoalesce';
 
 const OPERATION_OPTIONS = [

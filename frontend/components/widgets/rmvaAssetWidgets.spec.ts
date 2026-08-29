@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, nextTick, type App, type Component } from 'vue';
 
-import type { FieldSchema } from '../../../../schema/types';
-import { clearSchemaWidgets, getSchemaWidget } from '../../../../schema/widgetRegistry';
-import { useProjectStore } from '../../../../store/useProjectStore';
+import type { FieldSchema } from '@core/schema/types';
+import { clearSchemaWidgets, getSchemaWidget } from '@core/schema/widgetRegistry';
+import { useProjectStore } from '@core/store/useProjectStore';
 import { ensureRmvaDatabaseWidgetsRegistered } from '../../database/registerRmvaWidgets';
 import RmvaAnimationWidget from './RmvaAnimationWidget.vue';
 import RmvaBattlerWidget from './RmvaBattlerWidget.vue';

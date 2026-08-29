@@ -3,7 +3,7 @@ import { commandListToFlow, flowToCommandList } from './eventConvert';
 import { importEventCommands, exportEventCommands, type JsonGraph } from '../eventCommands';
 import { marshalEqual } from '../marshalEqual';
 import { RMVA_WAIT_NODE_TYPE, RMVA_GOLD_NODE_TYPE, RMVA_TRANSFER_NODE_TYPE } from './eventCoalesce';
-import type { FlowNode } from '../../../types/event';
+import type { FlowNode } from '@core/types/event';
 
 let nextRubyId = 1;
 function rubyArray(items: unknown[]): JsonGraph {

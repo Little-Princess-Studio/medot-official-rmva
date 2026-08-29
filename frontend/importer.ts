@@ -1,9 +1,9 @@
 import { parseRvdata2 } from './templateBridge';
-import { validateIntegrity, type IntegrityViolation } from '../../database/integrity';
-import type { DatabaseDocument } from '../../database/models';
-import type { FillProposal } from '../../agent/FillAgent';
-import type { PatchOperation } from '../../store/useDatabaseStore';
-import type { MapEvent, RenderLayer } from '../../store/useProjectStore';
+import { validateIntegrity, type IntegrityViolation } from '@core/database/integrity';
+import type { DatabaseDocument } from '@core/database/models';
+import type { FillProposal } from '@core/agent/FillAgent';
+import type { PatchOperation } from '@core/store/useDatabaseStore';
+import type { MapEvent, RenderLayer } from '@core/store/useProjectStore';
 import { rmvaSchemas } from './schemas/schemas';
 import { mapRmvaDatabase, type RmvaRawTable, type RmvaTableId } from './mapper';
 import { importRmvaMap, type ImportedMap, type JsonGraph } from './mapImport';

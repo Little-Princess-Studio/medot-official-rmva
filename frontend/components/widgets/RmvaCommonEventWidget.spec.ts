@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { computed, createApp, defineComponent, nextTick, provide, type App } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import RmvaCommonEventWidget from './RmvaCommonEventWidget.vue';
-import { ROW_CONTEXT_KEY, type RowContext } from '../../../../schema/rowContext';
-import { createTestI18n } from '../../../../i18n/testing';
-import { useEditorApi } from '../../../../store/editorApi';
+import { ROW_CONTEXT_KEY, type RowContext } from '@core/schema/rowContext';
+import { createTestI18n } from '@core/i18n/testing';
+import { useEditorApi } from '@core/store/editorApi';
 
 const mountedApps: App[] = [];
 const mountedRoots: HTMLElement[] = [];

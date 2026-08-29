@@ -10,7 +10,7 @@
  * these safe fields never corrupts them. See eventCoalesce `changeStatCoalescer`.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 
 const OPERATION_OPTIONS = [
   { label: 'Increase', value: 0 },

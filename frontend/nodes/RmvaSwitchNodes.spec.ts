@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import RmvaSwitchNode from './RmvaSwitchNode';
 import RmvaSelfSwitchNode from './RmvaSelfSwitchNode';
 import { RMVA_SWITCH_NODE_TYPE, RMVA_SELF_SWITCH_NODE_TYPE } from '../database/eventCoalesce';
-import { MedotEditorImpl } from '../../core/MedotEditorSDK';
-import type { NodeContext } from '../../types/sdk';
+import { MedotEditorImpl } from '@core/plugins/core/MedotEditorSDK';
+import type { NodeContext } from '@core/plugins/types/sdk';
 
 function sdkFor(params: Record<string, unknown>, type: string) {
   const context: NodeContext = { id: 'n1', type, params };

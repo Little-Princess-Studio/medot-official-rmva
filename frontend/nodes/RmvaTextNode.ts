@@ -10,7 +10,7 @@
  * Single input (`in`, top) + single output (`out`, bottom) — Show Text is linear.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_TEXT_NODE_TYPE } from '../database/eventCoalesce';
 
 const POSITION_OPTIONS = [

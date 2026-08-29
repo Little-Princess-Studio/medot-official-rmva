@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import RmvaIfNode from './RmvaIfNode';
 import { RMVA_IF_NODE_TYPE, IF_THEN_HANDLE, IF_ELSE_HANDLE } from '../database/eventStructural';
-import { createPluginMetadataReader } from '../../core/jsPluginManifest';
+import { createPluginMetadataReader } from '@core/plugins/core/jsPluginManifest';
 
 const editor = createPluginMetadataReader();
 

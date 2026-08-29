@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { readTextFile, exists } from '@tauri-apps/plugin-fs';
-import { joinPaths, normalizePath } from '../../utils/path';
+import { joinPaths, normalizePath } from '@core/utils/path';
 
 /**
  * Resolve the read-only RTP graphics root for an RMVA source project.

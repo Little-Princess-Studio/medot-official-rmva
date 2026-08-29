@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { afterAll, describe, it } from 'vitest';
-import type { LogicFlow } from '../../../types/event';
+import type { LogicFlow } from '@core/types/event';
 import { exportEventCommands, importEventCommands, type JsonGraph, type RmvaEventCommand } from '../eventCommands';
 import { marshalEqual } from '../marshalEqual';
 import { commandListToFlow, flowToCommandList } from './eventConvert';

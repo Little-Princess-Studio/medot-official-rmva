@@ -6,8 +6,8 @@ import {
   rmvaNodeDefinitions,
   RMVA_NODE_TYPES
 } from './registerRmvaNodes';
-import { createPluginMetadataReader } from '../../core/jsPluginManifest';
-import { usePluginStore } from '../../../store/usePluginStore';
+import { createPluginMetadataReader } from '@core/plugins/core/jsPluginManifest';
+import { usePluginStore } from '@core/store/usePluginStore';
 import type { RmvaEventCommand } from '../eventCommands';
 
 const editor = createPluginMetadataReader();

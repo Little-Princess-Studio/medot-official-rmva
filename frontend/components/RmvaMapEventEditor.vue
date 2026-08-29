@@ -15,8 +15,8 @@
  * conditions/graphics/trigger are shown read-only; page add/remove is deferred.
  */
 import { computed } from 'vue';
-import EventLogicEditor from '../../../components/EventLogicEditor.vue';
-import { useProjectStore, type MapEventPageSummary } from '../../../store/useProjectStore';
+import EventLogicEditor from '@core/components/EventLogicEditor.vue';
+import { useProjectStore, type MapEventPageSummary } from '@core/store/useProjectStore';
 import { parseMapEventPageId } from '../database/eventConvert';
 
 const props = defineProps<{ eventId: string }>();

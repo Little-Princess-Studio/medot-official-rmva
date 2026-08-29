@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties } from 'vue';
-import ZoomablePreview from '../../../components/shared/ZoomablePreview.vue';
-import { useEditorApi, type MapEvent } from '../../../store/editorApi';
-import { useProjectStore, type ToolType } from '../../../store/useProjectStore';
+import ZoomablePreview from '@core/components/shared/ZoomablePreview.vue';
+import { useEditorApi, type MapEvent } from '@core/store/editorApi';
+import { useProjectStore, type ToolType } from '@core/store/useProjectStore';
 import { useRmvaSheets } from '../useRmvaSheets';
 import { drawRmvaTile, globalIdToRmvaTileId } from '../rmvaAutotile';
 import { canPaintTileOnLayer, autoPlaceTile, autoLayerForGlobalId, type AutoWrite } from '../rmvaTileCodec';

@@ -6,7 +6,7 @@
  * eventCoalesce `callCommonEventCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_CALL_COMMON_EVENT_NODE_TYPE } from '../database/eventCoalesce';
 import { createDbRefSelect } from './dbRefSelect';
 

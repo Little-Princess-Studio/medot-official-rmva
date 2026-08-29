@@ -17,8 +17,8 @@
  * two existing functions at the edges preserves the byte-identity guarantee.
  */
 
-import type { LogicFlow } from '../../../types/event';
-import type { EventDefinition, EventMetadata } from '../../../types/eventFile';
+import type { LogicFlow } from '@core/types/event';
+import type { EventDefinition, EventMetadata } from '@core/types/eventFile';
 import type { RmvaEventCommand } from '../eventCommands';
 import { parseCommandTree, flattenCommandTree } from './eventTree';
 import { buildLogicFlow, flattenLogicFlow } from './eventGraph';

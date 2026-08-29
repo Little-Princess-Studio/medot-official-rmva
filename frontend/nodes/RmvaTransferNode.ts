@@ -8,7 +8,7 @@
  * on round-trip; editing here authors a direct destination.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_TRANSFER_NODE_TYPE } from '../database/eventCoalesce';
 
 const FADE_OPTIONS = [

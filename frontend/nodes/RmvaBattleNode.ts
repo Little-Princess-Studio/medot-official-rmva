@@ -15,7 +15,7 @@
  *   out    (source, bottom) — flow after the battle ends (604)
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import {
   RMVA_BATTLE_NODE_TYPE,
   BATTLE_WIN_HANDLE,

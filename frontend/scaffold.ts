@@ -1,10 +1,10 @@
 import { mkdir, readDir, readFile } from '@tauri-apps/plugin-fs';
-import type { GameProject } from '../../store/useProjectStore';
-import { joinPaths, normalizePath } from '../../utils/path';
+import type { GameProject } from '@core/store/useProjectStore';
+import { joinPaths, normalizePath } from '@core/utils/path';
 import { RMVA_COPY_MANIFEST, resolveRmvaSourceRoot } from './copyManifest';
 import type { RmvaCopyManifest } from './copyManifest';
 import { writeRmConf } from './rmConf';
-import { safeWriteFile } from '../../services/persistence';
+import { safeWriteFile } from '@core/services/persistence';
 
 /**
  * Convert a manifest glob (supporting `**`, `*`, `?`) into an anchored RegExp.

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { computed, createApp, defineComponent, nextTick, provide, type App } from 'vue';
-import { ROW_CONTEXT_KEY, type RowContext } from '../../../../schema/rowContext';
-import { useProjectStore } from '../../../../store/useProjectStore';
+import { ROW_CONTEXT_KEY, type RowContext } from '@core/schema/rowContext';
+import { useProjectStore } from '@core/store/useProjectStore';
 import { decodeCell, type RmvaFrame } from '../../database/animationPlayer';
 import RmvaAnimationEditorWidget from './RmvaAnimationEditorWidget.vue';
 

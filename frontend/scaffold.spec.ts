@@ -33,14 +33,14 @@ vi.mock('./rmConf', () => ({
   writeRmConf: rmConfMocks.writeRmConfMock
 }));
 
-vi.mock('../../services/persistence', () => ({
+vi.mock('@core/services/persistence', () => ({
   safeWriteFile: persistenceMocks.safeWriteFileMock
 }));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: coreMocks.invokeMock }));
 
 import { scaffoldRmva } from './scaffold';
-import { normalizePath } from '../../utils/path';
+import { normalizePath } from '@core/utils/path';
 
 interface VirtualEntry {
   name: string;

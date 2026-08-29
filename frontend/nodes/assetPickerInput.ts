@@ -10,7 +10,7 @@
  * (e.g. unit tests with no pinia, or before a project is imported).
  */
 
-import { useProjectStore } from '../../../store/useProjectStore';
+import { useProjectStore } from '@core/store/useProjectStore';
 import { listGraphicNames, resolveGraphicUrl } from '../graphicResolver';
 
 let datalistSeq = 0;

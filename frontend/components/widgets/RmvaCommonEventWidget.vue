@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
-import { i18n } from '../../../../i18n';
-import type { FieldSchema } from '../../../../schema/types';
-import { ROW_CONTEXT_KEY } from '../../../../schema/rowContext';
-import { useEditorApi } from '../../../../store/editorApi';
+import { i18n } from '@core/i18n';
+import type { FieldSchema } from '@core/schema/types';
+import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
+import { useEditorApi } from '@core/store/editorApi';
 import { commonEventId } from '../../database/eventConvert';
 
 const props = defineProps<{ field: FieldSchema; modelValue: unknown }>();

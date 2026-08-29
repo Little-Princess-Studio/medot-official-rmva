@@ -7,7 +7,7 @@
  * (x/y are variable ids). See eventCoalesce `movePictureCoalescer`.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_MOVE_PICTURE_NODE_TYPE } from '../database/eventCoalesce';
 
 function asNumber(value: unknown, fallback: number): number {

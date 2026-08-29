@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, nextTick, type App } from 'vue';
-import type { FieldSchema } from '../../../../schema/types';
-import { useDatabaseStore } from '../../../../store/useDatabaseStore';
+import type { FieldSchema } from '@core/schema/types';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
 import RefEquipsWidget from './RefEquipsWidget.vue';
 
 const mountedApps: App[] = [];

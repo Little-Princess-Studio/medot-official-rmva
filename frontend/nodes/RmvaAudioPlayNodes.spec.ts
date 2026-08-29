@@ -9,8 +9,8 @@ import {
   RMVA_PLAY_ME_NODE_TYPE,
   RMVA_PLAY_SE_NODE_TYPE
 } from '../database/eventCoalesce';
-import { MedotEditorImpl } from '../../core/MedotEditorSDK';
-import type { NodeContext } from '../../types/sdk';
+import { MedotEditorImpl } from '@core/plugins/core/MedotEditorSDK';
+import type { NodeContext } from '@core/plugins/types/sdk';
 
 function sdkFor(params: Record<string, unknown>, type: string) {
   const context: NodeContext = { id: 'n1', type, params };

@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import manifest from './manifest.json';
 import { importRmvaFiles, importRmvaMaps, importRmvaMapGraph, extractEventPages, toStoreMap, toStoreMaps } from './importer';
 import { mapRmvaTable } from './mapper';
-import { useDatabaseStore } from '../../store/useDatabaseStore';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
 
 const tauriMocks = vi.hoisted(() => ({
   invoke: vi.fn()

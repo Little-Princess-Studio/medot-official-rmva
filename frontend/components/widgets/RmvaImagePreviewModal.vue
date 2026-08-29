@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue';
-import { i18n } from '../../../../i18n';
+import { i18n } from '@core/i18n';
 
 /**
  * Shared full-size image preview modal for RMVA asset widgets. Renders a

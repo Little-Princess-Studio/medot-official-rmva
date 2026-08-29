@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { i18n } from '../../../../i18n';
-import { ROW_CONTEXT_KEY } from '../../../../schema/rowContext';
-import type { FieldSchema } from '../../../../schema/types';
-import { readAssetDirectory } from '../../../../services/fsSystem';
-import { useProjectStore } from '../../../../store/useProjectStore';
+import { i18n } from '@core/i18n';
+import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
+import type { FieldSchema } from '@core/schema/types';
+import { readAssetDirectory } from '@core/services/fsSystem';
+import { useProjectStore } from '@core/store/useProjectStore';
 import { resolveGraphicUrl, listGraphicNames } from '../../graphicResolver';
 import {
   CELL_SIZE,

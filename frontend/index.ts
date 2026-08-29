@@ -1,14 +1,14 @@
 import manifestJson from './manifest.json';
-import { pluginRegistry } from '../core/PluginRegistry';
-import { registerProjectOpenHook } from '../core/projectHooks';
-import { useProjectStore } from '../../store/useProjectStore';
-import { normalizePath } from '../../utils/path';
+import { pluginRegistry } from '@core/plugins/core/PluginRegistry';
+import { registerProjectOpenHook } from '@core/plugins/core/projectHooks';
+import { useProjectStore } from '@core/store/useProjectStore';
+import { normalizePath } from '@core/utils/path';
 import { readRmConf } from './readRmConf';
 import { createRmvaEditorComponents } from './editorSurfaces';
 import { ensureRmvaDatabaseWidgetsRegistered } from './database/registerRmvaWidgets';
 import { ensureRmvaEventNodesRegistered, rmvaNodeDefinitions } from './nodes/registerRmvaNodes';
 import { createRmvaCommandHandlers } from './commands';
-import type { PluginManifest } from '../types';
+import type { PluginManifest } from '@core/plugins/types';
 import { scaffoldRmva } from './scaffold';
 
 export { importRmvaFiles, importRmvaProject, RMVA_DATABASE_FILES } from './importer';

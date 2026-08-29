@@ -6,7 +6,7 @@
  * eventCoalesce `singleFlagCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor } from '@core/plugins/types/sdk';
 import { RMVA_CHANGE_PLAYER_FOLLOWERS_NODE_TYPE } from '../database/eventCoalesce';
 import { makeFlagNode } from './waveANodeBuilders';
 

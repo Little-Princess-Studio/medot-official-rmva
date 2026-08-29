@@ -1,6 +1,6 @@
 import { readDir } from '@tauri-apps/plugin-fs';
-import { getFileUrl } from '../../services/fsSystem';
-import { joinPaths, normalizePath } from '../../utils/path';
+import { getFileUrl } from '@core/services/fsSystem';
+import { joinPaths, normalizePath } from '@core/utils/path';
 
 /**
  * Generic RPG Maker VX Ace graphics resolver.

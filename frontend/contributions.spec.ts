@@ -5,14 +5,14 @@ import { mount } from '@vue/test-utils';
 import { manifest, registerRmvaSupportPlugin } from './index';
 import { RmvaMapEditor, RmvaMapEventEditor, RmvaTilesetPalette } from './editorSurfaces';
 import { RMVA_TABLE_IDS } from './mapper';
-import { pluginRegistry } from '../core/PluginRegistry';
-import { PluginLoader } from '../core/PluginLoader';
-import { schemaRegistry } from '../../schema/SchemaRegistry';
-import { loadSchemaCatalog } from '../../schema/schemaCatalog';
-import { usePluginStore } from '../../store/usePluginStore';
-import { i18n } from '../../i18n';
+import { pluginRegistry } from '@core/plugins/core/PluginRegistry';
+import { PluginLoader } from '@core/plugins/core/PluginLoader';
+import { schemaRegistry } from '@core/schema/SchemaRegistry';
+import { loadSchemaCatalog } from '@core/schema/schemaCatalog';
+import { usePluginStore } from '@core/store/usePluginStore';
+import { i18n } from '@core/i18n';
 import { importRmvaProjectCommand, exportRmvaProjectCommand } from './commands';
-import { createProjectFromTemplate, listTemplates } from '../../services/projectTemplate';
+import { createProjectFromTemplate, listTemplates } from '@core/services/projectTemplate';
 import { scaffoldRmva } from './scaffold';
 
 const fsMocks = vi.hoisted(() => ({

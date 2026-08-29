@@ -5,7 +5,7 @@ import {
 } from './commonEventExport';
 import { marshalEqual } from '../marshalEqual';
 import { RMVA_TEXT_NODE_TYPE, RMVA_PLAY_BGM_NODE_TYPE } from './eventCoalesce';
-import type { FlowNode } from '../../../types/event';
+import type { FlowNode } from '@core/types/event';
 import type { JsonGraph } from '../eventCommands';
 
 let nextRubyId = 1;

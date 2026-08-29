@@ -7,7 +7,7 @@
 oParamCoalescer).
  */
 
-import type { MedotPlugin, MedotEditor } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor } from '@core/plugins/types/sdk';
 import { RMVA_RETURN_TO_TITLE_NODE_TYPE } from '../database/eventCoalesce';
 import { makeNoParamNode } from './waveANodeBuilders';
 

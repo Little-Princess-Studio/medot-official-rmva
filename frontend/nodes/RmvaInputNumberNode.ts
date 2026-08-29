@@ -6,7 +6,7 @@
  * regenerates a fresh 103 (see eventCoalesce `inputNumberCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_INPUT_NUMBER_NODE_TYPE } from '../database/eventCoalesce';
 import { createSwitchVarSelect } from './dbRefSelect';
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { i18n } from '../../../../i18n';
-import type { FieldSchema } from '../../../../schema/types';
+import { i18n } from '@core/i18n';
+import type { FieldSchema } from '@core/schema/types';
 import { PARAM_LABEL } from '../../database/rmvaCodes';
 
 const props = defineProps<{ field: FieldSchema; modelValue: unknown }>();

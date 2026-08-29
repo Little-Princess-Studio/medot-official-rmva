@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { MedotEditorImpl } from '../../core/MedotEditorSDK';
-import { inspectJSPluginFactory } from '../../core/jsPluginManifest';
-import type { MedotPluginFactory, NodeContext } from '../../types/sdk';
-import { useDatabaseStore } from '../../../store/useDatabaseStore';
+import { MedotEditorImpl } from '@core/plugins/core/MedotEditorSDK';
+import { inspectJSPluginFactory } from '@core/plugins/core/jsPluginManifest';
+import type { MedotPluginFactory, NodeContext } from '@core/plugins/types/sdk';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
 import RmvaSwitchNode from './RmvaSwitchNode';
 import RmvaVariableNode from './RmvaVariableNode';
 import RmvaChangePartyMemberNode from './RmvaChangePartyMemberNode';

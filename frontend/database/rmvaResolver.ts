@@ -1,4 +1,4 @@
-import { useDatabaseStore } from '../../../store/useDatabaseStore';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
 
 /**
  * Cross-reference resolver for RMVA database widgets: turns numeric ids into the

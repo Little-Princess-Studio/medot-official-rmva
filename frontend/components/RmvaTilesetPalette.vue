@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, type CSSProperties } from 'vue';
-import { useProjectStore } from '../../../store/useProjectStore';
+import { useProjectStore } from '@core/store/useProjectStore';
 import { useRmvaSheets } from '../useRmvaSheets';
 import { drawRmvaTile } from '../rmvaAutotile';
 import {

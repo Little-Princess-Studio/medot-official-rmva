@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { i18n } from '../../../../i18n';
-import type { FieldSchema } from '../../../../schema/types';
+import { i18n } from '@core/i18n';
+import type { FieldSchema } from '@core/schema/types';
 import { DROP_KIND_LABEL } from '../../database/rmvaCodes';
 import { defaultDropItem, dropSpec } from '../../database/rmvaEditDescriptors';
 import { formatDropItem, type RmvaDropItem } from '../../database/rmvaFormatters';

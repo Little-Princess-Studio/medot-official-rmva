@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import FidelityReport from './FidelityReport.vue';
-import { createTestI18n } from '../../../i18n/testing';
+import { createTestI18n } from '@core/i18n/testing';
 import { verifyFidelity, type FidelityResult, type FidelityFileResult } from '../verifier';
 
 function mountReport(result: FidelityResult) {

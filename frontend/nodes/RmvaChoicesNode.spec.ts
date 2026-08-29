@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import RmvaChoicesNode from './RmvaChoicesNode';
 import { RMVA_CHOICES_NODE_TYPE, WHEN_HANDLES, CANCEL_HANDLE } from '../database/eventStructural';
-import { createPluginMetadataReader } from '../../core/jsPluginManifest';
+import { createPluginMetadataReader } from '@core/plugins/core/jsPluginManifest';
 
 const editor = createPluginMetadataReader();
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GameProject } from '../../store/useProjectStore';
+import type { GameProject } from '@core/store/useProjectStore';
 import { isRmvaProject, RMVA_TEMPLATE_ID } from './projectGate';
 
 function project(overrides: Partial<GameProject>): GameProject {

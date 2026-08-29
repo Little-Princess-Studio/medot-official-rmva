@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { FieldSchema } from '../../../../schema/types';
+import type { FieldSchema } from '@core/schema/types';
 import { DAMAGE_TYPE_LABEL } from '../../database/rmvaCodes';
 import { formatDamage, type RmvaDamage } from '../../database/rmvaFormatters';
 import { createRmvaResolver } from '../../database/rmvaResolver';

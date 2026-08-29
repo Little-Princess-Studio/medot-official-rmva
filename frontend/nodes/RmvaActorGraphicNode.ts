@@ -6,7 +6,7 @@
  * strings (no asset browser). See eventCoalesce `actorGraphicCoalescer`.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_ACTOR_GRAPHIC_NODE_TYPE } from '../database/eventCoalesce';
 import { createAssetPickerInput } from './assetPickerInput';
 import { createDbRefSelect } from './dbRefSelect';

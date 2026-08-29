@@ -7,7 +7,7 @@
  * `setVehicleLocationCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_SET_VEHICLE_LOCATION_NODE_TYPE } from '../database/eventCoalesce';
 
 const VEHICLE_OPTIONS = [

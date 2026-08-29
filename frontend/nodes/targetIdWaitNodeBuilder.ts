@@ -5,7 +5,7 @@
  * the retained origin command (see eventCoalesce `targetIdWaitCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { createDbRefSelect } from './dbRefSelect';
 
 const TARGET_OPTIONS = [

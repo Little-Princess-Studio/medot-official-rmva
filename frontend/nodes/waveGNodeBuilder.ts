@@ -1,4 +1,4 @@
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { createAssetPickerInput } from './assetPickerInput';
 import { createDbRefSelect } from './dbRefSelect';
 

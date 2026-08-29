@@ -14,7 +14,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   readDir: fsMocks.readDir
 }));
 
-vi.mock('../../services/fsSystem', () => ({
+vi.mock('@core/services/fsSystem', () => ({
   // Deterministic, inspectable URL bridge for assertions.
   getFileUrl: (absPath: string) => `asset://localhost/${absPath}`
 }));

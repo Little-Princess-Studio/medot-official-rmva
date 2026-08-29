@@ -6,7 +6,7 @@ import {
   BATTLE_ESCAPE_HANDLE,
   BATTLE_LOSE_HANDLE
 } from '../database/eventStructural';
-import { createPluginMetadataReader } from '../../core/jsPluginManifest';
+import { createPluginMetadataReader } from '@core/plugins/core/jsPluginManifest';
 
 const editor = createPluginMetadataReader();
 

@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, watch, type Ref, type ComputedRef } from 'vue';
-import { useProjectStore } from '../../store/useProjectStore';
-import { useDatabaseStore } from '../../store/useDatabaseStore';
+import { useProjectStore } from '@core/store/useProjectStore';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
 import { buildTilesetImageIndex, resolveTilesetSheetUrls } from './tilesetResolver';
 
 // Stable empty-result reference for the tilesetNames computed. Returning the SAME

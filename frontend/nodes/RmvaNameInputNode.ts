@@ -5,7 +5,7 @@
  * `[actorId, maxChars]`, both plain numbers. See eventCoalesce `nameInputCoalescer`.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_NAME_INPUT_NODE_TYPE } from '../database/eventCoalesce';
 import { createDbRefSelect } from './dbRefSelect';
 

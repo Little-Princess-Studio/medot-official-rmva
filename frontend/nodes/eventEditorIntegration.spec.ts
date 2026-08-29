@@ -3,11 +3,11 @@ import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import PluginNodeHost from '../../../components/nodes/PluginNodeHost.vue';
+import PluginNodeHost from '@core/components/nodes/PluginNodeHost.vue';
 import { ensureRmvaEventNodesRegistered } from '../nodes/registerRmvaNodes';
 import { commandListToFlow } from '../database/eventConvert';
 import { importEventCommands, type JsonGraph } from '../eventCommands';
-import { i18n } from '../../../i18n';
+import { i18n } from '@core/i18n';
 
 // PluginNodeHost imports Handle/Position from @vue-flow/core, which needs Vue Flow
 // provider context to mount. Stub them to plain elements so we can exercise the

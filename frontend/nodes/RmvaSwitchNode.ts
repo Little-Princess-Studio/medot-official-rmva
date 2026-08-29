@@ -8,7 +8,7 @@
  * round-trip byte-identically.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_SWITCH_NODE_TYPE } from '../database/eventCoalesce';
 import { createSwitchVarSelect } from './dbRefSelect';
 

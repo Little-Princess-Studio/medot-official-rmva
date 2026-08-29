@@ -16,7 +16,7 @@
  *   out  (source, bottom) — flow after the branch ends
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_IF_NODE_TYPE, IF_THEN_HANDLE, IF_ELSE_HANDLE } from '../database/eventStructural';
 
 function asString(value: unknown): string {

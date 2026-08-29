@@ -3,8 +3,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { nextTick, ref, type Ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RmvaMapEditor from './RmvaMapEditor.vue';
-import type { EditorApi, EditorLayer, MapEvent, ToolType } from '../../../store/editorApi';
-import { useProjectStore } from '../../../store/useProjectStore';
+import type { EditorApi, EditorLayer, MapEvent, ToolType } from '@core/store/editorApi';
+import { useProjectStore } from '@core/store/useProjectStore';
 
 const editorApiMocks = vi.hoisted(() => ({
   useEditorApi: vi.fn()
@@ -15,11 +15,11 @@ const fsMocks = vi.hoisted(() => ({
   getFileUrl: vi.fn((path: string) => `asset://${path}`)
 }));
 
-vi.mock('../../../store/editorApi', () => ({
+vi.mock('@core/store/editorApi', () => ({
   useEditorApi: editorApiMocks.useEditorApi
 }));
 
-vi.mock('../../../services/fsSystem', () => ({
+vi.mock('@core/services/fsSystem', () => ({
   readAssetDirectory: fsMocks.readAssetDirectory,
   getFileUrl: fsMocks.getFileUrl
 }));
@@ -29,7 +29,7 @@ vi.mock('../../../services/fsSystem', () => ({
 // (panning). If the canvas does not stopPropagation, this handler runs — the
 // regression test asserts it does NOT when painting starts on the canvas.
 const panHandler = vi.hoisted(() => ({ onViewportPointerDown: vi.fn() }));
-vi.mock('../../../components/shared/ZoomablePreview.vue', () => ({
+vi.mock('@core/components/shared/ZoomablePreview.vue', () => ({
   default: {
     name: 'ZoomablePreview',
     setup() {

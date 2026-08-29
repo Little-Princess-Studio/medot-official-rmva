@@ -8,7 +8,7 @@
  * preserved on round-trip but editing here authors a constant amount.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_GOLD_NODE_TYPE } from '../database/eventCoalesce';
 
 const OPERATION_OPTIONS = [

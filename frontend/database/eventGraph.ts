@@ -22,7 +22,7 @@
  * and builds on top of this layer without changing the round-trip foundation.
  */
 
-import type { LogicFlow, FlowNode, FlowEdge } from '../../../types/event';
+import type { LogicFlow, FlowNode, FlowEdge } from '@core/types/event';
 import type { RmvaEventCommand } from '../eventCommands';
 import type { CommandTree, CommandTreeNode } from './eventTree';
 import { coalescerMap, type RichCoalescer } from './eventCoalesce';

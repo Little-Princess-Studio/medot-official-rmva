@@ -6,7 +6,7 @@
  * boundary regenerates a fresh 104 (see eventCoalesce `selectItemCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_SELECT_ITEM_NODE_TYPE } from '../database/eventCoalesce';
 import { createSwitchVarSelect } from './dbRefSelect';
 

@@ -6,10 +6,10 @@
  * always-on registration). Called from the rmva plugin entry (`index.ts`).
  */
 
-import type { MedotPluginFactory } from '../../types/sdk';
-import type { NodeDefinition } from '../../types';
-import { usePluginStore } from '../../../store/usePluginStore';
-import { inspectJSPluginFactory } from '../../core/jsPluginManifest';
+import type { MedotPluginFactory } from '@core/plugins/types/sdk';
+import type { NodeDefinition } from '@core/plugins/types';
+import { usePluginStore } from '@core/store/usePluginStore';
+import { inspectJSPluginFactory } from '@core/plugins/core/jsPluginManifest';
 import RmvaCommandNode, { RMVA_COMMAND_NODE_TYPE } from './RmvaCommandNode';
 import RmvaTextNode from './RmvaTextNode';
 import RmvaCommentNode from './RmvaCommentNode';

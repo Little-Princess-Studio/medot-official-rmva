@@ -4,7 +4,7 @@
  * while presenting readable `"id: name"` options when data is available.
  */
 
-import { useDatabaseStore } from '../../../store/useDatabaseStore';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
 
 let datalistSeq = 0;
 

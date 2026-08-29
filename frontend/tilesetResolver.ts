@@ -1,6 +1,6 @@
 import { readDir } from '@tauri-apps/plugin-fs';
-import { getFileUrl } from '../../services/fsSystem';
-import { joinPaths, normalizePath } from '../../utils/path';
+import { getFileUrl } from '@core/services/fsSystem';
+import { joinPaths, normalizePath } from '@core/utils/path';
 
 /**
  * Resolve RPG Maker VX Ace tileset image names to loadable asset URLs.

@@ -1,5 +1,5 @@
-import { loadProjectJson } from '../../services/fsSystem';
-import { joinPaths, normalizePath } from '../../utils/path';
+import { loadProjectJson } from '@core/services/fsSystem';
+import { joinPaths, normalizePath } from '@core/utils/path';
 
 /**
  * Reader counterpart to {@link import('./rmConf').writeRmConf}. The scaffolder

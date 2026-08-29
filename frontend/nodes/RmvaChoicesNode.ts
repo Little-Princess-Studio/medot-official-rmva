@@ -16,7 +16,7 @@
  *   out    (source, bottom) — flow after the choices end (404)
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_CHOICES_NODE_TYPE, WHEN_HANDLES, CANCEL_HANDLE } from '../database/eventStructural';
 
 function asStringArray(value: unknown): string[] {

@@ -5,7 +5,7 @@
 // is `GameProject.templateId === 'rmva'`, written by `scaffoldRmva` (T3/T9) and
 // persisted in `editor_project.json`, so it survives close/reopen.
 
-import type { GameProject } from '../../store/useProjectStore';
+import type { GameProject } from '@core/store/useProjectStore';
 
 /** Canonical template id for RPG Maker VX Ace projects. */
 export const RMVA_TEMPLATE_ID = 'rmva';

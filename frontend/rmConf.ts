@@ -1,6 +1,6 @@
 import { mkdir } from '@tauri-apps/plugin-fs';
-import { joinPaths, normalizePath } from '../../utils/path';
-import { safeWriteFile } from '../../services/persistence';
+import { joinPaths, normalizePath } from '@core/utils/path';
+import { safeWriteFile } from '@core/services/persistence';
 
 export interface WriteRmConfOptions {
   rtpPath?: string;

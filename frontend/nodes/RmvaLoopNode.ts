@@ -13,7 +13,7 @@
  *   out      (source, bottom) — flow after the loop is broken (113 Break Loop)
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_LOOP_NODE_TYPE, LOOP_BODY_HANDLE } from '../database/eventStructural';
 
 export default function RmvaLoopNode(_editor: MedotEditor): MedotPlugin {

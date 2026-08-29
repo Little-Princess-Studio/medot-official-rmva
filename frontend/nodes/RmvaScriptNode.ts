@@ -1,6 +1,6 @@
 /** RMVA rich node: Script (RGSS 355 with pre-grouped 655 continuation rows). */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_SCRIPT_NODE_TYPE } from '../database/eventCoalesce';
 
 function asString(value: unknown): string {

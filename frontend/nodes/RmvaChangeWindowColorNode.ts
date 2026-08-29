@@ -7,7 +7,7 @@
  * overwriting only those channels (see eventCoalesce `changeWindowColorCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_CHANGE_WINDOW_COLOR_NODE_TYPE } from '../database/eventCoalesce';
 
 function asNumber(value: unknown, fallback: number): number {

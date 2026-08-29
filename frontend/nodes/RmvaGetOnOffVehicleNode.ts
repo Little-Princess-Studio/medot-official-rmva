@@ -6,7 +6,7 @@
  * eventCoalesce `noParamCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor } from '@core/plugins/types/sdk';
 import { RMVA_GET_ON_OFF_VEHICLE_NODE_TYPE } from '../database/eventCoalesce';
 import { makeNoParamNode } from './waveANodeBuilders';
 

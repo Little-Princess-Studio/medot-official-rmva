@@ -6,7 +6,7 @@
  * eventCoalesce `noParamCoalescer`).
  */
 
-import type { MedotPlugin, MedotEditor } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor } from '@core/plugins/types/sdk';
 import { RMVA_FADEOUT_SCREEN_NODE_TYPE } from '../database/eventCoalesce';
 import { makeNoParamNode } from './waveANodeBuilders';
 

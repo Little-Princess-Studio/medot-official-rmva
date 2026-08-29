@@ -5,7 +5,7 @@
  * via the retained origin command.
  */
 
-import type { MedotPlugin, MedotEditor } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor } from '@core/plugins/types/sdk';
 import { RMVA_CHANGE_NAME_NODE_TYPE } from '../database/eventCoalesce';
 import { makeActorValueNode } from './actorValueNodeBuilder';
 

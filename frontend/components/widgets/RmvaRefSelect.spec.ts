@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, nextTick, type App } from 'vue';
-import { useDatabaseStore } from '../../../../store/useDatabaseStore';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
 import RmvaRefSelect from './RmvaRefSelect.vue';
 
 const mountedApps: App[] = [];

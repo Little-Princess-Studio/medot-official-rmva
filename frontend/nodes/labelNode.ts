@@ -4,7 +4,7 @@
  * `jumpCoalescer`.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';

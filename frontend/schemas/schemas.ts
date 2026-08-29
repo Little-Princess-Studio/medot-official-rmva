@@ -1,4 +1,4 @@
-import type { TableSchema } from '../../../schema/types';
+import type { TableSchema } from '@core/schema/types';
 
 export const actorSchema: TableSchema = {
   id: 'actors',

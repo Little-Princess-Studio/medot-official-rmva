@@ -10,7 +10,7 @@
  * Single input (`in`, top) + single output (`out`, bottom) — Comment is linear.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { RMVA_COMMENT_NODE_TYPE } from '../database/eventCoalesce';
 
 function asString(value: unknown): string {

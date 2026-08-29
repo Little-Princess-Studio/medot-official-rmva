@@ -21,7 +21,7 @@
  * table graph (from `parse_rvdata2`) and the fs glue around `dump_rvdata2`.
  */
 
-import type { EventDefinition } from '../../../types/eventFile';
+import type { EventDefinition } from '@core/types/eventFile';
 import {
   importEventCommands,
   exportEventCommands,

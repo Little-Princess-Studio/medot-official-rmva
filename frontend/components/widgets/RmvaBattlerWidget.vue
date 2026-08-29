@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { i18n } from '../../../../i18n';
-import type { FieldSchema } from '../../../../schema/types';
-import { useProjectStore } from '../../../../store/useProjectStore';
+import { i18n } from '@core/i18n';
+import type { FieldSchema } from '@core/schema/types';
+import { useProjectStore } from '@core/store/useProjectStore';
 import { listGraphicNames, resolveGraphicUrl } from '../../graphicResolver';
 import RmvaImagePreviewModal from './RmvaImagePreviewModal.vue';
 import { useImagePreview } from './useImagePreview';

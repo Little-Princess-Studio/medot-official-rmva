@@ -2,10 +2,10 @@ import { createPinia, setActivePinia } from 'pinia';
 import { computed, createApp, defineComponent, nextTick, provide, type App, type Component } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ROW_CONTEXT_KEY, type RowContext } from '../../../../schema/rowContext';
-import type { FieldSchema } from '../../../../schema/types';
-import { clearSchemaWidgets, getSchemaWidget } from '../../../../schema/widgetRegistry';
-import { useProjectStore } from '../../../../store/useProjectStore';
+import { ROW_CONTEXT_KEY, type RowContext } from '@core/schema/rowContext';
+import type { FieldSchema } from '@core/schema/types';
+import { clearSchemaWidgets, getSchemaWidget } from '@core/schema/widgetRegistry';
+import { useProjectStore } from '@core/store/useProjectStore';
 import { ensureRmvaDatabaseWidgetsRegistered } from '../../database/registerRmvaWidgets';
 import RmvaCharacterWidget from './RmvaCharacterWidget.vue';
 import RmvaFaceWidget from './RmvaFaceWidget.vue';

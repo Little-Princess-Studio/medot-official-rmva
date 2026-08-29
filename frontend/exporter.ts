@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { DatabaseDocument } from '../../database/models';
+import type { DatabaseDocument } from '@core/database/models';
 import { patchComplexFields } from './database/dbComplexExport';
 import { patchTableGraph } from './database/dbTableExport';
 import type { ImportedRmvaMap } from './importer';

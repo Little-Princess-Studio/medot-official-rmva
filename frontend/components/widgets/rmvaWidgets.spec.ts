@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, nextTick, type App, type Component } from 'vue';
 
-import type { FieldSchema } from '../../../../schema/types';
-import { clearSchemaWidgets, getSchemaWidget } from '../../../../schema/widgetRegistry';
-import { useDatabaseStore } from '../../../../store/useDatabaseStore';
+import type { FieldSchema } from '@core/schema/types';
+import { clearSchemaWidgets, getSchemaWidget } from '@core/schema/widgetRegistry';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
 import { registerRmvaSupportPlugin } from '../../index';
 import { ensureRmvaDatabaseWidgetsRegistered } from '../../database/registerRmvaWidgets';
 import RmvaDamageWidget from './RmvaDamageWidget.vue';
@@ -21,9 +21,9 @@ import RmvaToneWidget from './RmvaToneWidget.vue';
 import RmvaTroopMembersWidget from './RmvaTroopMembersWidget.vue';
 import RmvaTroopPagesWidget from './RmvaTroopPagesWidget.vue';
 import RmvaVehicleWidget from './RmvaVehicleWidget.vue';
-import { pluginRegistry } from '../../../core/PluginRegistry';
-import { schemaRegistry } from '../../../../schema/SchemaRegistry';
-import SchemaForm from '../../../../components/schema/SchemaForm.vue';
+import { pluginRegistry } from '@core/plugins/core/PluginRegistry';
+import { schemaRegistry } from '@core/schema/SchemaRegistry';
+import SchemaForm from '@core/components/schema/SchemaForm.vue';
 import { rmvaSchemas } from '../../schemas/schemas';
 
 const mountedApps: App[] = [];

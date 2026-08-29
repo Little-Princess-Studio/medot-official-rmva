@@ -13,7 +13,7 @@
  * (read/write the `.event.json` files) around these functions.
  */
 
-import type { EventDefinition } from '../../../types/eventFile';
+import type { EventDefinition } from '@core/types/eventFile';
 import {
   importEventCommands,
   exportEventCommands,

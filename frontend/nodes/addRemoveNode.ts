@@ -9,7 +9,7 @@
  * `actorAddRemoveCoalescer`.
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import { createDbRefSelect } from './dbRefSelect';
 
 function asNumber(value: unknown, fallback: number): number {

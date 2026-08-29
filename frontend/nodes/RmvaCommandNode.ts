@@ -14,7 +14,7 @@
  *   body (source, right)  — nested block (for openers like 111/102/112/301)
  */
 
-import type { MedotPlugin, MedotEditor, NodeContext } from '../../types/sdk';
+import type { MedotPlugin, MedotEditor, NodeContext } from '@core/plugins/types/sdk';
 import type { RmvaEventCommand } from '../eventCommands';
 import { eventCommandLabel } from '../database/eventCommandLabels';
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp, nextTick, type App } from 'vue';
-import type { FieldSchema } from '../../../../schema/types';
+import type { FieldSchema } from '@core/schema/types';
 import RmvaTermsWidget from './RmvaTermsWidget.vue';
 
 const mountedApps: App[] = [];
