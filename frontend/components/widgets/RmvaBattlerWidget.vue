@@ -1,0 +1,299 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { i18n } from '../../../../i18n';
+import type { FieldSchema } from '../../../../schema/types';
+import { useProjectStore } from '../../../../store/useProjectStore';
+import { listGraphicNames, resolveGraphicUrl } from '../../graphicResolver';
+import RmvaImagePreviewModal from './RmvaImagePreviewModal.vue';
+import { useImagePreview } from './useImagePreview';
+
+/**
+ * Picker + preview for a battler graphic name (RPG::Enemy#@battler_name and
+ * RPG::System#@battler_name). Battlers are single full images in
+ * `Graphics/Battlers/<name>.png` (variable size, not a sprite sheet), so this
+ * shows the whole image scaled to fit, with a name picker and a right-click
+ * full-size modal — mirroring the animation widget. NOTE: RPG::Actor has no
+ * battler graphic in VX Ace (front-view battle), so actors never use this.
+ */
+const props = defineProps<{ field: FieldSchema; modelValue: unknown }>();
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', v: string): void;
+}>();
+
+const $t = i18n.global.t;
+const store = useProjectStore();
+const preview = useImagePreview();
+
+const pickerOpen = ref(false);
+const previewUrl = ref('');
+const names = ref<string[]>([]);
+let resolveGeneration = 0;
+let namesGeneration = 0;
+
+const graphicsDir = computed<string>(() => store.project.assetConfig.tilesetsDir);
+const rtpPath = computed<string | undefined>(() => store.project.rtpPath);
+const battlerName = computed<string>(() => (typeof props.modelValue === 'string' ? props.modelValue : ''));
+
+const loadNames = async (): Promise<void> => {
+  const generation = namesGeneration + 1;
+  namesGeneration = generation;
+  const nextNames = await listGraphicNames('Battlers', graphicsDir.value, rtpPath.value);
+  if (generation !== namesGeneration) return;
+  names.value = nextNames;
+};
+
+const resolvePreview = async (): Promise<void> => {
+  const generation = resolveGeneration + 1;
+  resolveGeneration = generation;
+  if (battlerName.value.length === 0) {
+    previewUrl.value = '';
+    return;
+  }
+  const url = await resolveGraphicUrl(battlerName.value, 'Battlers', graphicsDir.value, rtpPath.value);
+  if (generation !== resolveGeneration) return;
+  previewUrl.value = url ?? '';
+};
+
+const togglePicker = async (): Promise<void> => {
+  pickerOpen.value = !pickerOpen.value;
+  if (pickerOpen.value) await loadNames();
+};
+
+const closePicker = (): void => {
+  pickerOpen.value = false;
+};
+
+const openFullSize = (): void => {
+  preview.open(previewUrl.value, battlerName.value);
+};
+
+const chooseName = (name: string): void => {
+  emit('update:modelValue', name);
+  pickerOpen.value = false;
+};
+
+watch([battlerName, graphicsDir, rtpPath], () => {
+  void resolvePreview();
+}, { immediate: true });
+
+watch([graphicsDir, rtpPath], () => {
+  void loadNames();
+}, { immediate: true });
+</script>
+
+<template>
+  <div
+    class="rmva-battler-widget"
+    :data-field="field.name"
+    @keydown.esc.stop.prevent="closePicker"
+  >
+    <button
+      type="button"
+      class="rmva-battler-widget__trigger"
+      :aria-expanded="pickerOpen"
+      :aria-label="$t('schemaWidgets.assets.chooseBattler')"
+      @click="togglePicker"
+    >
+      <span
+        class="rmva-battler-widget__preview"
+        :title="$t('schemaWidgets.assets.viewFullSize')"
+        @contextmenu.prevent.stop="openFullSize"
+      >
+        <img
+          v-if="previewUrl"
+          :src="previewUrl"
+          :alt="battlerName"
+        >
+        <span
+          v-else
+          class="rmva-battler-widget__empty"
+        >{{ $t('common.none') }}</span>
+      </span>
+      <span
+        class="rmva-battler-widget__name"
+        :class="{ 'rmva-battler-widget__name--empty': !battlerName }"
+      >
+        {{ battlerName || $t('common.none') }}
+      </span>
+      <span
+        class="rmva-battler-widget__change"
+        aria-hidden="true"
+      >{{ $t('schemaWidgets.assets.change') }}</span>
+    </button>
+
+    <div
+      v-if="pickerOpen"
+      class="rmva-battler-widget__picker"
+      role="dialog"
+      :aria-label="$t('schemaWidgets.assets.battlerPickerTitle')"
+    >
+      <button
+        type="button"
+        class="rmva-battler-widget__picker-option rmva-battler-widget__picker-option--none"
+        @click="chooseName('')"
+      >
+        {{ $t('common.none') }}
+      </button>
+      <button
+        v-for="name in names"
+        :key="name"
+        type="button"
+        class="rmva-battler-widget__picker-option"
+        :class="{ 'rmva-battler-widget__picker-option--selected': battlerName === name }"
+        @click="chooseName(name)"
+      >
+        {{ name }}
+      </button>
+      <p
+        v-if="names.length === 0"
+        class="rmva-battler-widget__picker-empty"
+      >
+        {{ $t('schemaWidgets.assets.noGraphicsFound') }}
+      </p>
+    </div>
+
+    <RmvaImagePreviewModal
+      :open="preview.isOpen.value"
+      :src="preview.src.value"
+      :alt="preview.alt.value"
+      @close="preview.close"
+    />
+  </div>
+</template>
+
+<style scoped>
+.rmva-battler-widget {
+  position: relative;
+  display: inline-grid;
+  color: #e6edf3;
+  font-size: 13px;
+}
+
+.rmva-battler-widget__trigger {
+  display: grid;
+  width: min(240px, 100%);
+  gap: 8px;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  background: #161b22;
+  color: #e6edf3;
+  padding: 8px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.rmva-battler-widget__trigger:hover,
+.rmva-battler-widget__trigger:focus-visible {
+  border-color: #58a6ff;
+  background: #21262d;
+  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+}
+
+.rmva-battler-widget__trigger:hover .rmva-battler-widget__preview,
+.rmva-battler-widget__trigger:focus-visible .rmva-battler-widget__preview {
+  border-color: rgba(88, 166, 255, 0.7);
+}
+
+.rmva-battler-widget__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  background: #0d1117;
+  overflow: hidden;
+}
+
+.rmva-battler-widget__preview:has(img) {
+  cursor: zoom-in;
+}
+
+.rmva-battler-widget__preview img {
+  display: block;
+  max-width: 224px;
+  max-height: 200px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.rmva-battler-widget__empty,
+.rmva-battler-widget__picker-empty {
+  color: #8b949e;
+  font-size: 13px;
+  font-style: italic;
+}
+
+.rmva-battler-widget__name {
+  overflow: hidden;
+  color: #e6edf3;
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rmva-battler-widget__name--empty {
+  color: #8b949e;
+  font-style: italic;
+}
+
+.rmva-battler-widget__change {
+  justify-self: start;
+  border: 1px solid rgba(88, 166, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(88, 166, 255, 0.12);
+  color: #58a6ff;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.rmva-battler-widget__picker {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  display: grid;
+  width: min(280px, 84vw);
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  background: #161b22;
+  box-shadow: 0 18px 48px rgba(1, 4, 9, 0.5);
+  padding: 6px;
+}
+
+.rmva-battler-widget__picker-option {
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #e6edf3;
+  padding: 8px 10px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+
+.rmva-battler-widget__picker-option:hover,
+.rmva-battler-widget__picker-option:focus-visible,
+.rmva-battler-widget__picker-option--selected {
+  background: rgba(88, 166, 255, 0.12);
+  color: #58a6ff;
+}
+
+.rmva-battler-widget__picker-option--none {
+  color: #8b949e;
+  font-style: italic;
+}
+
+.rmva-battler-widget__picker-empty {
+  margin: 6px 10px;
+}
+</style>

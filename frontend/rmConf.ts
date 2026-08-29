@@ -1,0 +1,39 @@
+import { mkdir } from '@tauri-apps/plugin-fs';
+import { joinPaths, normalizePath } from '../../utils/path';
+import { safeWriteFile } from '../../services/persistence';
+
+export interface WriteRmConfOptions {
+  rtpPath?: string;
+}
+
+interface RmConfDocument {
+  rtp_path: string;
+  legacy_mode: boolean;
+  legacy_mode_width: number;
+  legacy_mode_height: number;
+  project_path: string;
+  cn_ver_rmva: boolean;
+}
+
+export async function writeRmConf(targetPath: string, opts?: WriteRmConfOptions): Promise<void> {
+  const normalizedTargetPath = normalizePath(targetPath);
+  const projectPath = normalizePath(joinPaths(normalizedTargetPath, 'RMProject'));
+  const rmConf: RmConfDocument = {
+    rtp_path: opts?.rtpPath ?? '',
+    legacy_mode: false,
+    legacy_mode_width: 640,
+    legacy_mode_height: 480,
+    project_path: projectPath,
+    cn_ver_rmva: false
+  };
+
+  await mkdir(joinPaths(projectPath, 'Data'), { recursive: true });
+  await mkdir(joinPaths(projectPath, 'Graphics'), { recursive: true });
+  await mkdir(joinPaths(projectPath, 'Audio'), { recursive: true });
+
+  await safeWriteFile(
+    joinPaths(normalizedTargetPath, 'rm_conf.json'),
+    JSON.stringify(rmConf, null, 2),
+    normalizedTargetPath
+  );
+}

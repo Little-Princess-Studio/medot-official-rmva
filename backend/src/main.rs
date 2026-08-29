@@ -1,0 +1,247 @@
+//! RMVA template process.
+//!
+//! Runs the mruby/rvdata2 bridge OUT OF PROCESS so the editor never links
+//! mruby. Protocol and rationale: `docs/plans/template-process-rpc.md`.
+//!
+//! The wire types are re-declared here instead of shared with the editor crate
+//! on purpose: the contract is the JSON shape (a third-party template may be
+//! written in any language), and depending on the editor crate would drag
+//! Tauri into this binary.
+
+use std::path::Path;
+
+use futures_util::{SinkExt, StreamExt};
+use medot_template_rmva::{dump_rvdata2_to_staged_file, parse_rvdata2};
+use serde::{Deserialize, Serialize};
+use tokio_tungstenite::tungstenite::Message as WsMessage;
+
+const TEMPLATE_ID: &str = "rmva";
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum Message {
+    #[serde(rename_all = "camelCase")]
+    Register {
+        template_id: String,
+        commands: Vec<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Call {
+        id: u64,
+        method: String,
+        params: serde_json::Value,
+    },
+    #[serde(rename_all = "camelCase")]
+    Result(CallResult),
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CallResult {
+    id: u64,
+    ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    value: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<RpcError>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RpcError {
+    code: String,
+    cause: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ParseParams {
+    path: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SerializeParams {
+    /// Staging path chosen by the EDITOR. The template only fills it with
+    /// bytes; committing it over the real file stays on the editor side, so the
+    /// atomic rollback contract never crosses the process boundary.
+    temp_path: String,
+    destination: String,
+    json_graph: serde_json::Value,
+}
+
+fn rpc_error(code: &str, cause: impl Into<String>) -> RpcError {
+    RpcError {
+        code: code.to_string(),
+        cause: cause.into(),
+    }
+}
+
+fn dispatch(method: &str, params: serde_json::Value) -> Result<serde_json::Value, RpcError> {
+    match method {
+        "parse_rvdata2" => {
+            let params: ParseParams = serde_json::from_value(params)
+                .map_err(|error| rpc_error("invalid_params", error.to_string()))?;
+            parse_rvdata2(&params.path).map_err(|cause| rpc_error("parse_failed", cause))
+        }
+        "dump_rvdata2_serialize" => {
+            let params: SerializeParams = serde_json::from_value(params)
+                .map_err(|error| rpc_error("invalid_params", error.to_string()))?;
+            dump_rvdata2_to_staged_file(
+                Path::new(&params.temp_path),
+                Path::new(&params.destination),
+                &params.json_graph,
+            )
+            .map(|()| serde_json::Value::Null)
+            .map_err(|error| rpc_error(error.code, error.cause))
+        }
+        other => Err(rpc_error(
+            "unknown_method",
+            format!("rmva template does not implement '{other}'"),
+        )),
+    }
+}
+
+fn rpc_port_from<I: Iterator<Item = String>>(args: I) -> Option<u16> {
+    let mut args = args.skip_while(|arg| arg != "--rpc-port");
+    args.next()?;
+    args.next()?.parse().ok()
+}
+
+#[tokio::main]
+async fn main() {
+    let Some(port) = rpc_port_from(std::env::args()) else {
+        eprintln!("usage: medot-template-rmva --rpc-port <port>");
+        std::process::exit(2);
+    };
+
+    if let Err(error) = serve(port).await {
+        eprintln!("[rmva-template] {error}");
+        std::process::exit(1);
+    }
+}
+
+async fn serve(port: u16) -> Result<(), String> {
+    let (mut socket, _) = tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{port}/"))
+        .await
+        .map_err(|error| format!("could not reach the editor on port {port}: {error}"))?;
+
+    let register = serde_json::to_string(&Message::Register {
+        template_id: TEMPLATE_ID.to_string(),
+        commands: vec![
+            "parse_rvdata2".to_string(),
+            "dump_rvdata2_serialize".to_string(),
+        ],
+    })
+    .map_err(|error| error.to_string())?;
+    socket
+        .send(WsMessage::Text(register.into()))
+        .await
+        .map_err(|error| format!("register failed: {error}"))?;
+
+    while let Some(frame) = socket.next().await {
+        let frame = frame.map_err(|error| format!("connection lost: {error}"))?;
+        let text = match frame {
+            WsMessage::Text(text) => text,
+            WsMessage::Close(_) => break,
+            _ => continue,
+        };
+
+        let Ok(Message::Call { id, method, params }) = serde_json::from_str::<Message>(&text)
+        else {
+            continue;
+        };
+
+        // A panic in the mruby bridge must not silently drop the connection:
+        // report it as an ordinary error result so the editor's caller fails
+        // fast and this process stays available for the next call.
+        let outcome =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| dispatch(&method, params)))
+                .unwrap_or_else(|_| Err(rpc_error("panic", format!("'{method}' panicked"))));
+
+        let reply = match outcome {
+            Ok(value) => CallResult {
+                id,
+                ok: true,
+                value: Some(value),
+                error: None,
+            },
+            Err(error) => CallResult {
+                id,
+                ok: false,
+                value: None,
+                error: Some(error),
+            },
+        };
+
+        let encoded =
+            serde_json::to_string(&Message::Result(reply)).map_err(|error| error.to_string())?;
+        socket
+            .send(WsMessage::Text(encoded.into()))
+            .await
+            .map_err(|error| format!("reply failed: {error}"))?;
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> std::vec::IntoIter<String> {
+        list.iter()
+            .map(|value| value.to_string())
+            .collect::<Vec<_>>()
+            .into_iter()
+    }
+
+    #[test]
+    fn unknown_methods_are_rejected() {
+        let error = dispatch("nope", serde_json::Value::Null).expect_err("should reject");
+        assert_eq!(error.code, "unknown_method");
+    }
+
+    #[test]
+    fn malformed_params_are_rejected() {
+        let error =
+            dispatch("parse_rvdata2", serde_json::json!({})).expect_err("missing path should fail");
+        assert_eq!(error.code, "invalid_params");
+    }
+
+    #[test]
+    fn parsing_a_missing_file_reports_parse_failed() {
+        let error = dispatch(
+            "parse_rvdata2",
+            serde_json::json!({ "path": "/nonexistent/Map001.rvdata2" }),
+        )
+        .expect_err("missing file should fail");
+        assert_eq!(error.code, "parse_failed");
+    }
+
+    #[test]
+    fn the_port_is_read_from_the_argument_list() {
+        // The editor binds port 0 and passes whatever the OS gave it, so the
+        // template must never assume a fixed port.
+        assert_eq!(
+            rpc_port_from(args(&["medot-template-rmva", "--rpc-port", "51234"])),
+            Some(51234)
+        );
+        assert_eq!(rpc_port_from(args(&["medot-template-rmva"])), None);
+        assert_eq!(
+            rpc_port_from(args(&["medot-template-rmva", "--rpc-port"])),
+            None
+        );
+    }
+
+    #[test]
+    fn a_register_frame_matches_the_documented_wire_shape() {
+        let encoded = serde_json::to_string(&Message::Register {
+            template_id: TEMPLATE_ID.to_string(),
+            commands: vec!["parse_rvdata2".to_string()],
+        })
+        .expect("register should encode");
+        assert!(encoded.contains("\"type\":\"register\""));
+        assert!(encoded.contains("\"templateId\":\"rmva\""));
+    }
+}

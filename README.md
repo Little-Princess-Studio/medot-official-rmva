@@ -1,0 +1,58 @@
+# medot-rmva-support
+
+RPG Maker VX Ace (RMVA) template for the [Medot editor](https://github.com/Little-Princess-Studio/Medot-Editor).
+
+Consumed by the editor as a git submodule at `vendor/medot-rmva-support`.
+
+## Why one repo with two directories
+
+A template is two halves that must ship together:
+
+| Directory | What it is | How the editor consumes it |
+|---|---|---|
+| `frontend/` | The editor plugin: schemas, editor surfaces, commands, widgets, the rvdata2 ⇄ editor conversion pipeline | Vite alias, discovered through the editor's bundled-plugin glob |
+| `backend/` | A standalone Rust binary owning the mruby FFI that reads/writes `.rvdata2` | Cargo workspace member; spawned by the editor as a separate process |
+
+They are versioned as ONE repo because their contract (the RPC method names and
+payload shapes) changes on both sides at once. Two repos would let a consumer
+pin mismatched halves.
+
+## The editor never links mruby
+
+`backend/` runs as a **separate process** and talks to the editor over a
+loopback WebSocket the editor listens on. That is what lets a third-party
+template ship its own FFI without the editor being rebuilt, and means a
+template crash cannot take the editor down.
+
+Protocol and design rationale live in the editor repo:
+`docs/plans/template-process-rpc.md`.
+
+### Atomicity stays in the editor
+
+The backend only serialises bytes into a staging path **the editor chose**.
+Backup, commit and rollback never cross the process boundary, so a template
+killed mid-export cannot corrupt a project file. The template has no disk write
+access at all — it calls back into `editor.safeWrite`, which enforces an
+`allowedRoot` sandbox.
+
+## Building
+
+The native mruby library is not committed. Build it from the editor repo:
+
+```bash
+scripts/build-mruby.sh      # needs rake + xmake
+```
+
+That installs `libmruby_x64.{dylib,so}` into `backend/libs/`.
+
+Then, from the editor's `src-tauri/`:
+
+```bash
+cargo build -p medot-template-rmva
+```
+
+## Licensing note
+
+`backend/rmva-ruby/` contains RGSS3 class definitions reimplemented for mruby;
+see `backend/rmva-ruby/PROVENANCE.md`. No Enterbrain assets or RTP data are
+included in this repository.

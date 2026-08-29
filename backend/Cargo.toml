@@ -1,0 +1,16 @@
+[package]
+name = "medot-template-rmva"
+version = "0.1.0"
+edition = "2021"
+description = "RMVA (RPG Maker VX Ace) template process for Medot"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+libc = "0.2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "io-util"] }
+tokio-tungstenite = "0.30"
+futures-util = "0.3"
+
+[build-dependencies]
+cc = "1"

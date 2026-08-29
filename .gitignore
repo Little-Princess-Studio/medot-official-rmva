@@ -1,0 +1,14 @@
+# Native mruby build artifacts (produced by scripts/build-mruby.sh in the host
+# repo, not versioned here).
+backend/libs/libmruby_x64.dll
+backend/libs/libmruby_x64.dylib
+backend/libs/libmruby_x64.so
+backend/libs/*.lib
+backend/libs/*.exp
+backend/libs/*.def
+target/
+
+# Generated from local copyrighted Enterbrain SampleMap data.
+frontend/__fixtures__/golden/
+
+.DS_Store
