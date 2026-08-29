@@ -10,7 +10,13 @@ import { commandListToFlow, flowToCommandList } from './eventConvert';
 
 const corpusDir = process.env['MEDOT_RMVA_CORPUS'];
 const corpusEnabled = corpusDir !== undefined && corpusDir.length > 0;
-const manifestPath = join(process.cwd(), 'src-tauri', 'Cargo.toml');
+const manifestPath = join(
+  process.cwd(),
+  'vendor',
+  'medot-rmva-support',
+  'backend',
+  'Cargo.toml'
+);
 
 type GraphRecord = Record<string, unknown>;
 
@@ -116,7 +122,7 @@ function directoryHash(directory: string): string {
 function inspectCorpusMaps(directory: string): GraphRecord {
   const result = spawnSync(
     'cargo',
-    ['run', '--quiet', '--manifest-path', manifestPath, '-p', 'medot-template-rmva', '--bin', 'rmva-fixtures', '--', 'inspect-maps', directory],
+    ['run', '--quiet', '--manifest-path', manifestPath, '--bin', 'rmva-fixtures', '--', 'inspect-maps', directory],
     { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 120_000, windowsHide: true }
   );
   if (result.status !== 0) {

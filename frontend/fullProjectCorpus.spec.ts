@@ -54,7 +54,13 @@ import { importRmvaMaps, importRmvaProject, RMVA_DATABASE_FILES } from './import
 
 const corpusDir = process.env['MEDOT_RMVA_CORPUS'];
 const corpusEnabled = corpusDir !== undefined && corpusDir.length > 0;
-const manifestPath = join(process.cwd(), 'src-tauri', 'Cargo.toml');
+const manifestPath = join(
+  process.cwd(),
+  'vendor',
+  'medot-rmva-support',
+  'backend',
+  'Cargo.toml'
+);
 const temporaryDirectories: string[] = [];
 
 type GraphRecord = Record<string, unknown>;
@@ -103,7 +109,7 @@ function loadNativeGraphs(projectDirectory: string, fileNames: readonly string[]
 
   const result = spawnSync(
     'cargo',
-    ['run', '--quiet', '--manifest-path', manifestPath, '-p', 'medot-template-rmva', '--bin', 'rmva-fixtures', '--', 'inspect-maps', inspectionDirectory],
+    ['run', '--quiet', '--manifest-path', manifestPath, '--bin', 'rmva-fixtures', '--', 'inspect-maps', inspectionDirectory],
     { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 120_000, windowsHide: true }
   );
   if (result.status !== 0) {

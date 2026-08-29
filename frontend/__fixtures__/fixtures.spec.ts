@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const FIXTURE_NAMES = ['Actors.rvdata2', 'Map001.rvdata2', 'System.rvdata2'] as const;
 const FIXTURE_DIR = __dirname;
-const MANIFEST_PATH = join(__dirname, '..', '..', '..', '..', 'src-tauri', 'Cargo.toml');
+const MANIFEST_PATH = join(__dirname, '..', '..', 'backend', 'Cargo.toml');
 const RTP_ASSET_NAMES = [
   'Actor1',
   'Actor2',
@@ -30,7 +30,7 @@ type FixtureInspection = {
 function runFixtureTool(command: 'generate' | 'inspect', fixtureDir: string): string {
   const result = spawnSync(
     'cargo',
-    ['run', '--quiet', '--manifest-path', MANIFEST_PATH, '-p', 'medot-template-rmva', '--bin', 'rmva-fixtures', '--', command, fixtureDir],
+    ['run', '--quiet', '--manifest-path', MANIFEST_PATH, '--bin', 'rmva-fixtures', '--', command, fixtureDir],
     { encoding: 'utf8', timeout: 120_000, windowsHide: true }
   );
   if (result.status !== 0) {

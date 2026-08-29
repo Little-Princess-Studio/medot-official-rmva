@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { marshalDiff } from './marshalEqual';
 import { verifyFidelity, type FidelityFileResult } from './verifier';
 
-const MANIFEST_PATH = join(__dirname, '..', '..', '..', 'src-tauri', 'Cargo.toml');
+const MANIFEST_PATH = join(__dirname, '..', 'backend', 'Cargo.toml');
 const FIXTURE_DIR = join(__dirname, '__fixtures__');
 
 type GraphRecord = Record<string, unknown>;
@@ -37,7 +37,7 @@ function inspectMapFixture(): readonly [GraphRecord, GraphRecord] {
   if (inspectedMapFixture !== undefined) return inspectedMapFixture;
   const result = spawnSync(
     'cargo',
-    ['run', '--quiet', '--manifest-path', MANIFEST_PATH, '-p', 'medot-template-rmva', '--bin', 'rmva-fixtures', '--', 'inspect', FIXTURE_DIR],
+    ['run', '--quiet', '--manifest-path', MANIFEST_PATH, '--bin', 'rmva-fixtures', '--', 'inspect', FIXTURE_DIR],
     { encoding: 'utf8', timeout: 120_000, windowsHide: true }
   );
   if (result.status !== 0) {
