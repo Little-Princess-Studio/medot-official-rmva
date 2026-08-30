@@ -12,5 +12,13 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync",
 tokio-tungstenite = "0.30"
 futures-util = "0.3"
 
+# RTP discovery reads the Enterbrain key the VX Ace installer writes, so the
+# registry bindings are only needed where a registry exists.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_Registry",
+] }
+
 [build-dependencies]
 cc = "1"

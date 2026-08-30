@@ -35,3 +35,24 @@ export async function dumpRvdata2(
     allowedRoot
   });
 }
+
+/**
+ * Resolve an installed RTP's directory by name (e.g. "RPGVXAce").
+ *
+ * The lookup reads the registry key the VX Ace installer writes, which is RMVA
+ * knowledge and so lives in the template rather than the editor core.
+ */
+export async function detectRtpPath(rtpName: string): Promise<string> {
+  return callTemplate<string>('detect_rtp_path', { rtpName });
+}
+
+/**
+ * The configured RGSS-Godot runtime root, or `null` when unset.
+ *
+ * Unset is the default rather than an error: the template owns
+ * `medot.rmva.config.json`, and callers turn `null` into a message naming the
+ * file to create.
+ */
+export async function getSourceRoot(): Promise<string | null> {
+  return callTemplate<string | null>('get_source_root', {});
+}

@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { getSourceRoot } from './templateBridge';
 
 export interface RmvaCopyManifest {
   sourceRoot: string;
@@ -38,21 +38,21 @@ export const RMVA_COPY_MANIFEST: Omit<RmvaCopyManifest, 'sourceRoot'> = {
 };
 
 /**
- * Resolve the RGSS-Godot runtime root from `medot.config.json`
- * (`rmvaSourceRoot`). Throws an actionable error when unset, which is the
- * default: hardcoding one developer's absolute path made RMVA project
- * creation fail on every other machine.
+ * Resolve the RGSS-Godot runtime root from the template's own config
+ * (`medot.rmva.config.json`, `sourceRoot`). Throws an actionable error when
+ * unset, which is the default: hardcoding one developer's absolute path made
+ * RMVA project creation fail on every other machine.
  */
 export async function resolveRmvaSourceRoot(): Promise<string> {
   // Not wrapped in try/catch: an IPC failure should surface as-is, and the
   // ES2020 target predates `Error.cause`, so re-throwing a new Error here
   // would discard the original stack.
-  const configured: unknown = await invoke('get_rmva_source_root');
+  const configured: unknown = await getSourceRoot();
 
   if (typeof configured !== 'string' || configured.trim() === '') {
     throw new Error(
-      'RMVA project creation needs the RGSS-Godot runtime path. Set "rmvaSourceRoot" ' +
-        'to its absolute path in medot.config.json (next to the executable).'
+      'RMVA project creation needs the RGSS-Godot runtime path. Set "sourceRoot" ' +
+        'to its absolute path in medot.rmva.config.json (next to the executable).'
     );
   }
 

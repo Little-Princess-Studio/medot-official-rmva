@@ -11,7 +11,9 @@
 use std::path::Path;
 
 use futures_util::{SinkExt, StreamExt};
-use medot_template_rmva::{dump_rvdata2_to_staged_file, parse_rvdata2};
+use medot_template_rmva::{
+    detect_rtp_path, dump_rvdata2_to_staged_file, parse_rvdata2, source_root,
+};
 use serde::{Deserialize, Serialize};
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 
@@ -61,6 +63,12 @@ struct ParseParams {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct DetectRtpParams {
+    rtp_name: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct SerializeParams {
     /// Staging path chosen by the EDITOR. The template only fills it with
     /// bytes; committing it over the real file stays on the editor side, so the
@@ -95,12 +103,36 @@ fn dispatch(method: &str, params: serde_json::Value) -> Result<serde_json::Value
             .map(|()| serde_json::Value::Null)
             .map_err(|error| rpc_error(error.code, error.cause))
         }
+        "detect_rtp_path" => {
+            let params: DetectRtpParams = serde_json::from_value(params)
+                .map_err(|error| rpc_error("invalid_params", error.to_string()))?;
+            detect_rtp_path(&params.rtp_name)
+                .map(serde_json::Value::String)
+                .map_err(|cause| rpc_error("rtp_not_found", cause))
+        }
+        // Returns null when unset rather than failing: "not configured" is the
+        // default state, and the frontend turns it into an actionable message
+        // naming the file to edit.
+        "get_source_root" => Ok(source_root().map_or(serde_json::Value::Null, |root| {
+            serde_json::Value::String(root)
+        })),
         other => Err(rpc_error(
             "unknown_method",
             format!("rmva template does not implement '{other}'"),
         )),
     }
 }
+
+/// Methods this template advertises at registration. Kept beside `dispatch`
+/// because the editor refuses calls to unadvertised methods: a method
+/// implemented but missing here is unreachable, and one listed but not
+/// implemented fails only when a user triggers it.
+const SUPPORTED_METHODS: [&str; 4] = [
+    "parse_rvdata2",
+    "dump_rvdata2_serialize",
+    "detect_rtp_path",
+    "get_source_root",
+];
 
 fn rpc_port_from<I: Iterator<Item = String>>(args: I) -> Option<u16> {
     let mut args = args.skip_while(|arg| arg != "--rpc-port");
@@ -128,10 +160,7 @@ async fn serve(port: u16) -> Result<(), String> {
 
     let register = serde_json::to_string(&Message::Register {
         template_id: TEMPLATE_ID.to_string(),
-        commands: vec![
-            "parse_rvdata2".to_string(),
-            "dump_rvdata2_serialize".to_string(),
-        ],
+        commands: SUPPORTED_METHODS.iter().map(|m| m.to_string()).collect(),
     })
     .map_err(|error| error.to_string())?;
     socket
@@ -220,6 +249,33 @@ mod tests {
     }
 
     #[test]
+    fn detecting_an_uninstalled_rtp_reports_rtp_not_found() {
+        let error = dispatch(
+            "detect_rtp_path",
+            serde_json::json!({ "rtpName": "MedotNoSuchRtp" }),
+        )
+        .expect_err("an uninstalled RTP should fail");
+        assert_eq!(error.code, "rtp_not_found");
+    }
+
+    #[test]
+    fn detect_rtp_path_rejects_params_without_a_name() {
+        let error = dispatch("detect_rtp_path", serde_json::json!({}))
+            .expect_err("missing name should fail");
+        assert_eq!(error.code, "invalid_params");
+    }
+
+    #[test]
+    fn an_unconfigured_source_root_is_null_rather_than_an_error() {
+        // No config file exists beside the test binary, which is the same state
+        // a fresh install is in. It must report "unset", not a failure, so the
+        // frontend can name the file to create.
+        let value = dispatch("get_source_root", serde_json::Value::Null)
+            .expect("an unset source root is not an error");
+        assert_eq!(value, serde_json::Value::Null);
+    }
+
+    #[test]
     fn the_port_is_read_from_the_argument_list() {
         // The editor binds port 0 and passes whatever the OS gave it, so the
         // template must never assume a fixed port.
@@ -238,10 +294,26 @@ mod tests {
     fn a_register_frame_matches_the_documented_wire_shape() {
         let encoded = serde_json::to_string(&Message::Register {
             template_id: TEMPLATE_ID.to_string(),
-            commands: vec!["parse_rvdata2".to_string()],
+            commands: SUPPORTED_METHODS.iter().map(|m| m.to_string()).collect(),
         })
         .expect("register should encode");
         assert!(encoded.contains("\"type\":\"register\""));
         assert!(encoded.contains("\"templateId\":\"rmva\""));
+    }
+
+    #[test]
+    fn every_advertised_method_is_actually_implemented() {
+        // The editor rejects calls to methods a template did not advertise, so
+        // a name here that dispatch does not handle would surface as a runtime
+        // failure in the user's face rather than a build error.
+        for method in SUPPORTED_METHODS {
+            let outcome = dispatch(method, serde_json::Value::Null);
+            if let Err(error) = outcome {
+                assert_ne!(
+                    error.code, "unknown_method",
+                    "{method} is advertised but dispatch does not implement it"
+                );
+            }
+        }
     }
 }

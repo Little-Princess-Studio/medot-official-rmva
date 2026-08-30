@@ -1,15 +1,15 @@
-import { invoke } from '@tauri-apps/api/core';
 import { readTextFile, exists } from '@tauri-apps/plugin-fs';
 import { joinPaths, normalizePath } from '@core/utils/path';
+import { detectRtpPath } from './templateBridge';
 
 /**
  * Resolve the read-only RTP graphics root for an RMVA source project.
  *
  * RPG Maker VX Ace projects declare which RTP they use in `Game.ini`
  * (`RTP=RPGVXAce`). The actual install directory is recorded in the Windows
- * registry by the RTP installer; the native `detect_rmva_rtp_path` command
- * reads it. We parse the RTP name from Game.ini (defaulting to the standard
- * "RPGVXAce") and ask the backend to resolve it to an absolute path.
+ * registry by the RTP installer; the RMVA template process reads it. We parse
+ * the RTP name from Game.ini (defaulting to the standard "RPGVXAce") and ask
+ * the template to resolve it to an absolute path.
  *
  * Returns the absolute RTP directory, or `null` when no RTP is declared/installed
  * (e.g. a self-contained project that ships its own Graphics).
@@ -34,7 +34,7 @@ async function readRtpNameFromGameIni(sourceProjectPath: string): Promise<string
 export async function resolveRtpPath(sourceProjectPath: string): Promise<string | null> {
   const rtpName = await readRtpNameFromGameIni(sourceProjectPath);
   try {
-    const path = await invoke<string>('detect_rmva_rtp_path', { rtpName });
+    const path = await detectRtpPath(rtpName);
     const normalized = normalizePath(path);
     return normalized.length > 0 ? normalized : null;
   } catch {
