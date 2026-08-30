@@ -299,14 +299,22 @@
       { "id": "import-rmva-project", "label": "app.menu.importRmvaProject", "menu": "data", "handler": "importRmvaProjectCommand", "requiresTemplate": "rmva" },
       { "id": "export-rmva-project", "label": "app.menu.exportRmvaProject", "menu": "data", "handler": "exportRmvaProjectCommand", "requiresTemplate": "rmva" }
     ],
-    "projectTemplates": [
-      {
-        "id": "rmva",
-        "name": "RMVA (RPG Maker VX Ace)",
-        "description": "RPG Maker VX Ace runtime scaffold (RGSS3 on Medot).",
-        "scaffold": "scaffoldRmva",
-        "capabilities": { "lockedLayers": true }
-      }
-    ]
+      "projectTemplates": [
+        {
+          "id": "rmva",
+          "name": "RMVA (RPG Maker VX Ace)",
+          "description": "RPG Maker VX Ace runtime scaffold (RGSS3 on Medot).",
+          "scaffold": "scaffoldRmva",
+          "capabilities": { "lockedLayers": true }
+        }
+      ],
+      "assetLandings": [
+        {
+          "id": "rmva-asset-landing",
+          "label": "RPG Maker VX Ace assets",
+          "projectTemplateId": "rmva",
+          "provider": "rmvaAssetLandingProvider"
+        }
+      ]
+    }
   }
-}

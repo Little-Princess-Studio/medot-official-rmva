@@ -14,6 +14,7 @@ import { i18n } from '@core/i18n';
 import { importRmvaProjectCommand, exportRmvaProjectCommand } from './commands';
 import { createProjectFromTemplate, listTemplates } from '@core/services/projectTemplate';
 import { scaffoldRmva } from './scaffold';
+import { rmvaAssetLandingProvider } from './assetLanding';
 
 const fsMocks = vi.hoisted(() => ({
   mkdirMock: vi.fn(),
@@ -144,6 +145,24 @@ describe('rmva-support contributions', () => {
       expect(store.getEditorSurface('event-editor')).toBe(RmvaMapEventEditor);
       expect(store.getEditorSurface('palette')).toBe(RmvaTilesetPalette);
     });
+
+    it('wires the asset landing provider so core can reach it by template', async () => {
+      // The manifest names an export string; nothing verifies that it actually
+      // resolves until a user tries to land assets. This is that check.
+      await registerRmvaSupportPlugin();
+
+      const resolved = pluginRegistry.getAssetLandingProvider('rmva');
+
+      expect(resolved?.contribution.id).toBe('rmva-asset-landing');
+      expect(resolved?.provider).toBe(rmvaAssetLandingProvider);
+    });
+
+    it('drops the landing provider when the plugin is unregistered', async () => {
+      await registerRmvaSupportPlugin();
+      pluginRegistry.unregister('rmva-support');
+
+      expect(pluginRegistry.getAssetLandingProvider('rmva')).toBeUndefined();
+    });
   });
 
   describe('schema survival across project reopen (loadSchemaCatalog wipe)', () => {
@@ -192,15 +211,17 @@ describe('rmva-support contributions', () => {
       const importRuntimeModuleMock = vi.fn(async () => ({
         RmvaMapEditor,
         RmvaMapEventEditor,
-         RmvaTilesetPalette,
-         importRmvaProjectCommand,
-         exportRmvaProjectCommand,
-         scaffoldRmva
-       }));
+        RmvaTilesetPalette,
+        importRmvaProjectCommand,
+        exportRmvaProjectCommand,
+        scaffoldRmva,
+        rmvaAssetLandingProvider
+      }));
       const loader = new PluginLoader(importRuntimeModuleMock);
 
       const bundledManifest = JSON.stringify({ ...manifest, bundle: 'rmva-support.mjs' });
-      const bundleSource = 'export const RmvaMapEditor = {}; export const RmvaMapEventEditor = {}; export const RmvaTilesetPalette = {}; export async function importRmvaProjectCommand() {}; export async function exportRmvaProjectCommand() {}; export async function scaffoldRmva() {};';
+      const bundleSource =
+        'export const RmvaMapEditor = {}; export const RmvaMapEventEditor = {}; export const RmvaTilesetPalette = {}; export async function importRmvaProjectCommand() {}; export async function exportRmvaProjectCommand() {}; export async function scaffoldRmva() {}; export const rmvaAssetLandingProvider = { contributionId: "rmva-asset-landing", listTargets: async () => [], prepareLanding: async () => ({}), commitLanding: async () => ({ written: [] }) };';
       fsMocks.readTextFileMock.mockImplementation((path: string) => {
         if (path.endsWith('.plugin.json')) {
           return Promise.resolve(bundledManifest);
