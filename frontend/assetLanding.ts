@@ -77,8 +77,11 @@ interface FsEntry {
   isFile?: boolean;
 }
 
-function subfolderFor(targetId: string): string | undefined {
-  const target = TARGETS.find((candidate) => candidate.id === targetId);
+function targetFor(targetId: string): AssetLandingTarget | undefined {
+  return TARGETS.find((candidate) => candidate.id === targetId);
+}
+
+function subfolderFor(target: AssetLandingTarget): string | undefined {
   const subfolder = target?.pluginData?.subfolder;
   return typeof subfolder === 'string' ? subfolder : undefined;
 }
@@ -172,8 +175,9 @@ export async function planRmvaLanding(
   targetId: string,
   assets: readonly AssetLandingAsset[]
 ): Promise<AssetLandingPlan> {
-  const subfolder = subfolderFor(targetId);
-  if (subfolder === undefined) {
+  const target = targetFor(targetId);
+  const subfolder = target === undefined ? undefined : subfolderFor(target);
+  if (target === undefined || subfolder === undefined) {
     return {
       contributionId: RMVA_ASSET_LANDING_ID,
       targetId,
@@ -213,6 +217,19 @@ export async function planRmvaLanding(
   }
 
   for (const asset of assets) {
+    if (!target.acceptedMimeTypes.includes(asset.mimeType)) {
+      conflicts.push({
+        id: conflictId('unsupportedMimeType', asset.id),
+        kind: 'unsupportedMimeType',
+        severity: 'block',
+        assetId: asset.id,
+        mimeType: asset.mimeType,
+        acceptedMimeTypes: target.acceptedMimeTypes,
+        message: `${asset.fileName} has MIME type ${asset.mimeType}, but Graphics/${subfolder} accepts only ${target.acceptedMimeTypes.join(', ')}.`
+      });
+      continue;
+    }
+
     const fileName = asset.fileName;
     const destinationPath = normalizePath(joinPaths(destinationDir, fileName));
     const preconditions: AssetLandingPrecondition[] = [];

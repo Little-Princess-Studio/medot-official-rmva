@@ -30,6 +30,21 @@ const hero: AssetLandingAsset = {
   bytes: new Uint8Array([1, 2, 3])
 };
 
+const atlas: AssetLandingAsset = {
+  id: 'atlas-1',
+  fileName: 'hero.json',
+  mimeType: 'application/json',
+  bytes: new Uint8Array([123, 125]),
+  role: 'sidecar'
+};
+
+const theme: AssetLandingAsset = {
+  id: 'audio-1',
+  fileName: 'theme.ogg',
+  mimeType: 'audio/ogg',
+  bytes: new Uint8Array([79, 103, 103, 83])
+};
+
 /** Directory listings keyed by the directory the code will ask for. */
 function withDirs(dirs: Record<string, string[]>): void {
   fsMocks.readDirMock.mockImplementation(async (dir: string) => {
@@ -53,6 +68,34 @@ describe('RMVA asset landing', () => {
   });
 
   describe('planning', () => {
+    it('blocks metadata sidecars that RMVA Graphics targets cannot represent', async () => {
+      const plan = await planRmvaLanding(context, 'characters', [atlas]);
+
+      expect(plan.commitBlocked).toBe(true);
+      expect(plan.conflicts).toContainEqual(
+        expect.objectContaining({
+          kind: 'unsupportedMimeType',
+          severity: 'block',
+          assetId: 'atlas-1'
+        })
+      );
+      expect(plan.writes).toEqual([]);
+    });
+
+    it('blocks audio artifacts from RMVA Graphics targets', async () => {
+      const plan = await planRmvaLanding(context, 'pictures', [theme]);
+
+      expect(plan.commitBlocked).toBe(true);
+      expect(plan.conflicts).toContainEqual(
+        expect.objectContaining({
+          kind: 'unsupportedMimeType',
+          severity: 'block',
+          assetId: 'audio-1'
+        })
+      );
+      expect(plan.writes).toEqual([]);
+    });
+
     it('lands a new file with no conflicts', async () => {
       const plan = await planRmvaLanding(context, 'characters', [hero]);
 
@@ -61,6 +104,15 @@ describe('RMVA asset landing', () => {
       expect(plan.writes).toHaveLength(1);
       expect(plan.writes[0]?.destinationPath).toBe(`${PROJECT_CHARACTERS}/hero.png`);
       expect(plan.writes[0]?.displayPath).toBe('Graphics/Characters/hero.png');
+    });
+
+    it('accepts PNG artifacts supported by the target', async () => {
+      const plan = await planRmvaLanding(context, 'characters', [hero]);
+
+      expect(plan.commitBlocked).toBe(false);
+      expect(plan.conflicts).toEqual([]);
+      expect(plan.writes).toHaveLength(1);
+      expect(plan.writes[0]?.assetId).toBe('node-1');
     });
 
     it('guards a new file with a missing-path precondition', async () => {
@@ -206,6 +258,18 @@ describe('RMVA asset landing', () => {
   });
 
   describe('committing', () => {
+    it('refuses unsupported artifacts before invoking the backend', async () => {
+      await expect(
+        rmvaAssetLandingProvider.commitLanding({
+          context,
+          targetId: 'characters',
+          assets: [atlas],
+          acknowledgedConflictIds: ['unsupportedMimeType:atlas-1']
+        })
+      ).rejects.toBeInstanceOf(LandingRejectedError);
+      expect(fsMocks.invokeMock).not.toHaveBeenCalled();
+    });
+
     it('writes through the backend and reports what landed', async () => {
       const result = await rmvaAssetLandingProvider.commitLanding({
         context,
