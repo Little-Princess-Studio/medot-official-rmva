@@ -28,15 +28,4 @@ export const RMVA_ASSET_DIRECTORIES = [
   ...AUDIO_TARGETS.map(([, subfolder]) => ['Audio', subfolder] as const)
 ];
 
-type AssetDirectoryPath<T extends readonly [string, string]> = T extends readonly [
-  infer Root extends string,
-  infer Subfolder extends string
-]
-  ? `${Root}/${Subfolder}`
-  : never;
-
 export type RmvaAssetRoot = (typeof RMVA_ASSET_DIRECTORIES)[number][0];
-export type RmvaScaffoldAssetPath = AssetDirectoryPath<(typeof RMVA_ASSET_DIRECTORIES)[number]>;
-export type RmvaLandingAssetPath =
-  | `Graphics/${(typeof GRAPHICS_TARGETS)[number][1]}`
-  | `Audio/${(typeof AUDIO_TARGETS)[number][1]}`;

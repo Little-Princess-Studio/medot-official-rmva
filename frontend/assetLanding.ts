@@ -39,9 +39,7 @@ import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
 import {
   AUDIO_TARGETS,
   GRAPHICS_TARGETS,
-  type RmvaAssetRoot,
-  type RmvaLandingAssetPath,
-  type RmvaScaffoldAssetPath
+  type RmvaAssetRoot
 } from './assetTargetDefinitions';
 
 export const RMVA_ASSET_LANDING_ID = 'rmva-asset-landing';
@@ -79,13 +77,6 @@ const TARGET_DEFINITIONS = [
     extensionPattern: AUDIO_EXT_PATTERN
   }))
 ] satisfies readonly TargetDefinition[];
-
-type MissingFromScaffold = Exclude<RmvaLandingAssetPath, RmvaScaffoldAssetPath>;
-type MissingFromLanding = Exclude<RmvaScaffoldAssetPath, RmvaLandingAssetPath>;
-const _landingAndScaffoldPathsMatch: [MissingFromScaffold, MissingFromLanding] extends [never, never]
-  ? true
-  : never = true;
-void _landingAndScaffoldPathsMatch;
 
 const TARGETS: readonly AssetLandingTarget[] = TARGET_DEFINITIONS.map((target) => ({
   id: target.id,
