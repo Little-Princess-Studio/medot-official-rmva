@@ -35,6 +35,7 @@ import type {
 } from '@core/plugins/types';
 import { readRmConf } from './readRmConf';
 import { commitLandingFiles, sha256Hex } from './landingCommit';
+import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
 
 export const RMVA_ASSET_LANDING_ID = 'rmva-asset-landing';
 
@@ -90,9 +91,9 @@ function stripExt(name: string): string {
   return name.replace(IMAGE_EXT_PATTERN, '');
 }
 
-/** `<project>/RMProject/Graphics/<subfolder>` - where landed files go. */
-function projectGraphicsDir(projectPath: string, subfolder: string): string {
-  return normalizePath(joinPaths(projectPath, 'RMProject', 'Graphics', subfolder));
+/** `<configured RMVA project>/Graphics/<subfolder>` - where landed files go. */
+async function projectGraphicsDir(projectPath: string, subfolder: string): Promise<string> {
+  return normalizePath(joinPaths(await resolveRmvaProjectRoot(projectPath), 'Graphics', subfolder));
 }
 
 async function listImageEntries(dir: string): Promise<FsEntry[]> {
@@ -194,7 +195,7 @@ export async function planRmvaLanding(
     };
   }
 
-  const destinationDir = projectGraphicsDir(context.projectPath, subfolder);
+  const destinationDir = await projectGraphicsDir(context.projectPath, subfolder);
   const projectIndex = await indexDirectory(destinationDir);
   const rtp = await lookupRtp(context.projectPath);
   const rtpIndex =
@@ -323,7 +324,7 @@ export const rmvaAssetLandingProvider: AssetLandingProvider = {
   async listTargets(context: AssetLandingContext): Promise<readonly AssetLandingTarget[]> {
     // Only offer subfolders this project can actually receive; a project whose
     // Graphics root is missing is not an RMVA project we should write into.
-    const graphicsRoot = normalizePath(joinPaths(context.projectPath, 'RMProject', 'Graphics'));
+    const graphicsRoot = normalizePath(joinPaths(await resolveRmvaProjectRoot(context.projectPath), 'Graphics'));
     try {
       if (!(await exists(graphicsRoot))) return [];
     } catch {

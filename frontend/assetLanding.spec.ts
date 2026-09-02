@@ -68,6 +68,14 @@ describe('RMVA asset landing', () => {
   });
 
   describe('planning', () => {
+    it('lands under configured project_path while preserving Graphics/Characters', async () => {
+      confMocks.readRmConfMock.mockResolvedValue({ projectPath: 'custom/Game', rtpPath: '' });
+
+      const plan = await planRmvaLanding(context, 'characters', [hero]);
+
+      expect(plan.writes[0]?.destinationPath).toBe('/game/custom/Game/Graphics/Characters/hero.png');
+    });
+
     it('blocks metadata sidecars that RMVA Graphics targets cannot represent', async () => {
       const plan = await planRmvaLanding(context, 'characters', [atlas]);
 
@@ -239,6 +247,14 @@ describe('RMVA asset landing', () => {
   });
 
   describe('targets', () => {
+    it('checks the configured project_path Graphics root', async () => {
+      confMocks.readRmConfMock.mockResolvedValue({ projectPath: '/game/custom/Game', rtpPath: '' });
+
+      await rmvaAssetLandingProvider.listTargets(context);
+
+      expect(fsMocks.existsMock).toHaveBeenCalledWith('/game/custom/Game/Graphics');
+    });
+
     it('offers the graphics subfolders when the project has a Graphics root', async () => {
       const targets = await rmvaAssetLandingProvider.listTargets(context);
 
