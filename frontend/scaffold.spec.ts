@@ -100,7 +100,7 @@ function installVirtualFs(): string {
   );
   fsMocks.mkdirMock.mockResolvedValue(undefined);
   persistenceMocks.safeWriteFileMock.mockResolvedValue(undefined);
-  rmConfMocks.writeRmConfMock.mockResolvedValue(undefined);
+  rmConfMocks.writeRmConfMock.mockResolvedValue('/tmp/medot-rmva/RMProject');
 
   return sourceRoot;
 }
@@ -201,6 +201,16 @@ describe('scaffoldRmva', () => {
     expect(project.assetConfig.tilesetsDir).toBe('/tmp/medot-rmva/RMProject/Graphics');
     expect(project.assetConfig.globalTileSize).toBe(32);
     expect(project.maps).toEqual({});
+  });
+
+  it('uses the same RMVA root returned by the configuration writer', async () => {
+    installVirtualFs();
+    rmConfMocks.writeRmConfMock.mockResolvedValue('/tmp/medot-rmva/custom/Game');
+
+    const project = await scaffoldRmva(TARGET);
+
+    expect(project.assetConfig.dataDir).toBe('/tmp/medot-rmva/custom/Game/Data');
+    expect(project.assetConfig.tilesetsDir).toBe('/tmp/medot-rmva/custom/Game/Graphics');
   });
 
   it('persists editor_project.json at the root with the templateId marker', async () => {

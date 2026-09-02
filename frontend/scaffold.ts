@@ -138,14 +138,14 @@ export async function scaffoldRmva(targetPath: string): Promise<GameProject> {
     { ...RMVA_COPY_MANIFEST, sourceRoot: await resolveRmvaSourceRoot() },
     normalizedTargetPath
   );
-  await writeRmConf(normalizedTargetPath);
+  const rmvaProjectRoot = await writeRmConf(normalizedTargetPath);
 
   const project: GameProject = {
     projectPath: normalizedTargetPath,
     templateId: 'rmva',
     assetConfig: {
-      tilesetsDir: normalizePath(joinPaths(normalizedTargetPath, 'RMProject', 'Graphics')),
-      dataDir: normalizePath(joinPaths(normalizedTargetPath, 'RMProject', 'Data')),
+      tilesetsDir: normalizePath(joinPaths(rmvaProjectRoot, 'Graphics')),
+      dataDir: normalizePath(joinPaths(rmvaProjectRoot, 'Data')),
       pluginsDir: normalizePath(joinPaths(normalizedTargetPath, 'Plugins')),
       globalTileSize: 32
     },
