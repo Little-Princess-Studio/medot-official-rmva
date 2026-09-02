@@ -1,6 +1,7 @@
 import { mkdir } from '@tauri-apps/plugin-fs';
 import { joinPaths, normalizePath } from '@core/utils/path';
 import { safeWriteFile } from '@core/services/persistence';
+import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
 
 export interface WriteRmConfOptions {
   rtpPath?: string;
@@ -15,9 +16,9 @@ interface RmConfDocument {
   cn_ver_rmva: boolean;
 }
 
-export async function writeRmConf(targetPath: string, opts?: WriteRmConfOptions): Promise<void> {
+export async function writeRmConf(targetPath: string, opts?: WriteRmConfOptions): Promise<string> {
   const normalizedTargetPath = normalizePath(targetPath);
-  const projectPath = normalizePath(joinPaths(normalizedTargetPath, 'RMProject'));
+  const projectPath = await resolveRmvaProjectRoot(normalizedTargetPath);
   const rmConf: RmConfDocument = {
     rtp_path: opts?.rtpPath ?? '',
     legacy_mode: false,
@@ -36,4 +37,5 @@ export async function writeRmConf(targetPath: string, opts?: WriteRmConfOptions)
     JSON.stringify(rmConf, null, 2),
     normalizedTargetPath
   );
+  return projectPath;
 }
