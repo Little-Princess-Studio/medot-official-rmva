@@ -45,6 +45,25 @@ const theme: AssetLandingAsset = {
   bytes: new Uint8Array([79, 103, 103, 83])
 };
 
+const expectedTargets = [
+  ['characters', 'Graphics', 'Characters'],
+  ['faces', 'Graphics', 'Faces'],
+  ['battlers', 'Graphics', 'Battlers'],
+  ['pictures', 'Graphics', 'Pictures'],
+  ['parallaxes', 'Graphics', 'Parallaxes'],
+  ['battlebacks1', 'Graphics', 'Battlebacks1'],
+  ['battlebacks2', 'Graphics', 'Battlebacks2'],
+  ['animations', 'Graphics', 'Animations'],
+  ['system', 'Graphics', 'System'],
+  ['titles1', 'Graphics', 'Titles1'],
+  ['titles2', 'Graphics', 'Titles2'],
+  ['tilesets', 'Graphics', 'Tilesets'],
+  ['bgm', 'Audio', 'BGM'],
+  ['bgs', 'Audio', 'BGS'],
+  ['me', 'Audio', 'ME'],
+  ['se', 'Audio', 'SE']
+] as const;
+
 /** Directory listings keyed by the directory the code will ask for. */
 function withDirs(dirs: Record<string, string[]>): void {
   fsMocks.readDirMock.mockImplementation(async (dir: string) => {
@@ -102,6 +121,18 @@ describe('RMVA asset landing', () => {
         })
       );
       expect(plan.writes).toEqual([]);
+    });
+
+    it('blocks image artifacts from RMVA Audio targets while accepting supported audio', async () => {
+      const imagePlan = await planRmvaLanding(context, 'bgm', [hero]);
+      const audioPlan = await planRmvaLanding(context, 'bgm', [theme]);
+
+      expect(imagePlan.conflicts).toContainEqual(
+        expect.objectContaining({ kind: 'unsupportedMimeType', assetId: 'node-1' })
+      );
+      expect(imagePlan.writes).toEqual([]);
+      expect(audioPlan.conflicts).toEqual([]);
+      expect(audioPlan.writes[0]?.destinationPath).toBe('/game/RMProject/Audio/BGM/theme.ogg');
     });
 
     it('lands a new file with no conflicts', async () => {
@@ -244,6 +275,24 @@ describe('RMVA asset landing', () => {
       ]);
       expect(plan.commitBlocked).toBe(false);
     });
+
+    it.each([
+      ['battlebacks1', hero, '/game/RMProject/Graphics/Battlebacks1', '/rtp/Graphics/Battlebacks1'],
+      ['bgm', theme, '/game/RMProject/Audio/BGM', '/rtp/Audio/BGM']
+    ])('checks project overwrite and RTP shadow conflicts for the new %s target', async (targetId, asset, projectDir, rtpDir) => {
+      confMocks.readRmConfMock.mockResolvedValue({ rtpPath: '/rtp' });
+      withDirs({ [projectDir]: [asset.fileName], [rtpDir]: [asset.fileName] });
+
+      const plan = await planRmvaLanding(context, targetId, [asset]);
+
+      expect(plan.conflicts.map((conflict) => conflict.kind).sort()).toEqual([
+        'externalShadow',
+        'projectOverwrite'
+      ]);
+      expect(plan.writes[0]?.preconditions).toContainEqual(
+        expect.objectContaining({ kind: 'pathHashEquals', path: `${projectDir}/${asset.fileName}` })
+      );
+    });
   });
 
   describe('targets', () => {
@@ -255,15 +304,35 @@ describe('RMVA asset landing', () => {
       expect(fsMocks.existsMock).toHaveBeenCalledWith('/game/custom/Game/Graphics');
     });
 
-    it('offers the graphics subfolders when the project has a Graphics root', async () => {
+    it('offers all RMVA asset targets with the correct project paths', async () => {
       const targets = await rmvaAssetLandingProvider.listTargets(context);
 
-      expect(targets.map((target) => target.id)).toEqual([
-        'characters',
-        'faces',
-        'battlers',
-        'pictures'
-      ]);
+      expect(targets.map((target) => target.id)).toEqual(expectedTargets.map(([id]) => id));
+      for (const [id, root, subfolder] of expectedTargets) {
+        const asset = root === 'Graphics' ? hero : theme;
+        const plan = await planRmvaLanding(context, id, [asset]);
+        expect(plan.writes[0]?.destinationPath).toBe(
+          `/game/RMProject/${root}/${subfolder}/${asset.fileName}`
+        );
+      }
+    });
+
+    it('uses configured and fallback RMVA roots for both top-level asset directories', async () => {
+      confMocks.readRmConfMock.mockResolvedValue({ projectPath: 'custom/Game', rtpPath: '' });
+      const configuredGraphics = await planRmvaLanding(context, 'parallaxes', [hero]);
+      const configuredAudio = await planRmvaLanding(context, 'se', [theme]);
+      confMocks.readRmConfMock.mockResolvedValue(null);
+      const fallbackGraphics = await planRmvaLanding(context, 'parallaxes', [hero]);
+      const fallbackAudio = await planRmvaLanding(context, 'se', [theme]);
+
+      expect(configuredGraphics.writes[0]?.destinationPath).toBe(
+        '/game/custom/Game/Graphics/Parallaxes/hero.png'
+      );
+      expect(configuredAudio.writes[0]?.destinationPath).toBe('/game/custom/Game/Audio/SE/theme.ogg');
+      expect(fallbackGraphics.writes[0]?.destinationPath).toBe(
+        '/game/RMProject/Graphics/Parallaxes/hero.png'
+      );
+      expect(fallbackAudio.writes[0]?.destinationPath).toBe('/game/RMProject/Audio/SE/theme.ogg');
     });
 
     it('offers nothing when the project has no Graphics root', async () => {

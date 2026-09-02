@@ -39,68 +39,98 @@ import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
 
 export const RMVA_ASSET_LANDING_ID = 'rmva-asset-landing';
 
-/** Graphics subfolders a canvas asset can land in. */
-const TARGETS: readonly AssetLandingTarget[] = [
-  {
-    id: 'characters',
-    label: 'Characters',
-    description: 'Walking sprites (Graphics/Characters)',
-    acceptedMimeTypes: ['image/png'],
-    pluginData: { subfolder: 'Characters' }
-  },
-  {
-    id: 'faces',
-    label: 'Faces',
-    description: 'Dialogue portraits (Graphics/Faces)',
-    acceptedMimeTypes: ['image/png'],
-    pluginData: { subfolder: 'Faces' }
-  },
-  {
-    id: 'battlers',
-    label: 'Battlers',
-    description: 'Battle sprites (Graphics/Battlers)',
-    acceptedMimeTypes: ['image/png'],
-    pluginData: { subfolder: 'Battlers' }
-  },
-  {
-    id: 'pictures',
-    label: 'Pictures',
-    description: 'Show Picture images (Graphics/Pictures)',
-    acceptedMimeTypes: ['image/png'],
-    pluginData: { subfolder: 'Pictures' }
-  }
-];
-
 const IMAGE_EXT_PATTERN = /\.(png|jpg|jpeg|webp)$/i;
+const AUDIO_EXT_PATTERN = /\.(ogg|wma|mp3|wav|mid|midi)$/i;
+const IMAGE_MIME_TYPES = ['image/png'] as const;
+const AUDIO_MIME_TYPES = ['audio/ogg', 'audio/x-ms-wma', 'audio/wma', 'audio/mpeg', 'audio/wav', 'audio/x-wav'] as const;
+const MUSIC_MIME_TYPES = [...AUDIO_MIME_TYPES, 'audio/midi', 'audio/x-midi'] as const;
+
+const GRAPHICS_TARGETS = [
+  ['characters', 'Characters', 'Walking sprites (Graphics/Characters)'],
+  ['faces', 'Faces', 'Dialogue portraits (Graphics/Faces)'],
+  ['battlers', 'Battlers', 'Battle sprites (Graphics/Battlers)'],
+  ['pictures', 'Pictures', 'Show Picture images (Graphics/Pictures)'],
+  ['parallaxes', 'Parallaxes', 'Graphics/Parallaxes'],
+  ['battlebacks1', 'Battlebacks1', 'Graphics/Battlebacks1'],
+  ['battlebacks2', 'Battlebacks2', 'Graphics/Battlebacks2'],
+  ['animations', 'Animations', 'Graphics/Animations'],
+  ['system', 'System', 'Graphics/System'],
+  ['titles1', 'Titles1', 'Graphics/Titles1'],
+  ['titles2', 'Titles2', 'Graphics/Titles2'],
+  ['tilesets', 'Tilesets', 'Graphics/Tilesets']
+] as const;
+
+const AUDIO_TARGETS = [
+  ['bgm', 'BGM', MUSIC_MIME_TYPES],
+  ['bgs', 'BGS', AUDIO_MIME_TYPES],
+  ['me', 'ME', MUSIC_MIME_TYPES],
+  ['se', 'SE', AUDIO_MIME_TYPES]
+] as const;
+
+type AssetRoot = 'Graphics' | 'Audio';
+
+interface TargetDefinition {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+  readonly root: AssetRoot;
+  readonly subfolder: string;
+  readonly acceptedMimeTypes: readonly string[];
+  readonly extensionPattern: RegExp;
+}
+
+const TARGET_DEFINITIONS = [
+  ...GRAPHICS_TARGETS.map(([id, subfolder, description]) => ({
+    id,
+    label: subfolder,
+    description,
+    root: 'Graphics' as const,
+    subfolder,
+    acceptedMimeTypes: IMAGE_MIME_TYPES,
+    extensionPattern: IMAGE_EXT_PATTERN
+  })),
+  ...AUDIO_TARGETS.map(([id, subfolder, acceptedMimeTypes]) => ({
+    id,
+    label: subfolder,
+    description: `Audio/${subfolder}`,
+    root: 'Audio' as const,
+    subfolder,
+    acceptedMimeTypes,
+    extensionPattern: AUDIO_EXT_PATTERN
+  }))
+] satisfies readonly TargetDefinition[];
+
+const TARGETS: readonly AssetLandingTarget[] = TARGET_DEFINITIONS.map((target) => ({
+  id: target.id,
+  label: target.label,
+  description: target.description,
+  acceptedMimeTypes: target.acceptedMimeTypes,
+  pluginData: { root: target.root, subfolder: target.subfolder }
+}));
 
 interface FsEntry {
   name?: string;
   isFile?: boolean;
 }
 
-function targetFor(targetId: string): AssetLandingTarget | undefined {
-  return TARGETS.find((candidate) => candidate.id === targetId);
+function targetFor(targetId: string): TargetDefinition | undefined {
+  return TARGET_DEFINITIONS.find((candidate) => candidate.id === targetId);
 }
 
-function subfolderFor(target: AssetLandingTarget): string | undefined {
-  const subfolder = target?.pluginData?.subfolder;
-  return typeof subfolder === 'string' ? subfolder : undefined;
+function stripExt(name: string, extensionPattern: RegExp): string {
+  return name.replace(extensionPattern, '');
 }
 
-function stripExt(name: string): string {
-  return name.replace(IMAGE_EXT_PATTERN, '');
+/** `<configured RMVA project>/<root>/<subfolder>` - where landed files go. */
+async function projectAssetDir(projectPath: string, root: AssetRoot, subfolder: string): Promise<string> {
+  return normalizePath(joinPaths(await resolveRmvaProjectRoot(projectPath), root, subfolder));
 }
 
-/** `<configured RMVA project>/Graphics/<subfolder>` - where landed files go. */
-async function projectGraphicsDir(projectPath: string, subfolder: string): Promise<string> {
-  return normalizePath(joinPaths(await resolveRmvaProjectRoot(projectPath), 'Graphics', subfolder));
-}
-
-async function listImageEntries(dir: string): Promise<FsEntry[]> {
+async function listAssetEntries(dir: string, extensionPattern: RegExp): Promise<FsEntry[]> {
   try {
     const entries = (await readDir(normalizePath(dir))) as FsEntry[];
     return entries.filter(
-      (entry) => entry.isFile === true && entry.name !== undefined && IMAGE_EXT_PATTERN.test(entry.name)
+      (entry) => entry.isFile === true && entry.name !== undefined && extensionPattern.test(entry.name)
     );
   } catch {
     // A subfolder that does not exist yet holds nothing. Distinct from an RTP
@@ -148,13 +178,13 @@ interface DirectoryIndex {
   readonly byFileName: ReadonlyMap<string, string>;
 }
 
-async function indexDirectory(dir: string): Promise<DirectoryIndex> {
+async function indexDirectory(dir: string, extensionPattern: RegExp): Promise<DirectoryIndex> {
   const byStem = new Map<string, string>();
   const byFileName = new Map<string, string>();
-  for (const entry of await listImageEntries(dir)) {
+  for (const entry of await listAssetEntries(dir, extensionPattern)) {
     if (entry.name === undefined) continue;
     const absolute = normalizePath(joinPaths(dir, entry.name));
-    const stem = stripExt(entry.name).toLowerCase();
+    const stem = stripExt(entry.name, extensionPattern).toLowerCase();
     if (!byStem.has(stem)) byStem.set(stem, absolute);
     byFileName.set(entry.name, absolute);
   }
@@ -177,8 +207,7 @@ export async function planRmvaLanding(
   assets: readonly AssetLandingAsset[]
 ): Promise<AssetLandingPlan> {
   const target = targetFor(targetId);
-  const subfolder = target === undefined ? undefined : subfolderFor(target);
-  if (target === undefined || subfolder === undefined) {
+  if (target === undefined) {
     return {
       contributionId: RMVA_ASSET_LANDING_ID,
       targetId,
@@ -195,12 +224,15 @@ export async function planRmvaLanding(
     };
   }
 
-  const destinationDir = await projectGraphicsDir(context.projectPath, subfolder);
-  const projectIndex = await indexDirectory(destinationDir);
+  const destinationDir = await projectAssetDir(context.projectPath, target.root, target.subfolder);
+  const projectIndex = await indexDirectory(destinationDir, target.extensionPattern);
   const rtp = await lookupRtp(context.projectPath);
   const rtpIndex =
     rtp.state === 'found'
-      ? await indexDirectory(normalizePath(joinPaths(rtp.path, 'Graphics', subfolder)))
+      ? await indexDirectory(
+          normalizePath(joinPaths(rtp.path, target.root, target.subfolder)),
+          target.extensionPattern
+        )
       : undefined;
 
   const writes: AssetLandingWrite[] = [];
@@ -226,7 +258,7 @@ export async function planRmvaLanding(
         assetId: asset.id,
         mimeType: asset.mimeType,
         acceptedMimeTypes: target.acceptedMimeTypes,
-        message: `${asset.fileName} has MIME type ${asset.mimeType}, but Graphics/${subfolder} accepts only ${target.acceptedMimeTypes.join(', ')}.`
+        message: `${asset.fileName} has MIME type ${asset.mimeType}, but ${target.root}/${target.subfolder} accepts only ${target.acceptedMimeTypes.join(', ')}.`
       });
       continue;
     }
@@ -236,7 +268,7 @@ export async function planRmvaLanding(
     const preconditions: AssetLandingPrecondition[] = [];
 
     const exactMatch = projectIndex.byFileName.get(fileName);
-    const stemMatch = projectIndex.byStem.get(stripExt(fileName).toLowerCase());
+    const stemMatch = projectIndex.byStem.get(stripExt(fileName, target.extensionPattern).toLowerCase());
 
     if (exactMatch !== undefined) {
       conflicts.push({
@@ -246,7 +278,7 @@ export async function planRmvaLanding(
         assetId: asset.id,
         destinationPath,
         existingPath: exactMatch,
-        message: `Replaces ${fileName} in Graphics/${subfolder}.`
+        message: `Replaces ${fileName} in ${target.root}/${target.subfolder}.`
       });
       preconditions.push({
         kind: 'pathHashEquals',
@@ -271,7 +303,7 @@ export async function planRmvaLanding(
         assetId: asset.id,
         destinationPath,
         existingPath: stemMatch,
-        message: `Graphics/${subfolder} already contains ${stemMatch.split('/').pop() ?? stemMatch}, which RPG Maker treats as the same asset as ${fileName}. Rename one of them.`
+        message: `${target.root}/${target.subfolder} already contains ${stemMatch.split('/').pop() ?? stemMatch}, which RPG Maker treats as the same asset as ${fileName}. Rename one of them.`
       });
       preconditions.push({
         kind: 'caseFoldNameAvailable',
@@ -287,7 +319,7 @@ export async function planRmvaLanding(
       });
     }
 
-    const shadowed = rtpIndex?.byStem.get(stripExt(fileName).toLowerCase());
+    const shadowed = rtpIndex?.byStem.get(stripExt(fileName, target.extensionPattern).toLowerCase());
     if (shadowed !== undefined) {
       conflicts.push({
         id: conflictId('externalShadow', asset.id),
@@ -303,7 +335,7 @@ export async function planRmvaLanding(
     writes.push({
       assetId: asset.id,
       destinationPath,
-      displayPath: `Graphics/${subfolder}/${fileName}`,
+      displayPath: `${target.root}/${target.subfolder}/${fileName}`,
       contents: asset.bytes,
       preconditions
     });
