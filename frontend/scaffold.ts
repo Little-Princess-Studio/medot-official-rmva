@@ -128,8 +128,9 @@ async function copyManifestTree(manifest: RmvaCopyManifest, targetPath: string):
 
 /**
  * Scaffold an RPG Maker VX Ace project: copy the RGSS runtime per the T3 copy
- * manifest, write `rm_conf.json` plus the `RMProject/{Data,Graphics,Audio}`
- * directories via the T4 writer, and return the editor `GameProject`.
+ * manifest, write `rm_conf.json`, and materialize the conventional data and
+ * asset folder structure via the T4 writer so an empty project still makes
+ * each resource's intended home clear before returning the editor `GameProject`.
  */
 export async function scaffoldRmva(targetPath: string): Promise<GameProject> {
   const normalizedTargetPath = normalizePath(targetPath);

@@ -9,6 +9,10 @@ const coreMocks = vi.hoisted(() => ({
   invokeMock: vi.fn()
 }));
 
+const confMocks = vi.hoisted(() => ({
+  readRmConfMock: vi.fn()
+}));
+
 vi.mock('@tauri-apps/plugin-fs', () => ({
   mkdir: fsMocks.mkdirMock,
   writeTextFile: fsMocks.writeTextFileMock
@@ -18,11 +22,35 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: coreMocks.invokeMock
 }));
 
+vi.mock('./readRmConf', () => ({
+  readRmConf: confMocks.readRmConfMock
+}));
+
 import { writeRmConf } from './rmConf';
+
+const assetDirectories = [
+  ['Graphics', 'Characters'],
+  ['Graphics', 'Faces'],
+  ['Graphics', 'Battlers'],
+  ['Graphics', 'Pictures'],
+  ['Graphics', 'Parallaxes'],
+  ['Graphics', 'Battlebacks1'],
+  ['Graphics', 'Battlebacks2'],
+  ['Graphics', 'Animations'],
+  ['Graphics', 'System'],
+  ['Graphics', 'Titles1'],
+  ['Graphics', 'Titles2'],
+  ['Graphics', 'Tilesets'],
+  ['Audio', 'BGM'],
+  ['Audio', 'BGS'],
+  ['Audio', 'ME'],
+  ['Audio', 'SE']
+] as const;
 
 describe('writeRmConf', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    confMocks.readRmConfMock.mockResolvedValue(null);
     Object.defineProperty(globalThis, 'window', {
       value: {
         navigator: {
@@ -33,7 +61,7 @@ describe('writeRmConf', () => {
     });
   });
 
-  it('writes the parameterized rm_conf.json and scaffolds RMProject directories', async () => {
+  it('writes the parameterized rm_conf.json and scaffolds every asset directory under the fallback root', async () => {
     fsMocks.mkdirMock.mockResolvedValue(undefined);
     coreMocks.invokeMock.mockResolvedValue(undefined);
 
@@ -42,6 +70,12 @@ describe('writeRmConf', () => {
     expect(fsMocks.mkdirMock).toHaveBeenCalledWith('/tmp/medot-project/RMProject/Data', { recursive: true });
     expect(fsMocks.mkdirMock).toHaveBeenCalledWith('/tmp/medot-project/RMProject/Graphics', { recursive: true });
     expect(fsMocks.mkdirMock).toHaveBeenCalledWith('/tmp/medot-project/RMProject/Audio', { recursive: true });
+    for (const [root, subfolder] of assetDirectories) {
+      expect(fsMocks.mkdirMock).toHaveBeenCalledWith(
+        `/tmp/medot-project/RMProject/${root}/${subfolder}`,
+        { recursive: true }
+      );
+    }
 
     expect(coreMocks.invokeMock).toHaveBeenCalledTimes(1);
 
@@ -68,6 +102,34 @@ describe('writeRmConf', () => {
     });
     expect(parsed.project_path.startsWith('E:\\Projects')).toBe(false);
     expect(parsed.project_path.startsWith('C:\\')).toBe(false);
+  });
+
+  it('scaffolds every asset directory under the configured RMVA root', async () => {
+    fsMocks.mkdirMock.mockResolvedValue(undefined);
+    coreMocks.invokeMock.mockResolvedValue(undefined);
+    confMocks.readRmConfMock.mockResolvedValue({ projectPath: 'custom/Game', rtpPath: '' });
+
+    await writeRmConf('/tmp/medot-project');
+
+    for (const [root, subfolder] of assetDirectories) {
+      expect(fsMocks.mkdirMock).toHaveBeenCalledWith(
+        `/tmp/medot-project/custom/Game/${root}/${subfolder}`,
+        { recursive: true }
+      );
+    }
+  });
+
+  it('can scaffold existing asset directories repeatedly without replacing their contents', async () => {
+    fsMocks.mkdirMock.mockResolvedValue(undefined);
+    coreMocks.invokeMock.mockResolvedValue(undefined);
+
+    await writeRmConf('/tmp/medot-project');
+    await writeRmConf('/tmp/medot-project');
+
+    expect(fsMocks.mkdirMock).toHaveBeenCalledTimes((assetDirectories.length + 3) * 2);
+    expect(fsMocks.mkdirMock).toHaveBeenCalledWith('/tmp/medot-project/RMProject/Graphics/Characters', {
+      recursive: true
+    });
   });
 
   it('defaults rtp_path to an empty string', async () => {

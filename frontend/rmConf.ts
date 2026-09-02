@@ -2,6 +2,7 @@ import { mkdir } from '@tauri-apps/plugin-fs';
 import { joinPaths, normalizePath } from '@core/utils/path';
 import { safeWriteFile } from '@core/services/persistence';
 import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
+import { RMVA_ASSET_DIRECTORIES } from './assetTargetDefinitions';
 
 export interface WriteRmConfOptions {
   rtpPath?: string;
@@ -28,9 +29,14 @@ export async function writeRmConf(targetPath: string, opts?: WriteRmConfOptions)
     cn_ver_rmva: false
   };
 
+  // Materialize the conventional asset folders even while empty so a newly
+  // opened project makes each resource's intended home immediately obvious.
   await mkdir(joinPaths(projectPath, 'Data'), { recursive: true });
   await mkdir(joinPaths(projectPath, 'Graphics'), { recursive: true });
   await mkdir(joinPaths(projectPath, 'Audio'), { recursive: true });
+  for (const [root, subfolder] of RMVA_ASSET_DIRECTORIES) {
+    await mkdir(joinPaths(projectPath, root, subfolder), { recursive: true });
+  }
 
   await safeWriteFile(
     joinPaths(normalizedTargetPath, 'rm_conf.json'),

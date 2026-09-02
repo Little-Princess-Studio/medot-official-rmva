@@ -36,44 +36,24 @@ import type {
 import { readRmConf } from './readRmConf';
 import { commitLandingFiles, sha256Hex } from './landingCommit';
 import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
+import {
+  AUDIO_TARGETS,
+  GRAPHICS_TARGETS,
+  type RmvaAssetRoot,
+  type RmvaLandingAssetPath,
+  type RmvaScaffoldAssetPath
+} from './assetTargetDefinitions';
 
 export const RMVA_ASSET_LANDING_ID = 'rmva-asset-landing';
 
 const IMAGE_EXT_PATTERN = /\.(png|jpg|jpeg|webp)$/i;
 const AUDIO_EXT_PATTERN = /\.(ogg|wma|mp3|wav|mid|midi)$/i;
 const IMAGE_MIME_TYPES = ['image/png'] as const;
-const AUDIO_MIME_TYPES = ['audio/ogg', 'audio/x-ms-wma', 'audio/wma', 'audio/mpeg', 'audio/wav', 'audio/x-wav'] as const;
-const MUSIC_MIME_TYPES = [...AUDIO_MIME_TYPES, 'audio/midi', 'audio/x-midi'] as const;
-
-const GRAPHICS_TARGETS = [
-  ['characters', 'Characters', 'Walking sprites (Graphics/Characters)'],
-  ['faces', 'Faces', 'Dialogue portraits (Graphics/Faces)'],
-  ['battlers', 'Battlers', 'Battle sprites (Graphics/Battlers)'],
-  ['pictures', 'Pictures', 'Show Picture images (Graphics/Pictures)'],
-  ['parallaxes', 'Parallaxes', 'Graphics/Parallaxes'],
-  ['battlebacks1', 'Battlebacks1', 'Graphics/Battlebacks1'],
-  ['battlebacks2', 'Battlebacks2', 'Graphics/Battlebacks2'],
-  ['animations', 'Animations', 'Graphics/Animations'],
-  ['system', 'System', 'Graphics/System'],
-  ['titles1', 'Titles1', 'Graphics/Titles1'],
-  ['titles2', 'Titles2', 'Graphics/Titles2'],
-  ['tilesets', 'Tilesets', 'Graphics/Tilesets']
-] as const;
-
-const AUDIO_TARGETS = [
-  ['bgm', 'BGM', MUSIC_MIME_TYPES],
-  ['bgs', 'BGS', AUDIO_MIME_TYPES],
-  ['me', 'ME', MUSIC_MIME_TYPES],
-  ['se', 'SE', AUDIO_MIME_TYPES]
-] as const;
-
-type AssetRoot = 'Graphics' | 'Audio';
-
 interface TargetDefinition {
   readonly id: string;
   readonly label: string;
   readonly description: string;
-  readonly root: AssetRoot;
+  readonly root: RmvaAssetRoot;
   readonly subfolder: string;
   readonly acceptedMimeTypes: readonly string[];
   readonly extensionPattern: RegExp;
@@ -100,6 +80,13 @@ const TARGET_DEFINITIONS = [
   }))
 ] satisfies readonly TargetDefinition[];
 
+type MissingFromScaffold = Exclude<RmvaLandingAssetPath, RmvaScaffoldAssetPath>;
+type MissingFromLanding = Exclude<RmvaScaffoldAssetPath, RmvaLandingAssetPath>;
+const _landingAndScaffoldPathsMatch: [MissingFromScaffold, MissingFromLanding] extends [never, never]
+  ? true
+  : never = true;
+void _landingAndScaffoldPathsMatch;
+
 const TARGETS: readonly AssetLandingTarget[] = TARGET_DEFINITIONS.map((target) => ({
   id: target.id,
   label: target.label,
@@ -122,7 +109,7 @@ function stripExt(name: string, extensionPattern: RegExp): string {
 }
 
 /** `<configured RMVA project>/<root>/<subfolder>` - where landed files go. */
-async function projectAssetDir(projectPath: string, root: AssetRoot, subfolder: string): Promise<string> {
+async function projectAssetDir(projectPath: string, root: RmvaAssetRoot, subfolder: string): Promise<string> {
   return normalizePath(joinPaths(await resolveRmvaProjectRoot(projectPath), root, subfolder));
 }
 
