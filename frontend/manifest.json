@@ -305,7 +305,28 @@
           "name": "RMVA (RPG Maker VX Ace)",
           "description": "RPG Maker VX Ace runtime scaffold (RGSS3 on Medot).",
           "scaffold": "scaffoldRmva",
-          "capabilities": { "lockedLayers": true }
+          "capabilities": { "lockedLayers": true, "walkingSpriteSample": true, "characterArtSample": true }
+        }
+      ],
+      "templateCanvasWorkflows": [
+        {
+          "id": "walking-subgraph",
+          "projectTemplateId": "rmva",
+          "kind": "subgraph",
+          "label": "assetCanvas.subgraph.walking",
+          "description": "assetCanvas.palette.descriptions.walkingSubgraph",
+          "icon": "walkingSubgraph",
+          "factory": "insertWalkingWorkflow",
+          "primary": true
+        },
+        {
+          "id": "walking-preset",
+          "projectTemplateId": "rmva",
+          "kind": "preset",
+          "label": "assetCanvas.walking.title",
+          "description": "assetCanvas.palette.descriptions.walkingPreset",
+          "icon": "walkingPreset",
+          "factory": "insertWalkingWorkflow"
         }
       ],
       "assetLandings": [

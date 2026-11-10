@@ -11,6 +11,8 @@ import { createRmvaCommandHandlers } from './commands';
 import type { PluginManifest } from '@core/plugins/types';
 import { scaffoldRmva } from './scaffold';
 import { rmvaAssetLandingProvider } from './assetLanding';
+import { insertWalkingWorkflow } from './templateCanvasWorkflows';
+import { H3_MODEL_CONTRIBUTIONS } from './modelContributions';
 
 export { importRmvaFiles, importRmvaProject, RMVA_DATABASE_FILES } from './importer';
 export { mapRmvaDatabase, mapRmvaTable, RMVA_TABLE_IDS } from './mapper';
@@ -28,6 +30,7 @@ export { rmvaSchemas } from './schemas/schemas';
 export { RmvaMapEditor, RmvaMapEventEditor } from './editorSurfaces';
 export { scaffoldRmva };
 export { rmvaAssetLandingProvider } from './assetLanding';
+export { insertWalkingWorkflow } from './templateCanvasWorkflows';
 
 export const manifest = manifestJson as PluginManifest;
 
@@ -48,7 +51,11 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
   // Merge the rmva event-flow node definitions (derived from each node factory's
   // metadata — single source of truth) into the manifest so the native
   // EventLogicEditor maps `rmva.command` to PluginNodeHost and the palette lists it.
-  const runtimeManifest: PluginManifest = { ...manifest, nodes: rmvaNodeDefinitions() };
+  const runtimeManifest: PluginManifest = {
+    ...manifest,
+    nodes: rmvaNodeDefinitions(),
+    contributes: { ...(manifest.contributes ?? {}), models: [...H3_MODEL_CONTRIBUTIONS] }
+  };
   return pluginRegistry.register(
     runtimeManifest,
     createRmvaEditorComponents(),
@@ -56,7 +63,8 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
     '',
     createRmvaCommandHandlers(),
     new Map([['scaffoldRmva', scaffoldRmva]]),
-    new Map([['rmvaAssetLandingProvider', rmvaAssetLandingProvider]])
+    new Map([['rmvaAssetLandingProvider', rmvaAssetLandingProvider]]),
+    new Map([['insertWalkingWorkflow', insertWalkingWorkflow]])
   );
 }
 

@@ -15,6 +15,7 @@ import { importRmvaProjectCommand, exportRmvaProjectCommand } from './commands';
 import { createProjectFromTemplate, listTemplates } from '@core/services/projectTemplate';
 import { scaffoldRmva } from './scaffold';
 import { rmvaAssetLandingProvider } from './assetLanding';
+import { insertWalkingWorkflow } from './templateCanvasWorkflows';
 
 const fsMocks = vi.hoisted(() => ({
   mkdirMock: vi.fn(),
@@ -81,7 +82,28 @@ describe('rmva-support contributions', () => {
           name: 'RMVA (RPG Maker VX Ace)',
           description: 'RPG Maker VX Ace runtime scaffold (RGSS3 on Medot).',
           scaffold: 'scaffoldRmva',
-          capabilities: { lockedLayers: true }
+          capabilities: { lockedLayers: true, walkingSpriteSample: true, characterArtSample: true }
+        }
+      ]);
+      expect(manifest.contributes?.templateCanvasWorkflows).toEqual([
+        {
+          id: 'walking-subgraph',
+          projectTemplateId: 'rmva',
+          kind: 'subgraph',
+          label: 'assetCanvas.subgraph.walking',
+          description: 'assetCanvas.palette.descriptions.walkingSubgraph',
+          icon: 'walkingSubgraph',
+          factory: 'insertWalkingWorkflow',
+          primary: true
+        },
+        {
+          id: 'walking-preset',
+          projectTemplateId: 'rmva',
+          kind: 'preset',
+          label: 'assetCanvas.walking.title',
+          description: 'assetCanvas.palette.descriptions.walkingPreset',
+          icon: 'walkingPreset',
+          factory: 'insertWalkingWorkflow'
         }
       ]);
     });
@@ -157,11 +179,31 @@ describe('rmva-support contributions', () => {
       expect(resolved?.provider).toBe(rmvaAssetLandingProvider);
     });
 
+    it('wires both walking palette workflows to the runtime factory', async () => {
+      await registerRmvaSupportPlugin();
+
+      expect(pluginRegistry.getTemplateCanvasWorkflows('rmva').map((workflow) => workflow.id))
+        .toEqual(['walking-subgraph', 'walking-preset']);
+      expect(pluginRegistry.getTemplateCanvasWorkflows('standard')).toEqual([]);
+      expect(pluginRegistry.getTemplateCanvasWorkflows(undefined)).toEqual([]);
+
+      const subgraph = pluginRegistry.getTemplateCanvasWorkflow('rmva', 'walking-subgraph');
+      expect(subgraph?.contribution.kind).toBe('subgraph');
+      expect(subgraph?.contribution.primary).toBe(true);
+      expect(subgraph?.factory).toBe(insertWalkingWorkflow);
+
+      const preset = pluginRegistry.getTemplateCanvasWorkflow('rmva', 'walking-preset');
+      expect(preset?.contribution.kind).toBe('preset');
+      expect(preset?.factory).toBe(insertWalkingWorkflow);
+    });
+
     it('drops the landing provider when the plugin is unregistered', async () => {
       await registerRmvaSupportPlugin();
       pluginRegistry.unregister('rmva-support');
 
       expect(pluginRegistry.getAssetLandingProvider('rmva')).toBeUndefined();
+      expect(pluginRegistry.getTemplateCanvasWorkflows('rmva')).toEqual([]);
+      expect(pluginRegistry.getTemplateCanvasWorkflow('rmva', 'walking-subgraph')).toBeUndefined();
     });
   });
 
@@ -215,13 +257,14 @@ describe('rmva-support contributions', () => {
         importRmvaProjectCommand,
         exportRmvaProjectCommand,
         scaffoldRmva,
-        rmvaAssetLandingProvider
+        rmvaAssetLandingProvider,
+        insertWalkingWorkflow
       }));
       const loader = new PluginLoader(importRuntimeModuleMock);
 
       const bundledManifest = JSON.stringify({ ...manifest, bundle: 'rmva-support.mjs' });
       const bundleSource =
-        'export const RmvaMapEditor = {}; export const RmvaMapEventEditor = {}; export const RmvaTilesetPalette = {}; export async function importRmvaProjectCommand() {}; export async function exportRmvaProjectCommand() {}; export async function scaffoldRmva() {}; export const rmvaAssetLandingProvider = { contributionId: "rmva-asset-landing", listTargets: async () => [], prepareLanding: async () => ({}), commitLanding: async () => ({ written: [] }) };';
+        'export const RmvaMapEditor = {}; export const RmvaMapEventEditor = {}; export const RmvaTilesetPalette = {}; export async function importRmvaProjectCommand() {}; export async function exportRmvaProjectCommand() {}; export async function scaffoldRmva() {}; export const rmvaAssetLandingProvider = { contributionId: "rmva-asset-landing", listTargets: async () => [], prepareLanding: async () => ({}), commitLanding: async () => ({ written: [] }) }; export const insertWalkingWorkflow = async () => ({ status: "refused" });';
       fsMocks.readTextFileMock.mockImplementation((path: string) => {
         if (path.endsWith('.plugin.json')) {
           return Promise.resolve(bundledManifest);
@@ -243,6 +286,10 @@ describe('rmva-support contributions', () => {
       expect(pluginRegistry.getEditorSurface('map-editor')?.component).toBe('RmvaMapEditor');
       expect(pluginRegistry.getEditorSurface('event-editor')?.component).toBe('RmvaMapEventEditor');
       expect(pluginRegistry.getEditorSurface('palette')?.component).toBe('RmvaTilesetPalette');
+      expect(pluginRegistry.getTemplateCanvasWorkflows('rmva').map((workflow) => workflow.id))
+        .toEqual(['walking-subgraph', 'walking-preset']);
+      expect(pluginRegistry.getTemplateCanvasWorkflow('rmva', 'walking-subgraph')?.factory)
+        .toBe(insertWalkingWorkflow);
 
       const loaded = pluginRegistry.getPlugin('rmva-support');
       expect(loaded?.components.get('RmvaMapEditor')).toBe(RmvaMapEditor);
