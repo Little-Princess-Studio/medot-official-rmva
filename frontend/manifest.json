@@ -311,6 +311,7 @@
       "templateCanvasWorkflows": [
         {
           "id": "walking-subgraph",
+          "requiredModelCapabilities": ["image", "walking-video"],
           "projectTemplateId": "rmva",
           "kind": "subgraph",
           "label": "assetCanvas.subgraph.walking",
@@ -321,6 +322,7 @@
         },
         {
           "id": "walking-preset",
+          "requiredModelCapabilities": ["image", "walking-video"],
           "projectTemplateId": "rmva",
           "kind": "preset",
           "label": "assetCanvas.walking.title",

@@ -88,6 +88,7 @@ describe('rmva-support contributions', () => {
       expect(manifest.contributes?.templateCanvasWorkflows).toEqual([
         {
           id: 'walking-subgraph',
+          requiredModelCapabilities: ['image', 'walking-video'],
           projectTemplateId: 'rmva',
           kind: 'subgraph',
           label: 'assetCanvas.subgraph.walking',
@@ -98,6 +99,7 @@ describe('rmva-support contributions', () => {
         },
         {
           id: 'walking-preset',
+          requiredModelCapabilities: ['image', 'walking-video'],
           projectTemplateId: 'rmva',
           kind: 'preset',
           label: 'assetCanvas.walking.title',

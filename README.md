@@ -4,6 +4,15 @@ RPG Maker VX Ace (RMVA) template for the [Medot editor](https://github.com/Littl
 
 Consumed by the editor as a git submodule at `vendor/medot-rmva-support`.
 
+## Model capabilities
+
+The RMVA template owns walking-sprite presets and graph entry points. It does
+not register H3 or image models. Walking features require the editor's `image`
+and `walking-video` capabilities, supplied by separately installed model
+plugins. Without them the features are disabled; ordinary project editing and
+rvdata2 import/export remain available. Model settings and credentials stay in
+the editor core, and generation runs in a separate generation backend process.
+
 ## Why one repo with two directories
 
 A template is two halves that must ship together:
