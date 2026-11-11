@@ -97,13 +97,15 @@ describe('exportRmvaProject', () => {
     const writtenGraphs = new Map<string, unknown>();
     tauriMocks.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
       ({ command: command, args: args } = unwrapInvoke(command, args));
-      if (command === 'dump_rvdata2_batch') {
+      if (command === 'template_export_batch') {
         const files = args['files'];
         if (!Array.isArray(files)) throw new Error('Expected RMVA export files');
         for (const file of files) {
           if (typeof file !== 'object' || file === null) throw new Error('Expected RMVA export file');
-          const entry = file as { readonly path?: unknown; readonly jsonGraph?: unknown };
-          writtenGraphs.set(String(entry.path), entry.jsonGraph);
+          const entry = file as { readonly path?: unknown; readonly payload?: unknown };
+          const payload = entry.payload;
+          if (typeof payload !== 'object' || payload === null) throw new Error('Expected RMVA export payload');
+          writtenGraphs.set(String(entry.path), (payload as { readonly jsonGraph?: unknown }).jsonGraph);
         }
         return undefined;
       }
@@ -116,13 +118,18 @@ describe('exportRmvaProject', () => {
     const { invoke } = await import('@tauri-apps/api/core');
     await exportRmvaProject([makeMap('1'), makeMap('2')], makeMapInfos(), '/out', makeDatabase());
     const calls = (invoke as ReturnType<typeof vi.fn>).mock.calls;
-    const dumpCalls = calls.filter((call) => call[0] === 'dump_rvdata2_batch');
+    const dumpCalls = calls.filter((call) => call[0] === 'template_export_batch');
     expect(dumpCalls).toHaveLength(1);
     expect(dumpCalls[0]?.[1]).toMatchObject({
+      templateId: 'rmva',
+      method: 'dump_rvdata2_serialize',
       allowedRoot: '/out'
     });
     expect(dumpCalls[0]?.[1].files).toHaveLength(16);
-    expect(dumpCalls[0]?.[1].files[0]).toMatchObject({ path: '/out/Data/Map001.rvdata2' });
+    expect(dumpCalls[0]?.[1].files[0]).toMatchObject({
+      path: '/out/Data/Map001.rvdata2',
+      payload: { jsonGraph: expect.any(Object) }
+    });
   });
 
   it('verifies all 13 database files and removes their unsupported placeholders', async () => {

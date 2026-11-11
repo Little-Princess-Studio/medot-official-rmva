@@ -30,8 +30,17 @@ export async function dumpRvdata2(
   jsonGraph: unknown,
   allowedRoot: string
 ): Promise<void> {
-  await invoke('dump_rvdata2_batch', {
-    files: [{ path, jsonGraph }],
+  await dumpRvdata2Batch([{ path, jsonGraph }], allowedRoot);
+}
+
+export async function dumpRvdata2Batch(
+  files: readonly { readonly path: string; readonly jsonGraph: unknown }[],
+  allowedRoot: string
+): Promise<void> {
+  await invoke('template_export_batch', {
+    templateId: TEMPLATE_ID,
+    method: 'dump_rvdata2_serialize',
+    files: files.map(({ path, jsonGraph }) => ({ path, payload: { jsonGraph } })),
     allowedRoot
   });
 }

@@ -117,17 +117,19 @@ function goldenMapGraph(): JsonGraph {
 // in the editor, so the graph sits inside `files[0]`.
 function capturedDumpGraph(): JsonGraph {
   const call = tauriMocks.invoke.mock.calls[0];
-  if (call === undefined) throw new Error('Expected dump_rvdata2_batch to be invoked');
+  if (call === undefined) throw new Error('Expected template_export_batch to be invoked');
   const args = call[1];
-  if (!isRecord(args)) throw new Error('Expected dump_rvdata2_batch args to be a record');
+  if (!isRecord(args)) throw new Error('Expected template_export_batch args to be a record');
   const files = args.files;
   if (!Array.isArray(files) || files.length !== 1) {
     throw new Error('Expected exactly one staged export file');
   }
   const entry = files[0];
   if (!isRecord(entry)) throw new Error('Expected the export file to be a record');
-  const graph = entry.jsonGraph;
-  if (!isRecord(graph)) throw new Error('Expected dump_rvdata2 jsonGraph to be a record');
+  const payload = entry.payload;
+  if (!isRecord(payload)) throw new Error('Expected the export file payload to be a record');
+  const graph = payload.jsonGraph;
+  if (!isRecord(graph)) throw new Error('Expected template_export_batch jsonGraph to be a record');
   return graph;
 }
 
@@ -157,8 +159,10 @@ describe('exportRmvaMap', () => {
     await exportRmvaMap(imported, '001', 'Data/Map001.rvdata2', 'Data');
 
     const exportedGraph = capturedDumpGraph();
-    expect(tauriMocks.invoke).toHaveBeenCalledWith('dump_rvdata2_batch', {
-      files: [{ path: 'Data/Map001.rvdata2', jsonGraph: exportedGraph }],
+    expect(tauriMocks.invoke).toHaveBeenCalledWith('template_export_batch', {
+      templateId: 'rmva',
+      method: 'dump_rvdata2_serialize',
+      files: [{ path: 'Data/Map001.rvdata2', payload: { jsonGraph: exportedGraph } }],
       allowedRoot: 'Data'
     });
     expect(marshalEqual(exportedGraph, sourceGraph)).toBe(true);

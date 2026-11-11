@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "pluginId": "rmva-support",
+  "templateIds": ["rmva"],
+  "frontend": "frontend/index.ts",
+  "backend": {
+    "binary": "medot-template-rmva"
+  }
+}

@@ -55,6 +55,13 @@ fn main() {
     if target_os == "windows" {
         println!("cargo:rustc-link-lib=dylib=mruby_marshal_c_ext_x64");
     } else {
+        // Installed packages keep their native dependencies beside the binary.
+        let package_rpath = if target_os == "macos" {
+            "@loader_path"
+        } else {
+            "$ORIGIN"
+        };
+        println!("cargo:rustc-link-arg=-Wl,-rpath,{package_rpath}");
         // Cargo does not add libs/ to the runtime search path, so the linked
         // binary (and every `cargo test` harness) would fail to load the dylib
         // at startup without an explicit rpath.

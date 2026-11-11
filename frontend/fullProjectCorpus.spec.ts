@@ -12,26 +12,30 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join, relative } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { unwrapInvoke } from './testing/unwrapInvoke';
 
 const nativeBridge = vi.hoisted(() => ({
   graphs: new Map<string, unknown>()
 }));
 
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn(async (command: string, args: Record<string, unknown>) => {
-    const path = String(args['path']).replace(/\\/gu, '/');
+  invoke: vi.fn(async (rawCommand: string, rawArgs: Record<string, unknown>) => {
+    const { command, args } = unwrapInvoke(rawCommand, rawArgs);
     if (command === 'parse_rvdata2') {
+      const path = String(args['path']).replace(/\\/gu, '/');
       const graph = nativeBridge.graphs.get(path);
       if (graph === undefined) throw new Error(`No parsed corpus graph for ${path}`);
       return structuredClone(graph);
     }
-    if (command === 'dump_rvdata2_batch') {
+    if (command === 'template_export_batch') {
       const files = args['files'];
       if (!Array.isArray(files)) throw new Error('Expected RMVA export files');
       for (const file of files) {
         if (!isRecord(file)) throw new Error('Expected RMVA export file');
+        const payload = file['payload'];
+        if (!isRecord(payload)) throw new Error('Expected RMVA export payload');
         const outputPath = String(file['path']).replace(/\\/gu, '/');
-        const graph = structuredClone(file['jsonGraph']);
+        const graph = structuredClone(payload['jsonGraph']);
         nativeBridge.graphs.set(outputPath, graph);
         writeFileSync(outputPath, JSON.stringify(graph));
       }

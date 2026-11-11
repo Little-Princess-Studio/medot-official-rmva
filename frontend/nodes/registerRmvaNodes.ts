@@ -432,10 +432,10 @@ export function rmvaNodeDefinitions(): NodeDefinition[] {
  * resolve them and the palette can list them. Idempotent: re-registering the same
  * type overwrites the prior factory.
  */
-export function ensureRmvaEventNodesRegistered(): void {
+export function ensureRmvaEventNodesRegistered(pluginId?: string): void {
   const store = usePluginStore();
   for (const factory of RMVA_NODE_FACTORIES) {
     const { metadata } = inspectJSPluginFactory(factory);
-    store.registerJSPluginFactory(metadata.type, factory);
+    store.registerJSPluginFactory(metadata.type, factory, pluginId);
   }
 }

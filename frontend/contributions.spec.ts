@@ -126,7 +126,7 @@ describe('rmva-support contributions', () => {
       await registerRmvaSupportPlugin();
       const project = await createProjectFromTemplate('/tmp/rmva-project', 'rmva');
 
-      expect(listTemplates().map((template) => template.id)).toEqual(['standard', 'rmva']);
+      expect(listTemplates().map((template) => template.id)).toEqual(['rmva']);
       expect(scaffoldRmva).toHaveBeenCalledWith('/tmp/rmva-project');
       expect(project.templateId).toBe('rmva');
     });

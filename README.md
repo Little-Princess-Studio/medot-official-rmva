@@ -10,8 +10,8 @@ A template is two halves that must ship together:
 
 | Directory | What it is | How the editor consumes it |
 |---|---|---|
-| `frontend/` | The editor plugin: schemas, editor surfaces, commands, widgets, the rvdata2 ⇄ editor conversion pipeline | Vite alias, discovered through the editor's bundled-plugin glob |
-| `backend/` | A standalone Rust binary owning the mruby FFI that reads/writes `.rvdata2` | Cargo workspace member; spawned by the editor as a separate process |
+| `frontend/` | The editor plugin: schemas, editor surfaces, commands, widgets, the rvdata2 ⇄ editor conversion pipeline | Discovered through `medot-template.json`; compiled with the host for development or into an installable package |
+| `backend/` | A standalone Rust binary owning the mruby FFI that reads/writes `.rvdata2` | Built separately; spawned by the editor as a separate process |
 
 They are versioned as ONE repo because their contract (the RPC method names and
 payload shapes) changes on both sides at once. Two repos would let a consumer
@@ -45,11 +45,29 @@ scripts/build-mruby.sh      # needs rake + xmake
 
 That installs `libmruby_x64.{dylib,so}` into `backend/libs/`.
 
-Then, from the editor's `src-tauri/`:
+Then, from the editor repository root:
 
 ```bash
-cargo build -p medot-template-rmva
+cargo build --manifest-path vendor/medot-rmva-support/backend/Cargo.toml
+npx vitest run vendor/medot-rmva-support/frontend
 ```
+
+To create an installable package, stage the backend executable and required
+native libraries together in a directory, then run:
+
+```bash
+npm run template:pack -- vendor/medot-rmva-support --backend-dir /absolute/path/to/native-files
+```
+
+The descriptor keeps plugin ID `rmva-support` and template ID `rmva` independent
+of the repository name. Frontend exports use generic `template_export_batch`;
+the editor still owns all staging, backup, commit and rollback operations.
+
+## Maintenance
+
+Commit and push template changes in this repository first, then pin that commit
+in the editor's submodule reference. Do not commit generated native libraries,
+build output or local copyrighted game data.
 
 ## Licensing note
 

@@ -164,13 +164,15 @@ describe('RMVA commercial-delivery coverage matrix', () => {
     const writtenGraphs = new Map<string, unknown>();
     tauriMocks.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
       ({ command: command, args: args } = unwrapInvoke(command, args));
-      if (command === 'dump_rvdata2_batch') {
+      if (command === 'template_export_batch') {
         const files = args['files'];
         if (!Array.isArray(files)) throw new Error('Expected RMVA export files');
         for (const file of files) {
           if (typeof file !== 'object' || file === null) throw new Error('Expected RMVA export file');
-          const entry = file as { readonly path?: unknown; readonly jsonGraph?: unknown };
-          writtenGraphs.set(String(entry.path), entry.jsonGraph);
+          const entry = file as { readonly path?: unknown; readonly payload?: unknown };
+          const payload = entry.payload;
+          if (typeof payload !== 'object' || payload === null) throw new Error('Expected RMVA export payload');
+          writtenGraphs.set(String(entry.path), (payload as { readonly jsonGraph?: unknown }).jsonGraph);
         }
         return undefined;
       }

@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { dumpRvdata2Batch } from './templateBridge';
 import type { DatabaseDocument } from '@core/database/models';
 import { patchComplexFields } from './database/dbComplexExport';
 import { patchTableGraph } from './database/dbTableExport';
@@ -122,7 +122,7 @@ export async function exportRmvaProject(
     });
   }
 
-  await invoke('dump_rvdata2_batch', { files, allowedRoot: dir });
+  await dumpRvdata2Batch(files, dir);
 
   return verifyExportedFiles(
     targets,

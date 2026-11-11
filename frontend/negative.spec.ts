@@ -86,14 +86,15 @@ describe('RMVA export negative paths', () => {
     tauriMocks.exists.mockResolvedValue(true);
     tauriMocks.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
       ({ command, args } = unwrapInvoke(command, args));
-      ({ command: command, args: args } = unwrapInvoke(command, args));
-      if (command === 'dump_rvdata2_batch') {
+      if (command === 'template_export_batch') {
         const files = args['files'];
         if (!Array.isArray(files)) throw new Error('Expected RMVA export files');
         for (const file of files) {
           if (typeof file !== 'object' || file === null) throw new Error('Expected RMVA export file');
-          const entry = file as { readonly path?: unknown; readonly jsonGraph?: unknown };
-          writtenGraphs.set(String(entry.path), entry.jsonGraph);
+          const entry = file as { readonly path?: unknown; readonly payload?: unknown };
+          const payload = entry.payload;
+          if (typeof payload !== 'object' || payload === null) throw new Error('Expected RMVA export payload');
+          writtenGraphs.set(String(entry.path), (payload as { readonly jsonGraph?: unknown }).jsonGraph);
         }
         return undefined;
       }
@@ -107,7 +108,7 @@ describe('RMVA export negative paths', () => {
     const writeFailure = new Error('Injected MapInfos write failure');
     tauriMocks.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
       ({ command, args } = unwrapInvoke(command, args));
-      if (command === 'dump_rvdata2_batch') throw writeFailure;
+      if (command === 'template_export_batch') throw writeFailure;
       const path = String(args['path']);
       if (command === 'parse_rvdata2') return writtenGraphs.get(path);
       throw new Error(`Unexpected Tauri command: ${command}`);
@@ -117,7 +118,7 @@ describe('RMVA export negative paths', () => {
       exportRmvaProject([makeMap()], makeMapInfos(), '/out', makeDatabase())
     ).rejects.toBe(writeFailure);
     expect(writtenGraphs.size).toBe(0);
-    expect(tauriMocks.invoke).not.toHaveBeenCalledWith('parse_rvdata2', expect.anything());
+    expect(tauriMocks.invoke).not.toHaveBeenCalledWith('template_invoke', expect.objectContaining({ method: 'parse_rvdata2' }));
   });
 
   it('reports false fidelity when an exported file disappears before verification', async () => {
@@ -133,13 +134,15 @@ describe('RMVA export negative paths', () => {
   it('reports the ivar path when exported Marshal data does not round-trip', async () => {
     tauriMocks.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
       ({ command, args } = unwrapInvoke(command, args));
-      if (command === 'dump_rvdata2_batch') {
+      if (command === 'template_export_batch') {
         const files = args['files'];
         if (!Array.isArray(files)) throw new Error('Expected RMVA export files');
         for (const file of files) {
           if (typeof file !== 'object' || file === null) throw new Error('Expected RMVA export file');
-          const entry = file as { readonly path?: unknown; readonly jsonGraph?: unknown };
-          writtenGraphs.set(String(entry.path), entry.jsonGraph);
+          const entry = file as { readonly path?: unknown; readonly payload?: unknown };
+          const payload = entry.payload;
+          if (typeof payload !== 'object' || payload === null) throw new Error('Expected RMVA export payload');
+          writtenGraphs.set(String(entry.path), (payload as { readonly jsonGraph?: unknown }).jsonGraph);
         }
         return undefined;
       }

@@ -1,4 +1,5 @@
-import { registerSchemaWidget } from '@core/schema/widgetRegistry';
+import { registerSchemaWidget as registerOwnedWidget } from '@core/schema/widgetRegistry';
+import type { Component } from 'vue';
 import RefEquipsWidget from '../components/widgets/RefEquipsWidget.vue';
 import RmvaAnimationEditorWidget from '../components/widgets/RmvaAnimationEditorWidget.vue';
 import RmvaAnimationWidget from '../components/widgets/RmvaAnimationWidget.vue';
@@ -26,6 +27,9 @@ import RmvaTroopPagesWidget from '../components/widgets/RmvaTroopPagesWidget.vue
 import RmvaVehicleWidget from '../components/widgets/RmvaVehicleWidget.vue';
 
 export function ensureRmvaDatabaseWidgetsRegistered(): void {
+  const registerSchemaWidget = (name: string, component: Component): void => {
+    registerOwnedWidget(name, component, 'rmva-support');
+  };
   registerSchemaWidget('rmva.features', RmvaFeaturesWidget);
   registerSchemaWidget('rmva.damage', RmvaDamageWidget);
   registerSchemaWidget('rmva.effects', RmvaEffectsWidget);

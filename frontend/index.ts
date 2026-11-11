@@ -36,7 +36,7 @@ export const manifest = manifestJson as PluginManifest;
 
 export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
   ensureRmvaDatabaseWidgetsRegistered();
-  ensureRmvaEventNodesRegistered();
+  ensureRmvaEventNodesRegistered('rmva-support');
   // RMVA projects reference read-only RTP graphics stored OUTSIDE the project,
   // so resolve that path on open for the tileset/material loaders to scan.
   registerProjectOpenHook('rmva-support', async ({ projectPath, templateId }) => {
