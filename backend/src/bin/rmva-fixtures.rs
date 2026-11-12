@@ -29,6 +29,68 @@ fn run() -> Result<Option<String>, String> {
             .and_then(|value| serde_json::to_string(&value).map_err(|error| error.to_string()))
             .map(Some);
     }
+    if command == "default-project-json" {
+        let installation = match args.next() {
+            Some(value) => Some(
+                value
+                    .into_string()
+                    .map_err(|_| "installation path is not valid UTF-8".to_string())?,
+            ),
+            None => None,
+        };
+        if args.next().is_some() {
+            return Err(usage());
+        }
+        return medot_template_rmva::read_default_project(installation.as_deref())
+            .map_err(|error| error.to_string())
+            .and_then(|project| {
+                serde_json::to_string(&serde_json::json!({
+                    "installationPath": project.installation_path,
+                    "files": project.files,
+                }))
+                .map_err(|error| error.to_string())
+            })
+            .map(Some);
+    }
+    if command == "native-runtime-json" {
+        let installation = match args.next() {
+            Some(value) => Some(
+                value
+                    .into_string()
+                    .map_err(|_| "installation path is not valid UTF-8".to_string())?,
+            ),
+            None => None,
+        };
+        let executable = match args.next() {
+            Some(value) => Some(
+                value
+                    .into_string()
+                    .map_err(|_| "executable path is not valid UTF-8".to_string())?,
+            ),
+            None => None,
+        };
+        if args.next().is_some() {
+            return Err(usage());
+        }
+        return medot_template_rmva::read_native_runtime(
+            installation.as_deref(),
+            executable.as_deref(),
+        )
+        .map_err(|error| error.to_string())
+        .and_then(|runtime| {
+            let sizes: std::collections::BTreeMap<&str, usize> = runtime
+                .files
+                .iter()
+                .map(|(name, bytes)| (name.as_str(), bytes.len()))
+                .collect();
+            serde_json::to_string(&serde_json::json!({
+                "executableSource": runtime.executable_source,
+                "sizes": sizes,
+            }))
+            .map_err(|error| error.to_string())
+        })
+        .map(Some);
+    }
     let fixture_dir = args.next().map(PathBuf::from).ok_or_else(usage)?;
     if args.next().is_some() {
         return Err(usage());
@@ -65,6 +127,6 @@ fn run() -> Result<Option<String>, String> {
 }
 
 fn usage() -> String {
-    "usage: rmva-fixtures <generate|inspect|inspect-maps> <directory> | seed-json | <serialize-json|parse-json> <file>"
+    "usage: rmva-fixtures <generate|inspect|inspect-maps> <directory> | seed-json | default-project-json [installation-directory] | native-runtime-json [installation-directory] [executable] | <serialize-json|parse-json> <file>"
         .to_string()
 }

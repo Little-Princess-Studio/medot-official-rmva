@@ -3,6 +3,7 @@
   "pluginId": "rmva-support",
   "templateIds": ["rmva"],
   "frontend": "frontend/index.ts",
+  "resources": ["runtime/rgss-godot"],
   "backend": {
     "binary": "medot-template-rmva"
   }

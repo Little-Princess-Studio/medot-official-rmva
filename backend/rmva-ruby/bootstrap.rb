@@ -13,7 +13,7 @@ module MedotBootstrap
     tileset.tileset_names.each_with_index do |name, index|
       tilemap.bitmaps[index] = Bitmap.new('Graphics/Tilesets/' + name) unless name.empty?
     end
-    background = Sprite.new
+    background = Sprite.new(viewport)
     background.z = -1
     background.bitmap = Bitmap.new(Graphics.width, Graphics.height)
     background.bitmap.fill_rect(0, 0, Graphics.width, Graphics.height, Color.new(36, 44, 52))
@@ -22,7 +22,7 @@ module MedotBootstrap
     player.bitmap = Bitmap.new(24, 28)
     player.bitmap.fill_rect(0, 0, 24, 28, Color.new(96, 188, 240))
     player.ox, player.oy = 12, 28
-    caption = Sprite.new
+    caption = Sprite.new(viewport)
     caption.z = 200
     caption.bitmap = Bitmap.new(Graphics.width, 48)
     caption.bitmap.draw_text(8, 0, Graphics.width - 16, 48, 'Arrow keys: move   Esc: quit')
@@ -58,4 +58,4 @@ module MedotBootstrap
   end
 end
 
-MedotBootstrap.run
+rgss_main { MedotBootstrap.run }

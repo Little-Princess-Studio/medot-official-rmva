@@ -1026,6 +1026,25 @@ module Rvdata2Bridge
   end
 end
 
+# RGSS3's Table#_dump stores a dimension count beside the grid sizes. It is not
+# derivable from the grid (the committed synthetic fixtures carry 2 for a 4x4x4
+# grid where native RGSS3 writes 3), so keep the value Marshal.load actually read
+# and let the graph carry it back to the dump side. Canonical tables are left
+# untouched, so their graphs do not grow an extra ivar.
+class Table
+  class << self
+    alias_method :__medot_native_load, :_load
+  end
+
+  def self._load(source)
+    table = __medot_native_load(source)
+    dimension = source[0, 4].unpack('L')[0]
+    native = table.zsize > 1 ? 3 : (table.ysize > 1 ? 2 : 1)
+    table.instance_variable_set(:@dim, dimension) unless dimension.nil? || dimension == native
+    table
+  end
+end
+
 begin
   object = __RVDATA2_SOURCE__
   begin
@@ -1261,6 +1280,17 @@ module Rvdata2DumpBridge
       end
       true
     end
+  end
+end
+
+# Honor the dimension count the graph carried over from the original file. The
+# native formula only applies when the graph never saw one (edited or new tables).
+class Table
+  alias_method :__medot_native_dump, :_dump
+
+  def _dump(depth = 0)
+    return __medot_native_dump(depth) if @dim.nil?
+    [@dim, @xsize, @ysize, @zsize, @data.size].pack('L5') + @data.pack('S*')
   end
 end
 
@@ -1739,6 +1769,73 @@ mod tests {
     }
 
     #[test]
+    fn table_dimension_header_is_preserved_through_parse_and_dump() {
+        // RGSS3's Table#_dump stores a dimension count that cannot be derived
+        // from the grid alone: the committed Map001 fixture carries 2 for a
+        // 4x4x4 grid where the canonical formula says 3. Recomputing it on dump
+        // changed exactly one byte and broke the live-RPC SHA comparison, so the
+        // value Marshal.load read must travel through the graph unchanged.
+        let path = write_temp_rvdata2("table_dimension", &table_dump_bytes(2, 2, 2, 4));
+        let graph =
+            parse_rvdata2(&path.to_string_lossy()).expect("non-canonical table should parse");
+        assert_eq!(
+            graph["ivars"]["@dim"], 2,
+            "the loaded dimension must survive into the graph"
+        );
+
+        let dumped_path = temp_rvdata2_path("table_dimension_roundtrip");
+        dump_rvdata2_to_staged_file(&dumped_path, &dumped_path, &graph)
+            .expect("non-canonical table should dump");
+        assert_eq!(
+            fs::read(&path).expect("original bytes"),
+            fs::read(&dumped_path).expect("dumped bytes"),
+            "a non-canonical Table dimension must round-trip byte-identically"
+        );
+
+        // Canonical tables must keep their graph shape: no extra ivar appears.
+        let canonical =
+            write_temp_rvdata2("table_dimension_canonical", &table_dump_bytes(3, 2, 2, 4));
+        let canonical_graph =
+            parse_rvdata2(&canonical.to_string_lossy()).expect("canonical table should parse");
+        assert!(
+            canonical_graph["ivars"].get("@dim").is_none(),
+            "canonical tables must not grow an @dim ivar"
+        );
+
+        let _ = fs::remove_file(path);
+        let _ = fs::remove_file(dumped_path);
+        let _ = fs::remove_file(canonical);
+    }
+
+    /// Marshal `u` stream for a Table whose `_dump` header carries `dimension`.
+    fn table_dump_bytes(dimension: u32, xsize: u32, ysize: u32, zsize: u32) -> Vec<u8> {
+        let cells = (xsize * ysize * zsize) as usize;
+        let mut payload = Vec::with_capacity(20 + cells * 2);
+        for value in [dimension, xsize, ysize, zsize, cells as u32] {
+            payload.extend_from_slice(&value.to_le_bytes());
+        }
+        for index in 0..cells {
+            payload.extend_from_slice(&(index as u16).to_le_bytes());
+        }
+
+        let mut bytes = vec![4, 8, b'u', b':', 5 + 5];
+        bytes.extend_from_slice(b"Table");
+        bytes.extend_from_slice(&marshal_long(payload.len() as u32));
+        bytes.extend_from_slice(&payload);
+        bytes
+    }
+
+    fn marshal_long(value: u32) -> Vec<u8> {
+        match value {
+            0 => vec![0],
+            1..=122 => vec![(value + 5) as u8],
+            123..=255 => vec![1, value as u8],
+            256..=65_535 => vec![2, value as u8, (value >> 8) as u8],
+            _ => vec![3, value as u8, (value >> 8) as u8, (value >> 16) as u8],
+        }
+    }
+
+    #[test]
     fn parse_rvdata2_preserves_cjk_and_escapes_control_bytes() {
         let state = MrbHandle::open().expect("mruby VM should open for test fixture");
         bootstrap_rpg_vm(state.as_ptr()).expect("RPG VM should bootstrap for test fixture");
@@ -1763,6 +1860,19 @@ mod tests {
             ruby_string_literal("#{raise 'injected'} #@ivar #$global"),
             r#""\#{raise 'injected'} \#@ivar \#$global""#
         );
+    }
+
+    #[test]
+    fn starter_registers_main_without_executing_graphics_during_script_load() {
+        let state = MrbHandle::open().expect("starter VM");
+        let script = CString::new(format!(
+            "def rgss_main(&block); $starter = block; end\n{}\nraise 'missing main callback' unless $starter.is_a?(Proc)\n'callback-ready'",
+            include_str!("../rmva-ruby/bootstrap.rb")
+        )).expect("starter source");
+        let result = unsafe { mrb_load_string(state.as_ptr(), script.as_ptr()) };
+        let value =
+            unsafe { mruby_value_to_string(state.as_ptr(), result) }.expect("starter result");
+        assert_eq!(value, "callback-ready");
     }
 
     fn build_real_rpg_map_fixture() -> Vec<u8> {

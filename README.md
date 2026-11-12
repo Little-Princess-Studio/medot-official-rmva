@@ -28,11 +28,11 @@ New-project creation has two independent stages:
   imports preserve the source game's files. A **None** project needs only the
   current RMVA template backend.
 - The optional `godot-rmva` engine stage (`scaffoldRmvaGodot`) copies the real
-  RGSS-Godot runtime selected by `sourceRoot` in `medot.rmva.config.json`.
+  RGSS-Godot runtime bundled in `runtime/rgss-godot` by this template package.
 
-Core persists `editor_project.json` after both stages succeed. A missing
-`sourceRoot` therefore fails only when the user selects the Godot engine; the
-None choice remains available.
+Core persists `editor_project.json` after both stages succeed. Users do not
+select a runtime checkout or edit sourceRoot configuration. Only the Godot .NET
+engine executable is configured through runtime settings to launch the game.
 
 Every project owns `.medot/rmva/state.json`: raw native graphs, numeric map/event
 identities, and SHA-256 baselines. Save patches those graphs from the current

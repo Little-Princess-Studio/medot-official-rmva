@@ -1,0 +1,3 @@
+[submodule "vendor/rgss-godot"]
+	path = vendor/rgss-godot
+	url = https://github.com/yuwenhuisama/RGSS-Godot.git

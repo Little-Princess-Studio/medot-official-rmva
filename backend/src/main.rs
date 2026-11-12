@@ -13,7 +13,7 @@ use std::path::Path;
 use futures_util::{SinkExt, StreamExt};
 use medot_template_rmva::{
     create_rmva_seed, detect_rtp_path, dump_rvdata2_to_staged_file, parse_rvdata2,
-    serialize_rvdata2_bytes, source_root,
+    read_default_project, read_native_runtime, serialize_rvdata2_bytes, source_root,
 };
 use serde::{Deserialize, Serialize};
 use tokio_tungstenite::tungstenite::Message as WsMessage;
@@ -76,6 +76,22 @@ struct SerializeBytesParams {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct DefaultProjectParams {
+    #[serde(default)]
+    installation_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeRuntimeParams {
+    #[serde(default)]
+    installation_path: Option<String>,
+    #[serde(default)]
+    executable_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct SerializeParams {
     /// Staging path chosen by the EDITOR. The template only fills it with
     /// bytes; committing it over the real file stays on the editor side, so the
@@ -118,6 +134,33 @@ fn dispatch(method: &str, params: serde_json::Value) -> Result<serde_json::Value
                 .map_err(|error| rpc_error(error.code, error.cause))
         }
         "create_rmva_seed" => create_rmva_seed().map_err(|cause| rpc_error("seed_failed", cause)),
+        "read_rmva_default_project" => {
+            let params: DefaultProjectParams = serde_json::from_value(params)
+                .map_err(|error| rpc_error("invalid_params", error.to_string()))?;
+            read_default_project(params.installation_path.as_deref())
+                .map(|project| {
+                    serde_json::json!({
+                        "installationPath": project.installation_path,
+                        "files": project.files,
+                    })
+                })
+                .map_err(|error| rpc_error(error.code, error.cause))
+        }
+        "read_rmva_native_runtime" => {
+            let params: NativeRuntimeParams = serde_json::from_value(params)
+                .map_err(|error| rpc_error("invalid_params", error.to_string()))?;
+            read_native_runtime(
+                params.installation_path.as_deref(),
+                params.executable_path.as_deref(),
+            )
+            .map(|runtime| {
+                serde_json::json!({
+                    "executableSource": runtime.executable_source,
+                    "files": runtime.files,
+                })
+            })
+            .map_err(|error| rpc_error(error.code, error.cause))
+        }
         "detect_rtp_path" => {
             let params: DetectRtpParams = serde_json::from_value(params)
                 .map_err(|error| rpc_error("invalid_params", error.to_string()))?;
@@ -142,11 +185,13 @@ fn dispatch(method: &str, params: serde_json::Value) -> Result<serde_json::Value
 /// because the editor refuses calls to unadvertised methods: a method
 /// implemented but missing here is unreachable, and one listed but not
 /// implemented fails only when a user triggers it.
-const SUPPORTED_METHODS: [&str; 6] = [
+const SUPPORTED_METHODS: [&str; 8] = [
     "parse_rvdata2",
     "dump_rvdata2_serialize",
     "serialize_rvdata2_bytes",
     "create_rmva_seed",
+    "read_rmva_default_project",
+    "read_rmva_native_runtime",
     "detect_rtp_path",
     "get_source_root",
 ];
@@ -294,6 +339,48 @@ mod tests {
     }
 
     #[test]
+    fn default_project_rpc_reports_a_missing_installation_directory() {
+        let missing =
+            std::env::temp_dir().join(format!("medot-no-such-vxace-rpc-{}", std::process::id()));
+        let error = dispatch(
+            "read_rmva_default_project",
+            serde_json::json!({ "installationPath": missing.to_string_lossy() }),
+        )
+        .expect_err("a missing installation should fail");
+        assert_eq!(error.code, "default_project_not_found");
+        assert!(error.cause.contains("does not exist"), "{}", error.cause);
+    }
+
+    #[test]
+    fn default_project_rpc_rejects_a_relative_installation_path() {
+        let error = dispatch(
+            "read_rmva_default_project",
+            serde_json::json!({ "installationPath": "VX Ace" }),
+        )
+        .expect_err("a relative installation should fail");
+        assert_eq!(error.code, "default_project_not_found");
+        assert!(error.cause.contains("absolute"), "{}", error.cause);
+    }
+
+    #[test]
+    fn default_project_rpc_accepts_missing_params_for_registry_discovery() {
+        // On Windows without an installation this fails cleanly; with one it
+        // returns the raw files. Either way it must never be unknown_method or
+        // invalid_params, because the frontend omits the params object.
+        let outcome = dispatch("read_rmva_default_project", serde_json::json!({}));
+        match outcome {
+            Ok(value) => {
+                assert!(value["installationPath"].is_string());
+                assert_eq!(
+                    value["files"].as_object().map(serde_json::Map::len),
+                    Some(16)
+                );
+            }
+            Err(error) => assert_eq!(error.code, "default_project_not_found"),
+        }
+    }
+
+    #[test]
     fn detecting_an_uninstalled_rtp_reports_rtp_not_found() {
         let error = dispatch(
             "detect_rtp_path",
@@ -311,13 +398,11 @@ mod tests {
     }
 
     #[test]
-    fn an_unconfigured_source_root_is_null_rather_than_an_error() {
-        // No config file exists beside the test binary, which is the same state
-        // a fresh install is in. It must report "unset", not a failure, so the
-        // frontend can name the file to create.
-        let value = dispatch("get_source_root", serde_json::Value::Null)
-            .expect("an unset source root is not an error");
-        assert_eq!(value, serde_json::Value::Null);
+    fn the_template_supplies_a_bundled_runtime_without_user_configuration() {
+        let value =
+            dispatch("get_source_root", serde_json::Value::Null).expect("bundled runtime lookup");
+        let path = value.as_str().expect("bundled runtime path");
+        assert!(std::path::Path::new(path).join("project.godot").is_file());
     }
 
     #[test]
