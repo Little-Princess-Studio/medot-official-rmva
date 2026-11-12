@@ -1,0 +1,9 @@
+[
+  "RGSS-Godot.dll",
+  "RGSS-Godot.deps.json",
+  "RGSS-Godot.runtimeconfig.json",
+  "GodotSharp.dll",
+  "GodotSharpEditor.dll",
+  "MRuby.Library.dll",
+  "ICSharpCode.SharpZipLib.dll"
+]
