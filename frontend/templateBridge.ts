@@ -28,6 +28,25 @@ export async function createRmvaSeed(): Promise<Record<string, Record<string, un
   return callTemplate('create_rmva_seed', {});
 }
 
+export interface RmvaDefaultProject {
+  readonly installationPath: string;
+  readonly files: Readonly<Record<string, readonly number[]>>;
+}
+
+export interface RmvaNativeRuntimeFiles {
+  readonly executableSource: string;
+  readonly files: Readonly<Record<string, readonly number[]>>;
+}
+
+export async function readRmvaNativeRuntime(installationPath: string, executablePath?: string): Promise<RmvaNativeRuntimeFiles> {
+  return callTemplate('read_rmva_native_runtime', { installationPath, ...(executablePath ? { executablePath } : {}) });
+}
+
+/** Read the complete default game from the user's installed VX Ace editor. */
+export async function readRmvaDefaultProject(installationPath?: string): Promise<RmvaDefaultProject> {
+  return callTemplate('read_rmva_default_project', installationPath ? { installationPath } : {});
+}
+
 /**
  * Write one `.rvdata2` file.
  *
@@ -66,11 +85,8 @@ export async function detectRtpPath(rtpName: string): Promise<string> {
 }
 
 /**
- * The configured RGSS-Godot runtime root, or `null` when unset.
- *
- * Unset is the default rather than an error: the template owns
- * `medot.rmva.config.json`, and callers turn `null` into a message naming the
- * file to create.
+ * The runtime resource supplied by the RMVA template package, or null if the
+ * package is incomplete. The process resolves its own install/source location.
  */
 export async function getSourceRoot(): Promise<string | null> {
   return callTemplate<string | null>('get_source_root', {});

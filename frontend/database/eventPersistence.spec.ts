@@ -69,6 +69,52 @@ function importedMapFixture(): { mapId: string; imported: { events: { eventId: s
   };
 }
 
+function richPage(options: {
+  trigger?: number;
+  moveSpeed?: number;
+  character?: string;
+  unknown?: string;
+  listItems: JsonGraph[];
+}): JsonGraph {
+  return {
+    __class: 'RPG::Event::Page',
+    __id: nextRubyId++,
+    ivars: {
+      '@condition': { __class: 'RPG::Event::Page::Condition', __id: nextRubyId++, ivars: { '@switch1_valid': false, '@switch2_valid': false, '@variable_valid': false, '@self_switch_valid': false, '@item_valid': false, '@actor_valid': false, '@switch1_id': 1, '@switch2_id': 1, '@variable_id': 1, '@variable_value': 0, '@self_switch_ch': 'A', '@item_id': 1, '@actor_id': 1 } },
+      '@graphic': { __class: 'RPG::Event::Page::Graphic', __id: nextRubyId++, ivars: { '@tile_id': 0, '@character_name': options.character ?? '', '@character_index': 0, '@direction': 2, '@pattern': 1 } },
+      '@move_type': 0,
+      '@move_speed': options.moveSpeed ?? 3,
+      '@move_frequency': 3,
+      '@move_route': { __class: 'RPG::MoveRoute', __id: nextRubyId++, ivars: { '@repeat': true, '@skippable': false, '@wait': false, '@list': rubyArray([{ __class: 'RPG::MoveCommand', __id: nextRubyId++, ivars: { '@code': 0, '@parameters': rubyArray([]) } }]) } },
+      '@walk_anime': true,
+      '@step_anime': false,
+      '@direction_fix': false,
+      '@through': false,
+      '@priority_type': 1,
+      '@trigger': options.trigger ?? 0,
+      ...(options.unknown === undefined ? {} : { '@medot_unknown': options.unknown }),
+      '@list': rubyArray(options.listItems)
+    }
+  };
+}
+
+function settingsMapFixture(): { mapId: string; imported: { events: { eventId: string; _rmvaEvent: JsonGraph }[] } } {
+  nextRubyId = 1;
+  const settingsPage = richPage({ trigger: 0, moveSpeed: 4, character: 'Hero', unknown: 'native-unknown', listItems: [
+    eventCommand(101, 0, ['', 0, 0, 2]),
+    eventCommand(401, 0, ['Hello']),
+    eventCommand(0, 0, [])
+  ] });
+  const firstCommand = ((settingsPage.ivars as Record<string, unknown>)['@list'] as { items: JsonGraph[] }).items[0];
+  (firstCommand.ivars as Record<string, unknown>)['@medot_command_unknown'] = 'keep-command';
+  return { mapId: '5', imported: { events: [{ eventId: '3', _rmvaEvent: rpgEvent(3, 'Door', [settingsPage]) }] } };
+}
+
+function firstPage(map: { imported: { events: { _rmvaEvent: JsonGraph }[] } }): { ivars: Record<string, unknown> } {
+  const eventNode = map.imported.events[0]._rmvaEvent as { ivars: Record<string, unknown> };
+  return ((eventNode.ivars['@pages'] as { items: { ivars: Record<string, unknown> }[] }).items)[0];
+}
+
 describe('eventPersistence — import boundary', () => {
   it('builds one document per event page with stable ids', () => {
     const docs = buildMapEventDocuments(importedMapFixture());
@@ -172,5 +218,65 @@ describe('eventPersistence — export boundary', () => {
       const expected = exportEventCommands(importEventCommands(originalPageLists[index]));
       expect(marshalEqual({ __class: 'Array', items: written }, { __class: 'Array', items: expected })).toBe(true);
     });
+  });
+});
+
+describe('eventPersistence — page settings boundary', () => {
+  it('captures the complete page settings graph and resolves origin references', () => {
+    nextRubyId = 1;
+    const sharedCondition = { __class: 'RPG::Event::Page::Condition', __id: 900, ivars: { '@switch1_valid': true, '@switch1_id': 7 } };
+    const settingsPage = richPage({ trigger: 2, moveSpeed: 5, character: 'Guard', unknown: 'opaque-settings', listItems: [eventCommand(0, 0, [])] });
+    (settingsPage.ivars as Record<string, unknown>)['@condition'] = { __ref: 900 };
+    const map = {
+      mapId: '5',
+      imported: { events: [{ eventId: '3', _rmvaEvent: rpgEvent(3, 'Door', [settingsPage]) }] },
+      sharedCondition
+    };
+
+    const docs = buildMapEventDocuments(map);
+    const settings = docs[0].definition.templateData?.page as JsonGraph;
+
+    expect(settings.ivars?.['@move_speed']).toBe(5);
+    expect(settings.ivars?.['@medot_unknown']).toBe('opaque-settings');
+    expect(settings.ivars?.['@condition']).toMatchObject({ __class: 'RPG::Event::Page::Condition', ivars: { '@switch1_valid': true, '@switch1_id': 7 } });
+    expect(JSON.stringify(settings)).not.toContain('"__ref"');
+  });
+
+  it('writes edited page settings back while preserving unknown fields and origin commands', () => {
+    const map = settingsMapFixture();
+    const docs = buildMapEventDocuments(map);
+    const settings = docs[0].definition.templateData?.page as JsonGraph;
+    (settings.ivars ??= {})['@move_speed'] = 6;
+
+    expect(applyEventDocument(map, docs[0])).toBe(true);
+
+    const page0 = firstPage(map);
+    expect(page0.ivars['@move_speed']).toBe(6);
+    expect(page0.ivars['@medot_unknown']).toBe('native-unknown');
+    const list = (page0.ivars['@list'] as { items: JsonGraph[] }).items;
+    expect((list[0].ivars as Record<string, unknown>)['@medot_command_unknown']).toBe('keep-command');
+  });
+
+  it('applies an unedited page back Marshal-equal across settings and commands', () => {
+    const map = settingsMapFixture();
+    const originalPage = structuredClone(firstPage(map));
+    const docs = buildMapEventDocuments(map);
+
+    expect(applyEventDocument(map, docs[0])).toBe(true);
+
+    expect(marshalEqual(originalPage, firstPage(map))).toBe(true);
+  });
+
+  it('keeps native page settings when a legacy document has no page graph', () => {
+    const map = settingsMapFixture();
+    const docs = buildMapEventDocuments(map);
+    const legacy: RmvaEventDocument = { ...docs[0], definition: { ...docs[0].definition, templateData: undefined } };
+
+    expect(applyEventDocument(map, legacy)).toBe(true);
+
+    const page0 = firstPage(map);
+    expect(page0.ivars['@move_speed']).toBe(4);
+    expect(page0.ivars['@medot_unknown']).toBe('native-unknown');
+    expect((page0.ivars['@list'] as { items: JsonGraph[] }).items).toHaveLength(3);
   });
 });

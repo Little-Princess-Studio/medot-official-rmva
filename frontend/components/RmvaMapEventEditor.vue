@@ -1,186 +1,229 @@
 <script setup lang="ts">
-/**
- * Page-tab wrapper around the native `EventLogicEditor`.
- *
- * RMVA map events have >=1 page, each with its own appearance condition + command
- * list. The importer writes one `.event.json` per page under a document id of the
- * form `map{mapId}-ev{eventId}-p{pageIndex}` (see `mapEventPageId`), and the map
- * editor opens the FIRST page's document id. This wrapper reads the sibling page
- * summaries from the store's current-map event, renders a tab strip, and swaps the
- * inner editor's `eventId` between page documents on tab click. When the active id
- * is NOT a map-event-page id (a common event, or a freshly-created bare id) it
- * degrades to a plain `EventLogicEditor`.
- *
- * V1 scope: command-list (flowchart) editing per page only. Page appearance
- * conditions/graphics/trigger are shown read-only; page add/remove is deferred.
- */
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { i18n } from '@core/i18n';
 import EventLogicEditor from '@core/components/EventLogicEditor.vue';
-import { useProjectStore, type MapEventPageSummary } from '@core/store/useProjectStore';
-import { parseMapEventPageId } from '../database/eventConvert';
+import { useProjectStore } from '@core/store/useProjectStore';
+import { getEventService } from '@core/services/EventFileService';
+import type { EventDefinition } from '@core/types/eventFile';
+import type { JsonGraph } from '../eventCommands';
+import { commandListToFlow, mapEventPageId, parseMapEventPageId } from '../database/eventConvert';
+import { newEventPage, pageGraph, pageHasConditions } from '../database/eventPage';
+import { readRmvaState, independentGraph } from '../projectWorkflow';
+import RmvaLegacyEventView from './RmvaLegacyEventView.vue';
+import RmvaEventPageSettings from './RmvaEventPageSettings.vue';
 
 const props = defineProps<{ eventId: string }>();
-const emit = defineEmits<{ (e: 'close'): void }>();
-
+const emit = defineEmits<{ (event: 'close'): void }>();
 const store = useProjectStore();
-
-const TRIGGER_LABEL: Readonly<Record<MapEventPageSummary['triggerType'], string>> = {
-  Action: 'Action',
-  Touch: 'Touch',
-  Auto: 'Auto/Parallel'
-};
-
-/** Parsed `{ mapId, eventId, pageIndex }` when the active id is a map-event page. */
+const editor = ref<InstanceType<typeof EventLogicEditor> | null>(null);
+const view = ref<'graph' | 'alternate'>('graph');
+const chinese = computed(() => i18n.global.locale.value === 'zh-CN');
 const parsed = computed(() => parseMapEventPageId(props.eventId));
+const mapId = computed(() => parsed.value?.mapId ?? store.currentMapId);
+const eventKey = computed(() => parsed.value?.eventId ?? props.eventId);
+const event = computed(() => store.project.maps[mapId.value]?.events?.[eventKey.value]);
+const pages = computed(() => event.value?.pages ?? []);
+const activeIndex = computed(() => Math.max(0,pages.value.findIndex(page => page.documentId === props.eventId)));
+const settings = ref<JsonGraph | null>(null);
+const busy = ref(false);
+const error = ref('');
+let generation = 0;
+watch(() => props.eventId, async () => {
+  const token = ++generation;
+  settings.value = null; error.value = '';
+  if (!event.value) return;
+  try {
+    const document = await getEventService().loadEventData(props.eventId);
+    let native = pageGraph(document?.templateData?.page);
+    if (!native) {
+      const { state } = await readRmvaState(store.project.projectPath);
+      const mapNumber = store.project.maps[mapId.value]?.formatData?.rmvaMapId ?? mapId.value;
+      const root = state.graphs[`Map${String(mapNumber).padStart(3,'0')}.rvdata2`];
+      const map = pageGraph(root);
+      const events = map?.ivars?.['@events'];
+      const resolved = events && typeof events === 'object' ? Object.fromEntries(Object.entries(events)) : {};
+      const pairs = Array.isArray(resolved.entries) ? resolved.entries : [];
+      const pair = pairs.find(entry => Array.isArray(entry) && Number(entry[0]) === Number(eventKey.value));
+      const nativeEvent = Array.isArray(pair) ? pageGraph(pair[1],root) : null;
+      const nativePages = nativeEvent?.ivars?.['@pages'];
+      const items = nativePages && typeof nativePages === 'object' && 'items' in nativePages && Array.isArray(nativePages.items) ? nativePages.items : [];
+      native = pageGraph(items[activeIndex.value],root) ?? newEventPage();
+    }
+    if (token !== generation) return;
+    settings.value = native;
+    if (event.value && !event.value.pages?.length) event.value.pages = [{ pageIndex: 0, documentId: props.eventId, triggerType: event.value.triggerType, hasCondition: pageHasConditions(native) }];
+  } catch (cause) { if (token === generation) error.value = cause instanceof Error ? cause.message : String(cause); }
+}, { immediate: true });
 
-/** Sibling page summaries of the active event, from the store's current map. */
-const pages = computed<MapEventPageSummary[]>(() => {
-  const info = parsed.value;
-  if (info === null) return [];
-  const map = store.project.maps[info.mapId] ?? store.project.maps[store.currentMapId];
-  const event = map?.events?.[info.eventId];
-  return event?.pages ?? [];
-});
-
-/** True when the active event genuinely has >1 editable page (tabs worth showing). */
-const showTabs = computed(() => parsed.value !== null && pages.value.length > 1);
-
-const activePageIndex = computed(() => parsed.value?.pageIndex ?? 0);
-
-const activePage = computed<MapEventPageSummary | undefined>(() =>
-  pages.value.find((page) => page.pageIndex === activePageIndex.value)
-);
-
-function selectPage(page: MapEventPageSummary): void {
-  if (page.documentId === props.eventId) return;
-  // Swap the active editor document id; `:key` remounts the inner editor so it
-  // loads the newly-selected page's flowchart cleanly.
-  store.activeEventId = page.documentId;
+async function beforeSave(document: EventDefinition): Promise<EventDefinition> {
+  if (!settings.value) throw new Error(error.value || 'Event page is not loaded');
+  const values = settings.value.ivars ?? {};
+  for (const [key,min,max] of [['@move_type',0,3],['@move_speed',1,6],['@move_frequency',1,5],['@priority_type',0,2],['@trigger',0,4]] as const) {
+    const value = values[key]; if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) throw new Error(`Invalid event page setting: ${key}`);
+  }
+  const summary = pages.value[activeIndex.value];
+  const trigger = Number(settings.value.ivars?.['@trigger']);
+  if (summary) { summary.triggerType = trigger === 1 || trigger === 2 ? 'Touch' : trigger === 3 || trigger === 4 ? 'Auto' : 'Action'; summary.hasCondition = pageHasConditions(settings.value); }
+  if (event.value && activeIndex.value === 0 && summary) event.value.triggerType = summary.triggerType;
+  return { ...document, templateData: { ...document.templateData, page: settings.value } };
+}
+async function selectPage(index: number): Promise<void> {
+  if (busy.value || index === activeIndex.value) return;
+  busy.value = true;
+  try { if (await editor.value?.saveCurrent()) store.activeEventId = pages.value[index].documentId; }
+  finally { busy.value = false; }
+}
+async function addPage(copy: boolean): Promise<void> {
+  if (busy.value || !event.value) return;
+  busy.value = true; error.value = '';
+  try {
+    if (!await editor.value?.saveCurrent()) return;
+    const service = getEventService();
+    const existing = await service.loadEventData(props.eventId);
+    if (!existing) throw new Error('Current event page is missing');
+    const suffixes = pages.value.map(page => parseMapEventPageId(page.documentId)?.pageIndex ?? 0);
+    let suffix = Math.max(...suffixes,0) + 1;
+    let id = mapEventPageId(mapId.value,eventKey.value,suffix);
+    while (await service.exists(id)) id = mapEventPageId(mapId.value,eventKey.value,++suffix);
+    const copied = copy ? independentGraph(Object.fromEntries(Object.entries(existing))) : null;
+    const page = copy ? pageGraph(copied?.templateData && typeof copied.templateData === 'object' && 'page' in copied.templateData ? copied.templateData.page : settings.value) : newEventPage();
+    if (!page) throw new Error('Cannot copy event page');
+    const now = new Date().toISOString();
+    const document: EventDefinition = { metadata: { id, name: existing.metadata.name, createdAt: now, updatedAt: now, version: 1 }, logic: copy ? JSON.parse(JSON.stringify(copied?.logic)) : commandListToFlow([{code:0,indent:0,parameters:[]}]), templateData: { page } };
+    await service.saveEventData(id,document);
+    const trigger = Number(page.ivars?.['@trigger']);
+    event.value.pages = [...pages.value,{ pageIndex: pages.value.length, documentId: id, triggerType: trigger === 1 || trigger === 2 ? 'Touch' : trigger >= 3 ? 'Auto' : 'Action', hasCondition: pageHasConditions(page) }];
+    event.value.pageCount = event.value.pages.length;
+    store.activeEventId = id;
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause); }
+  finally { busy.value = false; }
+}
+async function deletePage(): Promise<void> {
+  if (busy.value || !event.value || pages.value.length <= 1) return;
+  const previousIndex = activeIndex.value;
+  busy.value = true; error.value = '';
+  try {
+    await getEventService().deleteEvent(props.eventId);
+    const remaining = pages.value.filter(page => page.documentId !== props.eventId).map((page,pageIndex) => ({ ...page,pageIndex }));
+    event.value.pages = remaining; event.value.pageCount = remaining.length;
+    store.activeEventId = remaining[Math.min(previousIndex,remaining.length-1)].documentId;
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause); }
+  finally { busy.value = false; }
 }
 </script>
 
 <template>
-  <div class="rmva-map-event-editor">
-    <nav
-      v-if="showTabs"
-      class="rmva-map-event-editor__tabs"
-      data-testid="page-tabs"
-    >
-      <button
-        v-for="page in pages"
-        :key="page.documentId"
-        type="button"
-        class="rmva-map-event-editor__tab"
-        :class="{ 'rmva-map-event-editor__tab--active': page.pageIndex === activePageIndex }"
-        :data-page-index="page.pageIndex"
-        :aria-pressed="page.pageIndex === activePageIndex"
-        @click="selectPage(page)"
-      >
-        <span class="rmva-map-event-editor__tab-num">{{ page.pageIndex + 1 }}</span>
+  <EventLogicEditor
+    v-if="event"
+    :key="eventId"
+    ref="editor"
+    :event-id="eventId"
+    :view="view"
+    :before-save="beforeSave"
+    :history-data="settings"
+    @restore-history-data="settings = pageGraph($event)"
+    @close="emit('close')"
+  >
+    <template #page-controls>
+      <div class="rmva-page-toolbar">
+        <nav
+          data-testid="page-tabs"
+          :aria-label="chinese ? '事件页' : 'Event pages'"
+        >
+          <button
+            v-for="(page,index) in pages"
+            :key="page.documentId"
+            :data-page-index="index"
+            type="button"
+            :aria-pressed="index === activeIndex"
+            :disabled="busy"
+            @click="selectPage(index)"
+          >
+            {{ index + 1 }}{{ page.hasCondition ? ' •' : '' }}
+          </button>
+        </nav>
+        <span data-testid="page-meta">{{ chinese ? '事件页' : 'Page' }} {{ activeIndex + 1 }}</span>
+        <button
+          type="button"
+          :disabled="busy || !settings"
+          @click="addPage(false)"
+        >
+          {{ chinese ? '新增页' : 'New page' }}
+        </button>
+        <button
+          type="button"
+          :disabled="busy || !settings"
+          @click="addPage(true)"
+        >
+          {{ chinese ? '复制页' : 'Copy page' }}
+        </button>
+        <button
+          type="button"
+          :disabled="busy || pages.length <= 1"
+          @click="deletePage"
+        >
+          {{ chinese ? '删除页' : 'Delete page' }}
+        </button>
         <span
-          v-if="page.hasCondition"
-          class="rmva-map-event-editor__tab-cond"
-          title="Has appearance condition"
-        >•</span>
-      </button>
-    </nav>
-
-    <div
-      v-if="showTabs && activePage"
-      class="rmva-map-event-editor__meta"
-      data-testid="page-meta"
-    >
-      <span class="rmva-map-event-editor__meta-item">Page {{ activePageIndex + 1 }}</span>
-      <span class="rmva-map-event-editor__meta-item">Trigger: {{ TRIGGER_LABEL[activePage.triggerType] }}</span>
-      <span
-        v-if="activePage.hasCondition"
-        class="rmva-map-event-editor__meta-item rmva-map-event-editor__meta-item--cond"
+          v-if="error"
+          role="alert"
+        >{{ error }}</span>
+      </div>
+    </template>
+    <template #trigger-controls>
+      <span />
+    </template>
+    <template #view-controls>
+      <div class="rmva-page-views">
+        <button
+          type="button"
+          :aria-pressed="view === 'graph'"
+          @click="view = 'graph'"
+        >
+          {{ chinese ? '连接图' : 'Graph' }}
+        </button>
+        <button
+          type="button"
+          :aria-pressed="view === 'alternate'"
+          @click="view = 'alternate'"
+        >
+          {{ chinese ? '原版顺序视图' : 'Legacy view' }}
+        </button>
+      </div>
+    </template>
+    <template #editor-sidebar>
+      <RmvaEventPageSettings
+        v-if="settings"
+        v-model="settings"
+      />
+      <aside
+        v-else
+        class="rmva-page-loading"
       >
-        Condition set
-      </span>
-    </div>
-
-    <EventLogicEditor
-      :key="eventId"
-      :event-id="eventId"
-      class="rmva-map-event-editor__inner"
-      @close="emit('close')"
-    />
-  </div>
+        {{ error || (chinese ? '正在读取事件页…' : 'Loading event page…') }}
+      </aside>
+    </template>
+    <template #alternate-view="{ flow, updateFlow }">
+      <RmvaLegacyEventView
+        :flow="flow"
+        @update-flow="updateFlow"
+      />
+    </template>
+  </EventLogicEditor>
+  <EventLogicEditor
+    v-else
+    :event-id="eventId"
+    @close="emit('close')"
+  />
 </template>
 
 <style scoped>
-.rmva-map-event-editor {
-  display: contents;
-}
-
-.rmva-map-event-editor__tabs {
-  position: fixed;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1100;
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: #161b22;
-  border: 1px solid #30363d;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
-}
-
-.rmva-map-event-editor__tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 34px;
-  justify-content: center;
-  padding: 6px 10px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: #0d1117;
-  color: #8b949e;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
-}
-
-.rmva-map-event-editor__tab:hover {
-  color: #e6edf3;
-  border-color: #30363d;
-}
-
-.rmva-map-event-editor__tab--active {
-  color: #e6edf3;
-  background: rgba(88, 166, 255, 0.16);
-  border-color: #58a6ff;
-}
-
-.rmva-map-event-editor__tab-cond {
-  color: #58a6ff;
-  font-size: 15px;
-  line-height: 1;
-}
-
-.rmva-map-event-editor__meta {
-  position: fixed;
-  top: 54px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1100;
-  display: flex;
-  gap: 12px;
-  padding: 4px 12px;
-  border-radius: 8px;
-  background: rgba(22, 27, 34, 0.92);
-  border: 1px solid #30363d;
-  color: #8b949e;
-  font-size: 12px;
-}
-
-.rmva-map-event-editor__meta-item--cond {
-  color: #58a6ff;
-  font-weight: 600;
-}
+.rmva-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #30363d; flex: none; background: #161b22; color: #e6edf3; }
+.rmva-page-toolbar nav, .rmva-page-views { display: flex; gap: 4px; }
+button { min-height: 30px; padding: 5px 10px; border: 1px solid #484f58; border-radius: 4px; background: #0d1117; color: #e6edf3; font: inherit; cursor: pointer; }
+button[aria-pressed='true'] { border-color: #58a6ff; background: #21262d; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+[role='alert'] { color: #ff7b72; overflow-wrap: anywhere; }
+.rmva-page-loading { width: 340px; padding: 16px; color: #8b949e; }
 </style>

@@ -305,6 +305,7 @@
           "name": "RMVA (RPG Maker VX Ace)",
           "description": "RPG Maker VX Ace runtime scaffold (RGSS3 on Medot).",
           "scaffold": "scaffoldRmva",
+          "creationComponent": "RmvaCreationOptions",
           "creationSources": [
             { "id": "new", "label": "New VX Ace game", "description": "Create native RGSS3 database and map defaults. Add a licensed runtime to run the game." },
             { "id": "import", "label": "Import existing game", "description": "Copy the complete selected VX Ace game into RMProject and edit the copy.", "requiresDirectory": true }
@@ -316,9 +317,10 @@
         {
           "id": "godot-rmva",
           "name": "Godot (RGSS-Godot)",
-          "description": "Copies the configured RGSS-Godot runtime into the project so it runs in Godot.",
+           "description": "Includes the template's RGSS-Godot runtime. Select a Godot .NET executable to run the game.",
           "templateIds": ["rmva"],
-          "scaffold": "scaffoldRmvaGodot"
+          "scaffold": "scaffoldRmvaGodot",
+          "creationComponent": "RmvaGodotCreationOptions"
         }
       ],
       "templateCanvasWorkflows": [

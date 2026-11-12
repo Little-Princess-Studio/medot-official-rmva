@@ -1,16 +1,22 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RmvaMapEventEditor from './RmvaMapEventEditor.vue';
 import { useProjectStore, type MapEventPageSummary } from '@core/store/useProjectStore';
+import { newEventPage } from '../database/eventPage';
+
+const service = vi.hoisted(() => ({ loadEventData: vi.fn(), saveCurrent: vi.fn(async () => true) }));
+vi.mock('@core/services/EventFileService', () => ({ getEventService: () => service }));
+vi.mock('./RmvaEventPageSettings.vue', () => ({ default: { props: ['modelValue'], template: '<aside />' } }));
 
 vi.mock('@core/components/EventLogicEditor.vue', () => ({
   default: {
     name: 'EventLogicEditor',
     props: { eventId: { type: String, required: true } },
     emits: ['close'],
-    template: '<div data-editor="inner-event" :data-event-id="eventId" />'
+    setup() { return { saveCurrent: service.saveCurrent }; },
+    template: '<div data-editor="inner-event" :data-event-id="eventId"><slot name="page-controls" /></div>'
   }
 }));
 
@@ -36,6 +42,8 @@ const twoPages: MapEventPageSummary[] = [
 describe('RmvaMapEventEditor', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    service.loadEventData.mockResolvedValue({ templateData: { page: newEventPage() } });
+    service.saveCurrent.mockResolvedValue(true);
   });
 
   it('renders a page tab per page and forwards the active page id to the inner editor', () => {
@@ -46,8 +54,8 @@ describe('RmvaMapEventEditor', () => {
     expect(tabs).toHaveLength(2);
     expect(wrapper.find('[data-editor="inner-event"]').attributes('data-event-id')).toBe('map1-ev7-p0');
     // Page 0 tab is active.
-    expect(tabs[0].classes()).toContain('rmva-map-event-editor__tab--active');
-    expect(tabs[1].classes()).not.toContain('rmva-map-event-editor__tab--active');
+    expect(tabs[0].attributes('aria-pressed')).toBe('true');
+    expect(tabs[1].attributes('aria-pressed')).toBe('false');
   });
 
   it('switches the store active id to the sibling page document on tab click', async () => {
@@ -55,27 +63,27 @@ describe('RmvaMapEventEditor', () => {
     const store = useProjectStore();
     store.activeEventId = 'map1-ev7-p0';
     const wrapper = mount(RmvaMapEventEditor, { props: { eventId: 'map1-ev7-p0' } });
+    await flushPromises();
 
     await wrapper.findAll('[data-page-index]')[1].trigger('click');
 
     expect(store.activeEventId).toBe('map1-ev7-p1');
   });
 
-  it('shows the active page trigger and condition metadata', () => {
+  it('shows the active page number and marks conditional pages', () => {
     seedEvent(twoPages);
     const wrapper = mount(RmvaMapEventEditor, { props: { eventId: 'map1-ev7-p1' } });
 
     const meta = wrapper.find('[data-testid="page-meta"]').text();
     expect(meta).toContain('Page 2');
-    expect(meta).toContain('Auto/Parallel');
-    expect(meta).toContain('Condition set');
+    expect(wrapper.findAll('[data-page-index]')[1].text()).toContain('•');
   });
 
-  it('hides tabs and just renders the inner editor for a single-page event', () => {
+  it('keeps the single page accessible for page management', () => {
     seedEvent([{ pageIndex: 0, documentId: 'map1-ev7-p0', triggerType: 'Action', hasCondition: false }]);
     const wrapper = mount(RmvaMapEventEditor, { props: { eventId: 'map1-ev7-p0' } });
 
-    expect(wrapper.find('[data-testid="page-tabs"]').exists()).toBe(false);
+    expect(wrapper.findAll('[data-page-index]')).toHaveLength(1);
     expect(wrapper.find('[data-editor="inner-event"]').attributes('data-event-id')).toBe('map1-ev7-p0');
   });
 

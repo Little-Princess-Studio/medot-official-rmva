@@ -91,8 +91,14 @@ describe('RmvaMapEditor', () => {
       if (!Number.isInteger(index) || index < 0 || index >= map.layers.length) return 0;
       return map.layers[index].data[y]?.[x] ?? 0;
     });
-    setTileMock = vi.fn<EditorApi['setTile']>();
-    upsertEventMock = vi.fn<EditorApi['upsertEvent']>();
+    setTileMock = vi.fn<EditorApi['setTile']>((mapId, x, y, layer, value) => {
+      const map = useProjectStore().project.maps[mapId];
+      const grid = map.layers[Number(layer)]?.data;
+      if (grid?.[y]?.[x] !== undefined) grid[y][x] = value;
+    });
+    upsertEventMock = vi.fn<EditorApi['upsertEvent']>((mapId, event) => {
+      useProjectStore().project.maps[mapId].events[event.eventId] = event;
+    });
     getEventMock = vi.fn<EditorApi['getEvent']>((mapId: string, eventId: string) => {
       return useProjectStore().project.maps[mapId]?.events[eventId];
     });
@@ -159,7 +165,8 @@ describe('RmvaMapEditor', () => {
     setCanvasRect(canvas.element, 96, 64);
     const layerBeforePaint = cloneLayerData('map_001', 0);
 
-    await wrapper.find('[data-layer-id="shadow"]').trigger('click');
+    currentLayer.value = '3';
+    await nextTick();
     await canvas.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 72, clientY: 36 });
 
     expect(currentLayer.value).toBe('3');
@@ -178,8 +185,12 @@ describe('RmvaMapEditor', () => {
     const canvas = wrapper.find<HTMLCanvasElement>('[data-testid="rmva-map-canvas"]');
     setCanvasRect(canvas.element, 96, 64);
 
-    await wrapper.find('[data-testid="event-placement-toggle"]').trigger('click');
+    currentLayer.value = 'events';
+    await nextTick();
     await canvas.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 4, clientY: 36 });
+    expect(upsertEventMock).not.toHaveBeenCalled();
+    expect(activeEventId.value).toBeNull();
+    await canvas.trigger('dblclick', { button: 0, clientX: 4, clientY: 36 });
 
     const expectedEvent: MapEvent = {
       eventId: 'rmva_event_002',
@@ -230,6 +241,9 @@ describe('RmvaMapEditor', () => {
     await nextTick();
     const canvas = wrapper.find<HTMLCanvasElement>('[data-testid="rmva-map-canvas"]');
     setCanvasRect(canvas.element, 96, 64);
+    const map = useProjectStore().project.maps.map_001;
+    map.layers[1].data[0][0] = 5800032;
+    map.layers[2].data[0][0] = 77;
 
     selectedTileId.value = 5800032; // rawTileIdToGlobalId(2816) = A2 autotile (ground kind 16)
     await nextTick();

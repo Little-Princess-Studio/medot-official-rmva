@@ -1,5 +1,5 @@
 import { exists, mkdir, readDir, readFile } from '@tauri-apps/plugin-fs';
-import type { GameProject, MapEvent } from '@core/store/useProjectStore';
+import type { GameProject, MapEvent, MapEventPageSummary } from '@core/store/useProjectStore';
 import type { EventDefinition } from '@core/types/eventFile';
 import type { DatabaseDocument } from '@core/database/models';
 import { registerProjectSaveHook, type ProjectSaveContext } from '@core/plugins/core/projectHooks';
@@ -14,8 +14,12 @@ import { buildMapInfosGraph, importMapInfosGraph, type ImportedMapInfo } from '.
 import { patchTableGraph } from './database/dbTableExport';
 import { patchComplexFields } from './database/dbComplexExport';
 import { buildAllEventDocuments, buildMapEventDocuments, applyEventDocument } from './database/eventPersistence';
+import { parseMapEventPageId } from './database/eventConvert';
+import { newEventPage } from './database/eventPage';
 import { buildCommonEventGraphDocuments, applyCommonEventGraphDocument } from './database/commonEventExport';
 import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
+import { resolveRmvaNativeRuntime, stageRmvaNativeRuntime } from './nativeRuntime';
+import { scaffoldRmvaGodot } from './scaffold';
 import { marshalEqual } from './marshalEqual';
 
 type Graph = Record<string, unknown>;
@@ -41,7 +45,7 @@ export async function hashRmvaBytes(bytes: Uint8Array): Promise<string> {
 }
 
 /** Resolve graph references before moving a subgraph to another native file. */
-function independentGraph(graph: Graph): Graph {
+export function independentGraph(graph: Graph): Graph {
   const ids = new Map<number, Graph>();
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) { value.forEach(visit); return; }
@@ -104,7 +108,10 @@ export async function initializeRmvaProject(project: GameProject, seed?: Record<
   };
   if (!state.eventTemplate || !state.mapTemplate) throw new Error('RMVA backend did not supply map/event defaults; update the RMVA backend.');
   project.maps = toStoreMaps(maps, 32);
-  for (const [id, map] of Object.entries(project.maps)) (map as WorkflowMap).formatData = { rmvaMapId: state.mapIds[id] };
+  for (const [id, map] of Object.entries(project.maps)) {
+    map.formatData = { rmvaMapId: state.mapIds[id] };
+  }
+  applyRmvaMapOrganization(project, infos.entries, state.mapIds);
   project.lastActiveMapId = Object.keys(project.maps)[0];
   const database = mapRmvaDatabase(RMVA_DATABASE_FILES.map((file) => ({ tableId: file.tableId, raw: graphs[file.path.slice(5)] }))).document;
   const documents = [...buildAllEventDocuments(maps), ...buildCommonEventGraphDocuments(graphs['CommonEvents.rvdata2'])];
@@ -117,6 +124,23 @@ export async function initializeRmvaProject(project: GameProject, seed?: Record<
   for (const file of initial) {
     await mkdir(file.path.replace(/[\\/][^\\/]+$/, ''), { recursive: true });
     await safeWriteFile(file.path, file.contents, root);
+  }
+}
+
+/** Project map keys remain stable native identities; names never become file paths. */
+export function applyRmvaMapOrganization(
+  project: GameProject,
+  infos: Readonly<Record<string, ImportedMapInfo>>,
+  mapIds: Readonly<Record<string, number>>
+): void {
+  const keys = new Map(Object.entries(mapIds).map(([key, id]) => [id, key]));
+  for (const [key, map] of Object.entries(project.maps)) {
+    const info = infos[String(mapIds[key])];
+    if (!info || map.name !== undefined) continue;
+    map.name = info.name;
+    map.parentId = keys.get(info.parentId) ?? '';
+    map.order = info.order;
+    map.expanded = info.expanded;
   }
 }
 
@@ -143,6 +167,14 @@ function allocateId(existing: Record<string, number>, key: string): number {
   return id;
 }
 
+/** The retained native page a summary was imported from, matched by document identity. */
+function nativePage(previousPages: readonly unknown[], summary: MapEventPageSummary, index: number): unknown {
+  const parsed = parseMapEventPageId(summary.documentId);
+  // A bare document id (a freshly-created event's implicit page) has no native
+  // identity of its own; keep the ordinal behavior those documents relied on.
+  return parsed === null ? previousPages[index] : previousPages[parsed.pageIndex];
+}
+
 function eventGraph(state: RmvaProjectState, old: ImportedRmvaMap | undefined, mapId: string, key: string, event: MapEvent): Graph {
   const mapping = state.eventIds[mapId] ??= {};
   const id = allocateId(mapping, key);
@@ -153,6 +185,14 @@ function eventGraph(state: RmvaProjectState, old: ImportedRmvaMap | undefined, m
   graph.ivars['@x'] = event.x;
   graph.ivars['@y'] = event.y;
   const pages = graph.ivars['@pages'];
+  if (event.pages && record(pages) && Array.isArray(pages.items)) {
+    const previousPages = pages.items;
+    // A page document id keeps the native page it was imported from, so a
+    // deleted/reordered page must follow that identity rather than its new
+    // ordinal. Without this, deleting the first page hands its settings to the
+    // surviving page whenever the surviving document has no page graph.
+    pages.items = event.pages.map((summary, index) => nativePage(previousPages, summary, index) ?? newEventPage());
+  }
   if ((!retained || retained.triggerType !== event.triggerType) && record(pages) && Array.isArray(pages.items)) {
     const first = pages.items[0];
     if (record(first) && record(first.ivars)) first.ivars['@trigger'] = event.triggerType === 'Touch' ? 1 : event.triggerType === 'Auto' ? 3 : 0;
@@ -237,6 +277,17 @@ export async function prepareRmvaProject(context: ProjectSaveContext): Promise<P
     base.imported.layers = current.layers;
     base.imported.events = Object.entries(current.events).map(([eventKey, event]) => {
       const graph = eventGraph(state, old, key, eventKey, event);
+      if (event.pages && record(graph.ivars)) {
+        const nativePages = graph.ivars['@pages'];
+        if (record(nativePages) && Array.isArray(nativePages.items)) {
+          const previousPages = nativePages.items;
+          nativePages.items = event.pages.map((summary,index) => {
+            const document = events.get(summary.documentId);
+            const page = document?.templateData?.page;
+            return record(page) && record(page.ivars) ? independentGraph(page) : previousPages[index];
+          });
+        }
+      }
       return { ...event, eventId: String(state.eventIds[key][eventKey]), _rmvaEvent: graph };
     });
     const docs = buildMapEventDocuments(base);
@@ -247,7 +298,9 @@ export async function prepareRmvaProject(context: ProjectSaveContext): Promise<P
       const numericDocumentId = `map${id}-ev${doc.rmvaEventId}-p${doc.pageIndex}`;
       const stored = events.get(documentId ?? doc.eventId) ?? events.get(numericDocumentId) ?? (doc.pageIndex === 0 && editorKey ? events.get(editorKey) : undefined);
       if (!stored) throw new Error(`Missing RMVA event document ${documentId ?? doc.eventId}. Open and save the event before saving the project.`);
-      if (!applyEventDocument(base, { ...doc, definition: stored })) throw new Error(`Cannot apply RMVA event document ${stored.metadata.id}`);
+      const nativeData = stored.templateData?.page;
+      const definition = record(nativeData) ? { ...stored, templateData: { ...stored.templateData, page: independentGraph(nativeData) } } : stored;
+      if (!applyEventDocument(base, { ...doc, definition })) throw new Error(`Cannot apply RMVA event document ${stored.metadata.id}`);
     }
     state.graphs[file] = buildMapGraph(base.imported);
     base.source = structuredClone(state.graphs[file]);
@@ -256,6 +309,12 @@ export async function prepareRmvaProject(context: ProjectSaveContext): Promise<P
     const parentKey = key.replace(/\\/g, '/').split('/').slice(0, -1).join('/');
     infos[String(id)] = previous ? {
       ...previous,
+      ...(current.name !== undefined ? {
+        name: current.name,
+        parentId: current.parentId ? state.mapIds[current.parentId] ?? 0 : 0,
+        order: current.order ?? previous.order,
+        expanded: current.expanded ?? previous.expanded
+      } : {}),
       ...(renamed ? { name: key.split(/[\\/]/).pop() ?? key, parentId: state.mapIds[parentKey] ?? 0 } : {})
     } : { name: key.split(/[\\/]/).pop() ?? key, parentId: state.mapIds[parentKey] ?? 0, order: maps.length, expanded: false, scrollX: 0, scrollY: 0, _rmvaOpaque: {} };
   }
@@ -298,15 +357,21 @@ export async function collectRmvaSaveFiles(context: ProjectSaveContext): Promise
 
 export async function rmvaRunTargets(project: GameProject): Promise<readonly ProjectRunTarget[]> {
   const nativeRoot = await resolveRmvaProjectRoot(project.projectPath);
-  const configured = project.settings?.runtimeExecutables?.['rmva-native'];
-  const game = configured || joinPaths(nativeRoot, 'Game.exe');
-  const native = await exists(game);
-  const targets: ProjectRunTarget[] = [{ id: 'rmva-native', label: 'RPG Maker VX Ace', executable: native ? game : '', args: [], workingDirectory: nativeRoot,
-    ...(!native ? { unavailableReason: configured ? `Configured VX Ace executable does not exist: ${configured}` : 'Game.exe is missing from RMProject. Import a complete VX Ace game with its licensed runtime, or choose its executable in runtime settings.' } : {}) }];
+  // A stock Game.exe reads Game.ini and Data from its own directory, so an
+  // external executable must be staged into RMProject and launched there.
+  const runtime = await resolveRmvaNativeRuntime(project, nativeRoot);
+  const targets: ProjectRunTarget[] = [{ id: 'rmva-native', label: 'RPG Maker VX Ace', executable: runtime.executable, args: [], workingDirectory: nativeRoot,
+    ...(runtime.sourceExecutable === null ? {} : { prepare: async () => { await stageRmvaNativeRuntime(project, nativeRoot); } }),
+    ...(runtime.unavailableReason ? { unavailableReason: runtime.unavailableReason } : {}) }];
   if (project.settings?.backendEngineId === 'godot-rmva') {
     const executable = project.settings.runtimeExecutables?.['rmva-godot'] ?? '';
     const runtimeExists = await exists(joinPaths(project.projectPath, 'project.godot'));
     targets.push({ id: 'rmva-godot', label: 'Godot (.NET / RGSS-Godot)', executable, args: ['--path', normalizePath(project.projectPath)], workingDirectory: project.projectPath,
+      prepare: async () => {
+        if (!await exists(joinPaths(project.projectPath, '.godot', 'mono', 'temp', 'bin', 'Debug', 'RGSS-Godot.dll'))) {
+          await scaffoldRmvaGodot(project.projectPath, project);
+        }
+      },
       ...(!runtimeExists ? { unavailableReason: 'The copied RGSS-Godot runtime is missing project.godot. Recreate the project with the Godot engine.' } : !executable ? { unavailableReason: 'Choose a Godot .NET executable in the runtime settings. RGSS-Godot requires C# support.' } : !await exists(executable) ? { unavailableReason: `Configured Godot .NET executable does not exist: ${executable}` } : {}) });
   }
   return targets;

@@ -12,7 +12,11 @@ const native = vi.hoisted(() => ({
   invoke: null as null | ((command: string, value?: unknown) => Promise<unknown>),
   write: null as null | ((path: string, contents: string | Uint8Array) => Promise<void>)
 }));
-vi.mock('./rtpResolver', () => ({ setupRmvaRtp: async () => null }));
+vi.mock('./rtpResolver', () => ({
+  setupRmvaRtp: async () => null,
+  validateRmvaRtpPath: async (path: string) => ({ valid: Boolean(path.trim()), rtpPath: path.trim(), reason: 'empty' }),
+  isSelfContainedRmvaProject: async () => false
+}));
 
 vi.mock('@tauri-apps/plugin-fs', async () => {
   const { promises: fs } = await import('node:fs');
@@ -30,6 +34,16 @@ vi.mock('@core/services/persistence', () => ({ safeWriteFile: async (path: strin
 } }));
 vi.mock('./templateBridge', () => ({
   createRmvaSeed: async () => native.invoke?.('seed-json'),
+  readRmvaDefaultProject: async () => {
+    // Keep this portable workflow regression independent of a licensed local
+    // installation; the real installed-template path is covered separately.
+    const seed = await native.invoke?.('seed-json') as Record<string, unknown>;
+    const files: Record<string, number[]> = {};
+    for (const [name, graph] of Object.entries(seed)) {
+      if (name.endsWith('.rvdata2')) files[name] = await native.invoke?.('serialize-json', graph) as number[];
+    }
+    return { installationPath: '/fixture/VX Ace', files };
+  },
   parseRvdata2: async (path: string) => native.invoke?.('parse-json', path),
   serializeRvdata2Bytes: async (graph: unknown) => new Uint8Array(await native.invoke?.('serialize-json', graph) as number[]),
   dumpRvdata2Batch: async (files: readonly { path: string; jsonGraph: unknown }[]) => {

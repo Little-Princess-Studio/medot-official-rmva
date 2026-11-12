@@ -19,11 +19,11 @@ const persistenceMocks = vi.hoisted(() => ({
 
 const coreMocks = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 const workflowMocks = vi.hoisted(() => ({ initialize: vi.fn(), seed: vi.fn() }));
-const rtpMocks = vi.hoisted(() => ({ setup: vi.fn(), configure: vi.fn() }));
-vi.mock('./rtpResolver', () => ({ setupRmvaRtp: rtpMocks.setup }));
+const rtpMocks = vi.hoisted(() => ({ setup: vi.fn(), configure: vi.fn(), validate: vi.fn(), selfContained: vi.fn() }));
+vi.mock('./rtpResolver', () => ({ setupRmvaRtp: rtpMocks.setup, validateRmvaRtpPath: rtpMocks.validate, isSelfContainedRmvaProject: rtpMocks.selfContained }));
 vi.mock('./rtpSeed', () => ({ configureRtpSeed: rtpMocks.configure }));
 vi.mock('./projectWorkflow', () => ({ initializeRmvaProject: workflowMocks.initialize }));
-vi.mock('./templateBridge', () => ({ createRmvaSeed: workflowMocks.seed, getSourceRoot: vi.fn() }));
+vi.mock('./templateBridge', () => ({ readRmvaDefaultProject: workflowMocks.seed, getSourceRoot: vi.fn() }));
 
 const copyManifestMocks = vi.hoisted(() => ({ resolveRmvaSourceRootMock: vi.fn() }));
 
@@ -57,7 +57,7 @@ vi.mock('./copyManifest', async (importOriginal) => {
   };
 });
 
-import { scaffoldRmva, scaffoldRmvaGodot } from './scaffold';
+import { scaffoldRmva, scaffoldRmvaGodot, stageRmvaManagedAssemblies } from './scaffold';
 import { normalizePath } from '@core/utils/path';
 
 interface VirtualEntry {
@@ -85,9 +85,22 @@ const VIRTUAL_TREE: Record<string, VirtualEntry[]> = {
     dir('mruby-ext'),
     dir('.godot'),
     dir('RMProject'),
+    dir('managed'),
     file('project.godot'),
     file('icon.svg'),
     file('Game.csproj')
+  ],
+  // Prebuilt `dotnet build` output shipped by the template package. The PDB is
+  // present on purpose: it must not be staged into the project.
+  managed: [
+    file('RGSS-Godot.dll'),
+    file('RGSS-Godot.deps.json'),
+    file('RGSS-Godot.runtimeconfig.json'),
+    file('GodotSharp.dll'),
+    file('GodotSharpEditor.dll'),
+    file('MRuby.Library.dll'),
+    file('ICSharpCode.SharpZipLib.dll'),
+    file('RGSS-Godot.pdb')
   ],
   Scripts: [file('Boot.cs'), file('legacy.rvdata2')],
   Plugins: [dir('windows')],
@@ -117,9 +130,11 @@ function installVirtualFs(): string {
     new TextEncoder().encode('bytes:' + absolutePath)
   );
   fsMocks.mkdirMock.mockResolvedValue(undefined);
+  // Only the managed snapshot exists; the project target does not yet.
+  fsMocks.existsMock.mockImplementation(async (path: string) => path.includes('/managed/'));
   persistenceMocks.safeWriteFileMock.mockResolvedValue(undefined);
   rmConfMocks.writeRmConfMock.mockResolvedValue('/tmp/medot-rmva/RMProject');
-  workflowMocks.seed.mockResolvedValue({});
+  workflowMocks.seed.mockResolvedValue({ installationPath: '/installed/VX Ace', files: {} });
 
   return sourceRoot;
 }
@@ -143,8 +158,14 @@ describe('scaffoldRmva (data-only base stage)', () => {
     fsMocks.existsMock.mockResolvedValue(false);
     persistenceMocks.safeWriteFileMock.mockResolvedValue(undefined);
     rmConfMocks.writeRmConfMock.mockResolvedValue('/tmp/medot-rmva/RMProject');
-    workflowMocks.seed.mockResolvedValue({});
+    workflowMocks.seed.mockResolvedValue({ installationPath: '/installed/VX Ace', files: { 'Scripts.rvdata2': [4, 8, 255], 'Map001.rvdata2': [4, 8, 17] } });
     rtpMocks.setup.mockResolvedValue(null);
+    rtpMocks.validate.mockImplementation(async (candidate: string) => {
+      const trimmed = candidate.trim();
+      if (!trimmed) return { valid: false, reason: 'empty' as const };
+      return { valid: true, rtpPath: trimmed };
+    });
+    rtpMocks.selfContained.mockResolvedValue(false);
   });
 
   it('writes rm_conf via the T4 writer and returns a valid rmva GameProject', async () => {
@@ -161,7 +182,9 @@ describe('scaffoldRmva (data-only base stage)', () => {
     expect(project.assetConfig.globalTileSize).toBe(32);
     expect(project.maps).toEqual({});
     expect(workflowMocks.seed).toHaveBeenCalledOnce();
-    expect(workflowMocks.initialize).toHaveBeenCalledWith(project, {});
+    expect(workflowMocks.initialize).toHaveBeenCalledWith(project);
+    expect(persistenceMocks.safeWriteFileMock).toHaveBeenCalledWith(`${TARGET}/RMProject/Data/Scripts.rvdata2`, new Uint8Array([4, 8, 255]), TARGET);
+    expect(persistenceMocks.safeWriteFileMock).toHaveBeenCalledWith(`${TARGET}/RMProject/Data/Map001.rvdata2`, new Uint8Array([4, 8, 17]), TARGET);
   });
 
   it('uses the same RMVA root returned by the configuration writer', async () => {
@@ -173,12 +196,40 @@ describe('scaffoldRmva (data-only base stage)', () => {
     expect(project.assetConfig.tilesetsDir).toBe('/tmp/medot-rmva/custom/Game/Graphics');
   });
 
-  it('persists detected RTP and configures new native sheets before initialization', async () => {
+  it('persists detected RTP while retaining the complete default project tileset data', async () => {
     rtpMocks.setup.mockResolvedValue('/rtp');
     const project = await scaffoldRmva(TARGET);
     expect(project.rtpPath).toBe('/rtp');
     expect(rmConfMocks.writeRmConfMock).toHaveBeenCalledWith(TARGET, { rtpPath: '/rtp' });
-    expect(rtpMocks.configure).toHaveBeenCalledWith({}, '/rtp');
+    expect(rtpMocks.configure).not.toHaveBeenCalled();
+  });
+
+  it('refuses a missing complete default game before writing any destination', async () => {
+    workflowMocks.seed.mockRejectedValue(new Error('Select a VX Ace installation with a complete default game'));
+    await expect(scaffoldRmva(TARGET)).rejects.toThrow('complete default game');
+    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+    expect(persistenceMocks.safeWriteFileMock).not.toHaveBeenCalled();
+  });
+
+  it('creates from the displayed installation path without replacing its scripts with a preview', async () => {
+    await scaffoldRmva(TARGET, { backendEngineId: null, source: { id: 'new', options: { installationPath: '/chosen/VX Ace' } } });
+    expect(workflowMocks.seed).toHaveBeenCalledWith('/chosen/VX Ace');
+    expect(persistenceMocks.safeWriteFileMock).toHaveBeenCalledWith(`${TARGET}/RMProject/Data/Scripts.rvdata2`, new Uint8Array([4, 8, 255]), TARGET);
+  });
+
+  it('uses the visibly selected RTP path instead of detecting another installation', async () => {
+    rtpMocks.validate.mockResolvedValue({ valid: true, rtpPath: '/visible/RTP' });
+    const project = await scaffoldRmva(TARGET, { backendEngineId: null, source: { id: 'new', options: { rtpPath: '/visible/RTP' } } });
+    expect(rtpMocks.setup).not.toHaveBeenCalled();
+    expect(project.rtpPath).toBe('/visible/RTP');
+    expect(rmConfMocks.writeRmConfMock).toHaveBeenCalledWith(TARGET, { rtpPath: '/visible/RTP' });
+  });
+
+  it('rejects invalid displayed RTP before writing project files', async () => {
+    rtpMocks.validate.mockResolvedValue({ valid: false, reason: 'invalid' });
+    await expect(scaffoldRmva(TARGET, { backendEngineId: null, source: { id: 'new', options: { rtpPath: '/invalid' } } })).rejects.toThrow('不是有效');
+    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+    expect(rtpMocks.setup).not.toHaveBeenCalled();
   });
 
   it('does not write a destination when RTP selection is cancelled', async () => {
@@ -243,11 +294,88 @@ describe('scaffoldRmva (data-only base stage)', () => {
     fsMocks.readDirMock.mockResolvedValue([{ ...dir('linked'), isSymlink: true }]);
     await expect(scaffoldRmva(TARGET, { backendEngineId: null, source: { id: 'import', path: '/game' } })).rejects.toThrow('symbolic link');
   });
+
+  it('honors explicit source.options.rtpPath without redetecting or overriding the displayed choice', async () => {
+    rtpMocks.setup.mockResolvedValue('/auto-detected-rtp');
+    rtpMocks.validate.mockResolvedValue({ valid: true, rtpPath: '/chosen/rtp' });
+
+    const project = await scaffoldRmva(TARGET, {
+      backendEngineId: null,
+      source: { id: 'new', options: { rtpPath: '  /chosen/rtp  ' } }
+    });
+
+    expect(rtpMocks.setup).not.toHaveBeenCalled();
+    expect(rtpMocks.validate).toHaveBeenCalledWith('  /chosen/rtp  ');
+    expect(project.rtpPath).toBe('/chosen/rtp');
+    expect(rmConfMocks.writeRmConfMock).toHaveBeenCalledWith(TARGET, { rtpPath: '/chosen/rtp' });
+    expect(rtpMocks.configure).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid or empty explicit source.options.rtpPath before writing any project files', async () => {
+    rtpMocks.validate.mockResolvedValueOnce({ valid: false, reason: 'invalid' });
+
+    await expect(
+      scaffoldRmva(TARGET, {
+        backendEngineId: null,
+        source: { id: 'new', options: { rtpPath: '/bad-rtp' } }
+      })
+    ).rejects.toThrow('Graphics/Tilesets');
+
+    expect(rtpMocks.setup).not.toHaveBeenCalled();
+    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+    expect(persistenceMocks.safeWriteFileMock).not.toHaveBeenCalled();
+  });
+
+  it('allows explicit null rtpPath only for verified self-contained imports without redetecting', async () => {
+    await expect(
+      scaffoldRmva(TARGET, {
+        backendEngineId: null,
+        source: { id: 'new', options: { rtpPath: null } }
+      })
+    ).rejects.toThrow('external RPG Maker VX Ace RTP');
+    expect(rtpMocks.setup).not.toHaveBeenCalled();
+    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+
+    rtpMocks.selfContained.mockResolvedValueOnce(false);
+    await expect(
+      scaffoldRmva(TARGET, {
+        backendEngineId: null,
+        source: { id: 'import', path: '/game', options: { rtpPath: null } }
+      })
+    ).rejects.toThrow('external RPG Maker VX Ace RTP');
+    expect(rtpMocks.setup).not.toHaveBeenCalled();
+    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+
+    rtpMocks.selfContained.mockResolvedValueOnce(true);
+    fsMocks.readDirMock.mockResolvedValue([file('Game.ini')]);
+    fsMocks.readFileMock.mockResolvedValue(new Uint8Array([1, 2, 3]));
+    const imported = await scaffoldRmva(TARGET, {
+      backendEngineId: null,
+      source: { id: 'import', path: '/game', options: { rtpPath: null } }
+    });
+    expect(rtpMocks.setup).not.toHaveBeenCalled();
+    expect(imported.rtpPath).toBeUndefined();
+    expect(rmConfMocks.writeRmConfMock).toHaveBeenCalledWith(TARGET);
+  });
 });
 
 describe('scaffoldRmvaGodot (engine stage)', () => {
+  it('configures and selects the Godot executable resolved during creation', async () => {
+    installVirtualFs();
+    const project = await scaffoldRmva(TARGET);
+    await scaffoldRmvaGodot(TARGET, project, { backendEngineId: 'godot-rmva', engineOptions: { executable: '/engine/Godot' } });
+    expect(project.settings).toMatchObject({ lastRunTargetId: 'rmva-godot', runtimeExecutables: { 'rmva-godot': '/engine/Godot' } });
+  });
+  it('copies the template-provided runtime without a user sourceRoot option', async () => {
+    installVirtualFs();
+    const project = await scaffoldRmva(TARGET);
+    await scaffoldRmvaGodot(TARGET, project);
+    expect(copyManifestMocks.resolveRmvaSourceRootMock).toHaveBeenCalledOnce();
+    expect(writtenPaths()).toContain('/tmp/medot-rmva/project.godot');
+  });
   beforeEach(() => {
     vi.clearAllMocks();
+    workflowMocks.seed.mockResolvedValue({ installationPath: '/installed/VX Ace', files: {} });
     fsMocks.existsMock.mockResolvedValue(false);
     Object.defineProperty(globalThis, 'window', {
       value: {
@@ -309,13 +437,18 @@ describe('scaffoldRmvaGodot (engine stage)', () => {
 
     await scaffoldRmvaGodot(TARGET, project);
 
+    const runAssemblyPrefix = '/tmp/medot-rmva/.godot/mono/temp/bin/Debug/';
     for (const writtenPath of writtenPaths()) {
+      // The managed assemblies are staged into Godot's run directory by design;
+      // every other write must stay outside `.godot`.
+      if (writtenPath.startsWith(runAssemblyPrefix)) continue;
       // Excluded directories must never appear as a path segment. Note `project.godot`
       // is a legit included file whose name merely contains the substring `.godot`.
       const segments = writtenPath.slice('/tmp/medot-rmva/'.length).split('/');
       expect(segments).not.toContain('mruby-ext');
       expect(segments).not.toContain('.godot');
       expect(segments).not.toContain('RMProject');
+      expect(segments).not.toContain('managed');
       expect(writtenPath.endsWith('.rvdata2')).toBe(false);
     }
 
@@ -327,6 +460,69 @@ describe('scaffoldRmvaGodot (engine stage)', () => {
 
     // Exclusion wins over inclusion: Scripts/** pulls Boot.cs but drops the .rvdata2 sibling.
     expect(writtenPaths()).not.toContain('/tmp/medot-rmva/Scripts/legacy.rvdata2');
+  });
+
+  it('stages the compiled managed runtime into Godot\'s run assembly directory', async () => {
+    const sourceRoot = installVirtualFs();
+    const project = await scaffoldRmva(TARGET);
+    persistenceMocks.safeWriteFileMock.mockClear();
+
+    await scaffoldRmvaGodot(TARGET, project);
+
+    const runDir = '/tmp/medot-rmva/.godot/mono/temp/bin/Debug';
+    const assemblyCall = persistenceMocks.safeWriteFileMock.mock.calls.find(
+      (call) => call[0] === `${runDir}/RGSS-Godot.dll`
+    );
+    expect(assemblyCall).toBeTruthy();
+    // Byte-preserving: the assembly must be identical to the snapshot, since a
+    // truncated or text-decoded DLL makes Godot report a load failure.
+    expect(ArrayBuffer.isView(assemblyCall?.[1])).toBe(true);
+    expect(new TextDecoder().decode(assemblyCall?.[1])).toBe(
+      'bytes:' + sourceRoot + '/managed/RGSS-Godot.dll'
+    );
+    expect(fsMocks.readFileMock).toHaveBeenCalledWith(sourceRoot + '/managed/RGSS-Godot.dll');
+    expect(fsMocks.mkdirMock).toHaveBeenCalledWith(runDir, { recursive: true });
+
+    const written = writtenPaths();
+    for (const name of ['RGSS-Godot.deps.json', 'RGSS-Godot.runtimeconfig.json', 'GodotSharp.dll', 'GodotSharpEditor.dll', 'MRuby.Library.dll', 'ICSharpCode.SharpZipLib.dll']) {
+      expect(written).toContain(`${runDir}/${name}`);
+    }
+    // Build by-products and the source-only managed tree stay out of the project.
+    expect(written).not.toContain(`${runDir}/RGSS-Godot.pdb`);
+    expect(written.some((path) => path === '/tmp/medot-rmva/managed' || path.startsWith('/tmp/medot-rmva/managed/'))).toBe(false);
+  });
+
+  it('restages the compiled runtime into an existing project without recreating it', async () => {
+    // Existing source-created projects need the corrected package assemblies
+    // without losing their own files, so staging must be callable on its own.
+    const sourceRoot = installVirtualFs();
+    persistenceMocks.safeWriteFileMock.mockClear();
+    fsMocks.readDirMock.mockClear();
+
+    await stageRmvaManagedAssemblies(TARGET, sourceRoot);
+
+    const runDir = '/tmp/medot-rmva/.godot/mono/temp/bin/Debug';
+    expect(writtenPaths()).toContain(`${runDir}/RGSS-Godot.dll`);
+    expect(writtenPaths()).toContain(`${runDir}/RGSS-Godot.runtimeconfig.json`);
+    // Only the managed snapshot is read; the runtime tree is not recopied.
+    expect(readDirPaths()).toEqual([sourceRoot + '/managed']);
+    expect(writtenPaths().some((path) => path === '/tmp/medot-rmva/project.godot')).toBe(false);
+  });
+
+  it('fails before any write when the package lacks a compiled runtime assembly', async () => {
+    installVirtualFs();
+    const project = await scaffoldRmva(TARGET);
+    persistenceMocks.safeWriteFileMock.mockClear();
+    fsMocks.readDirMock.mockClear();
+    // Simulate a package built without the managed snapshot (or a partial one).
+    fsMocks.existsMock.mockImplementation(async (path: string) =>
+      path.includes('/managed/') && !path.endsWith('RGSS-Godot.dll')
+    );
+
+    await expect(scaffoldRmvaGodot(TARGET, project)).rejects.toThrow(/RGSS-Godot\.dll/);
+
+    expect(persistenceMocks.safeWriteFileMock).not.toHaveBeenCalled();
+    expect(fsMocks.readDirMock).not.toHaveBeenCalled();
   });
 
   it('does not rewrite rm_conf or the editor project config', async () => {

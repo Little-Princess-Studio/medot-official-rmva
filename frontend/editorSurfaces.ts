@@ -7,16 +7,24 @@
  */
 
 import { markRaw, type Component } from 'vue';
+import RmvaCreationOptionsComponent from './components/RmvaCreationOptions.vue';
+import RmvaGodotCreationOptionsComponent from './components/RmvaGodotCreationOptions.vue';
 import RmvaMapEditorComponent from './components/RmvaMapEditor.vue';
 import RmvaMapEventEditorComponent from './components/RmvaMapEventEditor.vue';
 import RmvaTilesetPaletteComponent from './components/RmvaTilesetPalette.vue';
 
+/** Manifest component name for the project-creation RTP configuration surface. */
+export const RMVA_CREATION_OPTIONS_COMPONENT = 'RmvaCreationOptions';
 /** Manifest component name for the map-editor surface. */
 export const RMVA_MAP_EDITOR_COMPONENT = 'RmvaMapEditor';
 /** Manifest component name for the map-event page editor surface. */
 export const RMVA_EVENT_EDITOR_COMPONENT = 'RmvaMapEventEditor';
 /** Manifest component name for the tileset-palette surface. */
 export const RMVA_PALETTE_COMPONENT = 'RmvaTilesetPalette';
+
+/** Plugin-provided project-creation RTP configuration component. */
+export const RmvaCreationOptions: Component = markRaw(RmvaCreationOptionsComponent);
+export const RmvaGodotCreationOptions: Component = markRaw(RmvaGodotCreationOptionsComponent);
 
 /** Plugin-provided map-editor replacement backed by the editor API facade. */
 export const RmvaMapEditor: Component = markRaw(RmvaMapEditorComponent);
@@ -32,6 +40,8 @@ export const RmvaTilesetPalette: Component = markRaw(RmvaTilesetPaletteComponent
  */
 export function createRmvaEditorComponents(): Map<string, Component> {
   const components = new Map<string, Component>();
+  components.set(RMVA_CREATION_OPTIONS_COMPONENT, markRaw(RmvaCreationOptions));
+  components.set('RmvaGodotCreationOptions', RmvaGodotCreationOptions);
   components.set(RMVA_MAP_EDITOR_COMPONENT, markRaw(RmvaMapEditor));
   components.set(RMVA_EVENT_EDITOR_COMPONENT, markRaw(RmvaMapEventEditor));
   components.set(RMVA_PALETTE_COMPONENT, markRaw(RmvaTilesetPalette));

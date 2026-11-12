@@ -14,6 +14,7 @@
  */
 
 import type { EventDefinition } from '@core/types/eventFile';
+import { pageGraph } from './eventPage';
 import {
   importEventCommands,
   exportEventCommands,
@@ -108,7 +109,7 @@ export function buildMapEventDocuments(map: ImportedRmvaMapLike): RmvaEventDocum
         mapId: map.mapId,
         rmvaEventId: event.eventId,
         pageIndex,
-        definition: commandListToEventDefinition(eventId, name, list)
+        definition: { ...commandListToEventDefinition(eventId, name, list), templateData: { page: pageGraph(page,map) } }
       });
     });
   }
@@ -155,5 +156,9 @@ export function applyEventDocument(map: ImportedRmvaMapLike, doc: RmvaEventDocum
   const page = pages[doc.pageIndex];
   if (page === undefined) return false;
 
+  const settings = doc.definition.templateData?.page;
+  if (isRecord(settings) && isRecord(settings.ivars) && isRecord(page.ivars)) {
+    for (const [key,value] of Object.entries(settings.ivars)) if (key !== '@list') page.ivars[key] = value;
+  }
   return writePageList(page, eventDefinitionToCommandList(doc.definition));
 }

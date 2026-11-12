@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { setupRmvaRtp } from './rtpResolver';
+import {
+  browseRmvaRtpDirectory,
+  detectRmvaRtp,
+  isSelfContainedRmvaProject,
+  setupRmvaRtp,
+  validateRmvaRtpPath
+} from './rtpResolver';
 
 const mocks = vi.hoisted(() => ({ detect: vi.fn(), choose: vi.fn(), exists: vi.fn(), readText: vi.fn(), readDir: vi.fn() }));
 vi.mock('./templateBridge', () => ({ detectRtpPath: mocks.detect }));
@@ -51,5 +57,44 @@ describe('creation RTP setup', () => {
     });
     expect(await setupRmvaRtp('/game')).toBe('/manual');
     expect(mocks.detect).toHaveBeenCalledWith('CustomRtp');
+  });
+
+  it('detects installed, missing, and self-contained RTP states without opening the directory dialog', async () => {
+    expect(await detectRmvaRtp()).toEqual({ kind: 'found', rtpPath: '/installed', rtpName: 'RPGVXAce' });
+    expect(mocks.choose).not.toHaveBeenCalled();
+
+    mocks.detect.mockResolvedValue('');
+    expect(await detectRmvaRtp()).toEqual({ kind: 'missing', rtpName: 'RPGVXAce' });
+    expect(mocks.choose).not.toHaveBeenCalled();
+
+    mocks.exists.mockResolvedValue(true);
+    mocks.readText.mockResolvedValue('[Game]\nRTP=\n');
+    expect(await detectRmvaRtp('/self-contained')).toEqual({ kind: 'self-contained' });
+    expect(await isSelfContainedRmvaProject('/self-contained')).toBe(true);
+    expect(mocks.choose).not.toHaveBeenCalled();
+  });
+
+  it('requires tileset images even when Game.ini declares an empty RTP=', async () => {
+    mocks.exists.mockResolvedValue(true);
+    mocks.readText.mockResolvedValue('[Game]\nRTP=\n');
+    mocks.readDir.mockResolvedValue([]);
+    mocks.detect.mockResolvedValue('');
+
+    expect(await isSelfContainedRmvaProject('/empty-tilesets')).toBe(false);
+    expect(await detectRmvaRtp('/empty-tilesets')).toEqual({ kind: 'missing', rtpName: 'RPGVXAce' });
+  });
+
+  it('validates candidate RTP paths without opening a dialog and normalizes Browse picks', async () => {
+    expect(await validateRmvaRtpPath('   ')).toEqual({ valid: false, reason: 'empty' });
+    expect(await validateRmvaRtpPath('  /valid-rtp  ')).toEqual({ valid: true, rtpPath: '/valid-rtp' });
+
+    mocks.readDir.mockResolvedValueOnce([{ name: 'readme.txt', isFile: true }]);
+    expect(await validateRmvaRtpPath('/no-images')).toEqual({ valid: false, reason: 'invalid' });
+    expect(mocks.choose).not.toHaveBeenCalled();
+
+    mocks.choose.mockResolvedValueOnce(null);
+    expect(await browseRmvaRtpDirectory()).toBeNull();
+    mocks.choose.mockResolvedValueOnce('  /picked-rtp  ');
+    expect(await browseRmvaRtpDirectory()).toBe('/picked-rtp');
   });
 });

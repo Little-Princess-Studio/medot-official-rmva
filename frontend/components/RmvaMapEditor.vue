@@ -3,6 +3,18 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, typ
 import ZoomablePreview from '@core/components/shared/ZoomablePreview.vue';
 import { useEditorApi, type MapEvent } from '@core/store/editorApi';
 import { useProjectStore, type ToolType } from '@core/store/useProjectStore';
+import {
+  useMapHistory,
+  snapshotMapEvent,
+  captureEventDocuments,
+  restoreEventDocuments,
+  removeEventDocuments,
+  type MapHistoryDirection,
+  type MapHistoryOp
+} from '@core/composables/useMapHistory';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
+import { i18n } from '@core/i18n';
+import { useRmvaMapTools } from '../useRmvaMapTools';
 import { useRmvaSheets } from '../useRmvaSheets';
 import { drawRmvaTile, globalIdToRmvaTileId } from '../rmvaAutotile';
 import { canPaintTileOnLayer, autoPlaceTile, autoLayerForGlobalId, type AutoWrite } from '../rmvaTileCodec';
@@ -30,6 +42,15 @@ interface GridCoords {
   y: number;
 }
 
+interface EventDragState {
+  eventId: string;
+  origin: MapEvent;
+  currentX: number;
+  currentY: number;
+  moved: boolean;
+  pointerId: number;
+}
+
 const rmvaLayers: RmvaLayer[] = [
   { id: 'z0', label: 'z0', apiLayer: 0 },
   { id: 'z1', label: 'z1', apiLayer: 1 },
@@ -41,14 +62,35 @@ const rmvaLayers: RmvaLayer[] = [
 const SHADOW_LAYER = 3;
 
 const store = useProjectStore();
+const databaseStore = useDatabaseStore();
+const mapTools = useRmvaMapTools();
+const chinese = computed(() => i18n.global.locale.value === 'zh-CN');
+const playerStart = computed(() => {
+  const system = databaseStore.getRow('system', '1');
+  const mapId = currentMap.value?.formatData?.rmvaMapId ?? Number(store.currentMapId);
+  if (!system || system.startMapId !== mapId) return null;
+  const x = system.startX;
+  const y = system.startY;
+  if (typeof x !== 'number' || typeof y !== 'number' || x < 0 || y < 0 || x >= mapWidth.value || y >= mapHeight.value) return null;
+  return { left: `${x * tileSize.value}px`, top: `${y * tileSize.value}px`, width: `${tileSize.value}px`, height: `${tileSize.value}px` };
+});
 const api = useEditorApi();
 const { sheetImages, tileSize, generation } = useRmvaSheets();
 
 const canvasRef = shallowRef<HTMLCanvasElement | null>(null);
 const isPainting = ref(false);
-const eventPlacementMode = ref(false);
+const eventPlacementMode = computed(() => api.currentLayer.value === 'events');
 const rectStart = ref<GridCoords | null>(null);
 const rectEnd = ref<GridCoords | null>(null);
+
+// Events are selected by a single click and opened by a double click. Keep the
+// selection local so selecting never opens the event editor modal.
+const selectedEventId = ref<string | null>(null);
+const isDraggingEvent = ref(false);
+let eventDrag: EventDragState | null = null;
+let tileGestureOpen = false;
+
+const history = useMapHistory({ apply: applyHistoryOp });
 
 // Per-layer offscreen canvases (one per RMVA layer). Tile graphics are rendered
 // here ONCE; a paint re-renders only the changed region of the affected layer.
@@ -77,14 +119,6 @@ const selectedLayer = computed(() => {
 const isShadowLayer = computed(() => !isAutoMode.value && selectedLayer.value.apiLayer === SHADOW_LAYER);
 const currentTool = computed<ToolType>(() => store.currentTool);
 
-/** Is a given layer the active paint target (auto highlights none of the manual layers). */
-function isActiveLayer(layer: RmvaLayer): boolean {
-  return !isAutoMode.value && selectedLayer.value.id === layer.id;
-}
-
-/** The only manually-selectable plane: shadow (a separate quarter-bit brush). The
- *  z0/z1/z2 graphics planes are placed automatically and are not user-selectable. */
-const shadowLayers = computed(() => rmvaLayers.filter((layer) => layer.apiLayer === SHADOW_LAYER));
 
 /** Direct (non-reactive) access to a layer's tile-id matrix; markRaw so safe to read raw. */
 function layerData(layer: number): number[][] | null {
@@ -103,8 +137,43 @@ function layerGrid(layer: number): TileGrid {
     width: mapWidth.value,
     height: mapHeight.value,
     get: (x, y) => api.getTile(mapId, x, y, layer),
-    set: (x, y, globalId) => api.setTile(mapId, x, y, layer, globalId)
+    set: (x, y, globalId) => writeTile(mapId, x, y, layer, globalId)
   };
+}
+
+/**
+ * Every tile/shadow write goes through here so the gesture history sees the
+ * value before and after the write. No-op writes are not recorded.
+ */
+function writeTile(mapId: string, x: number, y: number, layer: number, value: number): void {
+  const before = api.getTile(mapId, x, y, layer);
+  if (before === value) return;
+  api.setTile(mapId, x, y, layer, value);
+  history.record({ kind: 'tile', mapId, layer, x, y, before, after: value });
+}
+
+/** Apply one recorded operation while undoing or redoing a gesture. */
+async function applyHistoryOp(op: MapHistoryOp, direction: MapHistoryDirection): Promise<void> {
+  if (op.kind === 'tile') {
+    const value = direction === 'undo' ? op.before : op.after;
+    api.setTile(op.mapId, op.x, op.y, op.layer, value);
+    const layer = rmvaLayers[op.layer];
+    if (layer) renderLayerRegion(layer, op.x - 1, op.y - 1, op.x + 2, op.y + 2);
+    scheduleComposite();
+    return;
+  }
+
+  const target = direction === 'undo' ? op.before : op.after;
+  if (target === null) {
+    api.deleteEvent(op.mapId, op.eventId);
+    if (selectedEventId.value === op.eventId) selectedEventId.value = null;
+    if (op.documents) await removeEventDocuments(op.documents);
+  } else {
+    const snapshot = snapshotMapEvent(target);
+    if (snapshot) api.upsertEvent(op.mapId, snapshot);
+    if (op.documents) await restoreEventDocuments(op.documents);
+  }
+  scheduleComposite();
 }
 
 // Full rebuild (re-render every layer offscreen, then composite) only when the
@@ -113,6 +182,16 @@ function layerGrid(layer: number): TileGrid {
 watch(
   () => [store.currentMapId, generation.value, mapWidth.value, mapHeight.value],
   () => rebuildAllLayers()
+);
+
+watch(
+  () => store.currentMapId,
+  () => {
+    history.clear();
+    selectedEventId.value = null;
+    eventDrag = null;
+    isDraggingEvent.value = false;
+  }
 );
 
 watch(
@@ -127,10 +206,30 @@ onMounted(() => {
     api.currentLayer.value = AUTO_LAYER;
   }
   rebuildAllLayers();
+  window.addEventListener('keydown', handleHistoryKeydown);
 });
 onUnmounted(() => {
   isPainting.value = false;
+  window.removeEventListener('keydown', handleHistoryKeydown);
 });
+
+/**
+ * Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z) undo map gestures. The event editor owns
+ * its own history while open, and form fields keep native text undo.
+ */
+function handleHistoryKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.altKey) return;
+  if (!(event.ctrlKey || event.metaKey)) return;
+  const key = event.key.toLowerCase();
+  if (key !== 'z' && key !== 'y') return;
+  const target = event.target;
+  if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (api.activeEventId.value !== null) return;
+  event.preventDefault();
+  if (key === 'y' || event.shiftKey) void history.redo();
+  else void history.undo();
+}
 
 // Single-inflight composite scheduler: collapses a burst of paint/move events
 // into ONE blit per microtask tick (fixes N-redraws-per-drag).
@@ -266,24 +365,6 @@ function getGridCoords(event: MouseEvent): GridCoords | null {
   return { x, y };
 }
 
-function selectLayer(layer: RmvaLayer): void {
-  api.currentLayer.value = String(layer.apiLayer);
-  eventPlacementMode.value = false;
-  scheduleComposite();
-}
-
-/** Switch to VX Ace automatic placement (the default mode). */
-function selectAutoMode(): void {
-  api.currentLayer.value = AUTO_LAYER;
-  eventPlacementMode.value = false;
-  scheduleComposite();
-}
-
-/** Toggle event placement/selection mode (mutually exclusive with tile painting). */
-function toggleEventMode(): void {
-  eventPlacementMode.value = !eventPlacementMode.value;
-  scheduleComposite();
-}
 
 function selectedArea(): TileArea | null {
   const area = store.selectedTileArea;
@@ -343,7 +424,7 @@ function applyCells(cells: readonly PaintCell[]): void {
       // selection on the shadow layer is treated as "set full shadow" (15) so a
       // globalId never leaks into the raw shadow table.
       const value = cell.globalId === 0 ? 0 : 15;
-      api.setTile(mapId, cell.x, cell.y, layerIndex, value);
+      writeTile(mapId, cell.x, cell.y, layerIndex, value);
       trackBounds(dirty, layerIndex, cell.x, cell.y);
     }
     refreshTouchedLayers(dirty);
@@ -389,7 +470,7 @@ function applyCellsAuto(cells: readonly PaintCell[]): void {
         stampByLayer.set(w.z, bucket);
       } else {
         // Normal tile or clear: write directly.
-        api.setTile(mapId, cell.x, cell.y, w.z, w.globalId);
+        writeTile(mapId, cell.x, cell.y, w.z, w.globalId);
       }
       trackBounds(dirty, w.z, cell.x, cell.y);
     }
@@ -444,12 +525,27 @@ function handleCanvasPointerDown(event: PointerEvent): void {
     }
   }
 
+  if (mapTools.placePlayerStart) {
+    const system = databaseStore.getRow('system', '1');
+    if (!system) return;
+    databaseStore.setRow('system', '1', {
+      ...system,
+      startMapId: currentMap.value?.formatData?.rmvaMapId ?? Number(store.currentMapId),
+      startX: coords.x,
+      startY: coords.y
+    });
+    return;
+  }
   if (eventPlacementMode.value) {
-    placeEvent(coords);
+    // Single click only selects an event; double click opens/creates one.
+    const existing = eventAt(coords);
+    selectedEventId.value = existing ? existing.eventId : null;
     return;
   }
 
   isPainting.value = true;
+  tileGestureOpen = true;
+  history.beginGesture(currentTool.value);
 
   if (currentTool.value === 'rectangle' && !isShadowLayer.value) {
     rectStart.value = coords;
@@ -461,6 +557,8 @@ function handleCanvasPointerDown(event: PointerEvent): void {
   if (currentTool.value === 'fill') {
     fillAt(coords);
     isPainting.value = false;
+    tileGestureOpen = false;
+    history.commitGesture();
     return;
   }
 
@@ -485,23 +583,94 @@ function handleCanvasPointerMove(event: PointerEvent): void {
 }
 
 function stopPainting(event?: PointerEvent): void {
+  if (eventDrag) {
+    finishEventDrag();
+    return;
+  }
   if (isPainting.value && currentTool.value === 'rectangle' && !isShadowLayer.value) {
     commitRectangle();
   }
   isPainting.value = false;
   rectStart.value = null;
   rectEnd.value = null;
+  if (tileGestureOpen) {
+    tileGestureOpen = false;
+    history.commitGesture();
+  }
   const canvas = canvasRef.value;
   if (canvas && event && canvas.hasPointerCapture(event.pointerId)) {
     canvas.releasePointerCapture(event.pointerId);
   }
 }
 
-function placeEvent(coords: GridCoords): void {
-  const existing = mapEvents.value.find((event) => event.x === coords.x && event.y === coords.y);
+function eventAt(coords: GridCoords): MapEvent | undefined {
+  return mapEvents.value.find((event) => event.x === coords.x && event.y === coords.y);
+}
+
+/** Start dragging an existing event marker (single click alone only selects). */
+function startEventDrag(event: MapEvent, pointer: PointerEvent): void {
+  if (pointer.button !== 0) return;
+  pointer.stopPropagation();
+  selectedEventId.value = event.eventId;
+  isDraggingEvent.value = true;
+  eventDrag = {
+    eventId: event.eventId,
+    origin: snapshotMapEvent(event) ?? event,
+    currentX: event.x,
+    currentY: event.y,
+    moved: false,
+    pointerId: pointer.pointerId
+  };
+  // Window listeners (not pointer capture) keep the marker's own click/dblclick
+  // events intact: capturing on the canvas would retarget pointerup away from
+  // the marker and swallow the double click that opens the event editor.
+  window.addEventListener('pointermove', updateEventDrag);
+  window.addEventListener('pointerup', finishEventDrag);
+  window.addEventListener('pointercancel', finishEventDrag);
+}
+
+function updateEventDrag(pointer: PointerEvent): void {
+  const drag = eventDrag;
+  if (!drag || drag.pointerId !== pointer.pointerId) return;
+  pointer.stopPropagation();
+  const coords = getGridCoords(pointer);
+  if (!coords) return;
+  if (coords.x === drag.currentX && coords.y === drag.currentY) return;
+  const event = currentMap.value?.events?.[drag.eventId];
+  if (!event) return;
+  drag.currentX = coords.x;
+  drag.currentY = coords.y;
+  drag.moved = true;
+  api.upsertEvent(store.currentMapId, { ...event, x: coords.x, y: coords.y });
+  scheduleComposite();
+}
+
+function finishEventDrag(): void {
+  const drag = eventDrag;
+  eventDrag = null;
+  isDraggingEvent.value = false;
+  window.removeEventListener('pointermove', updateEventDrag);
+  window.removeEventListener('pointerup', finishEventDrag);
+  window.removeEventListener('pointercancel', finishEventDrag);
+  if (!drag) return;
+  // A press without movement is a selection, not an undoable move.
+  if (!drag.moved) return;
+  const after = currentMap.value?.events?.[drag.eventId];
+  if (!after) return;
+  history.record({
+    kind: 'event',
+    mapId: store.currentMapId,
+    eventId: drag.eventId,
+    before: drag.origin,
+    after: snapshotMapEvent(after)
+  });
+}
+
+function placeEvent(coords: GridCoords): MapEvent | null {
+  const existing = eventAt(coords);
   if (existing) {
-    api.activeEventId.value = activeEventDocumentId(existing);
-    return;
+    selectedEventId.value = existing.eventId;
+    return existing;
   }
 
   const event: MapEvent = {
@@ -512,8 +681,65 @@ function placeEvent(coords: GridCoords): void {
   };
 
   api.upsertEvent(store.currentMapId, event);
-  api.activeEventId.value = event.eventId;
+  history.record({
+    kind: 'event',
+    mapId: store.currentMapId,
+    eventId: event.eventId,
+    before: null,
+    after: snapshotMapEvent(event)
+  });
+  selectedEventId.value = event.eventId;
   scheduleComposite();
+  return event;
+}
+
+/** Delete the event under the pointer (right click), undoably. */
+function deleteEventAt(coords: GridCoords): void {
+  const event = eventAt(coords);
+  if (!event) return;
+  const remove = async (): Promise<void> => {
+    const captured = await captureEventDocuments(event);
+    api.deleteEvent(store.currentMapId, event.eventId);
+    if (selectedEventId.value === event.eventId) selectedEventId.value = null;
+    if (isActiveEvent(event)) api.activeEventId.value = null;
+    history.record({
+      kind: 'event',
+      mapId: store.currentMapId,
+      eventId: event.eventId,
+      before: snapshotMapEvent(event),
+      after: null,
+      documents: captured
+    });
+    await removeEventDocuments(captured);
+    scheduleComposite();
+  };
+  void remove();
+}
+
+/** Right click deletes the event under the cursor while in event mode. */
+function handleCanvasContextMenu(event: MouseEvent): void {
+  if (!eventPlacementMode.value) return;
+  event.preventDefault();
+  const coords = getGridCoords(event);
+  if (!coords) return;
+  deleteEventAt(coords);
+}
+
+/**
+ * Double click opens an event, or creates one on an empty cell (VX Ace
+ * behaviour). Single click only selects, so browsing never mutates the map.
+ */
+function handleCanvasDoubleClick(event: MouseEvent): void {
+  if (!eventPlacementMode.value) return;
+  const coords = getGridCoords(event);
+  if (!coords) return;
+  const existing = eventAt(coords);
+  if (existing) {
+    openEventMarker(existing);
+    return;
+  }
+  const created = placeEvent(coords);
+  if (created) openEventMarker(created);
 }
 
 /**
@@ -609,7 +835,17 @@ function markerStyle(event: MapEvent): CSSProperties {
 }
 
 function selectEventMarker(event: MapEvent): void {
+  selectedEventId.value = event.eventId;
+}
+
+/** Double click opens the event editor; single click only selects. */
+function openEventMarker(event: MapEvent): void {
+  selectedEventId.value = event.eventId;
   api.activeEventId.value = activeEventDocumentId(event);
+}
+
+function isSelectedEvent(event: MapEvent): boolean {
+  return selectedEventId.value === event.eventId;
 }
 
 function isActiveEvent(event: MapEvent): boolean {
@@ -628,64 +864,11 @@ function isActiveEvent(event: MapEvent): boolean {
     class="rmva-map-editor"
     data-plugin-editor="map"
   >
-    <header class="rmva-map-editor__toolbar">
-      <div
-        class="rmva-map-editor__group"
-        aria-label="RMVA map layers"
-      >
-        <span class="rmva-map-editor__label">Mode</span>
-        <button
-          type="button"
-          class="rmva-map-editor__button"
-          :class="{ 'rmva-map-editor__button--active': isAutoMode && !eventPlacementMode }"
-          data-layer-id="auto"
-          title="Automatic — VX Ace picks the layer for each tile"
-          @click="selectAutoMode"
-        >
-          Auto
-        </button>
-        <!-- VX Ace places tiles fully automatically; the z0/z1/z2 graphics planes
-             are not user-selectable. Only the shadow plane is a separate brush. -->
-        <button
-          v-for="layer in shadowLayers"
-          :key="layer.id"
-          type="button"
-          class="rmva-map-editor__button"
-          :class="{ 'rmva-map-editor__button--active': isActiveLayer(layer) && !eventPlacementMode }"
-          :data-layer-id="layer.id"
-          :title="layer.label"
-          @click="selectLayer(layer)"
-        >
-          {{ layer.label }}
-        </button>
-        <button
-          type="button"
-          class="rmva-map-editor__button"
-          :class="{ 'rmva-map-editor__button--active': eventPlacementMode }"
-          data-layer-id="events"
-          data-testid="event-placement-toggle"
-          title="Place / select events on the map"
-          @click="toggleEventMode"
-        >
-          Events
-        </button>
-      </div>
-
-      <div class="rmva-map-editor__group">
-        <span class="rmva-map-editor__label">Tool</span>
-        <strong class="rmva-map-editor__tile-id">{{ currentTool }}</strong>
-      </div>
-
-      <div class="rmva-map-editor__group">
-        <span class="rmva-map-editor__label">Tool</span>
-        <strong class="rmva-map-editor__tile-id">{{ currentTool }}</strong>
-      </div>
-    </header>
-
     <div class="rmva-map-editor__body">
       <ZoomablePreview
         class="rmva-map-editor__preview"
-        zoom-mode="fit"
+        zoom-mode="original"
+        :initial-scale="1.25"
         :min-zoom="0.25"
         :max-zoom="6"
         :checkerboard="false"
@@ -706,24 +889,48 @@ function isActiveEvent(event: MapEvent): boolean {
             @pointerup="stopPainting"
             @pointercancel="stopPainting"
             @lostpointercapture="stopPainting"
+            @dblclick="handleCanvasDoubleClick"
+            @contextmenu="handleCanvasContextMenu"
             @dragstart.prevent
           />
 
+          <div
+            v-if="playerStart"
+            class="rmva-map-editor__player-start"
+            :style="playerStart"
+            :title="chinese ? '玩家初始位置' : 'Player start position'"
+            role="img"
+            :aria-label="chinese ? '玩家初始位置' : 'Player start position'"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <circle
+                cx="12"
+                cy="7"
+                r="3"
+              />
+              <path d="M6 21v-4a6 6 0 0 1 12 0v4M4 21h16" />
+            </svg>
+          </div>
           <button
             v-for="event in mapEvents"
             :key="event.eventId"
             type="button"
             class="rmva-map-editor__event-marker"
             :class="{
-              'rmva-map-editor__event-marker--active': isActiveEvent(event),
-              'rmva-map-editor__event-marker--interactive': eventPlacementMode
+              'rmva-map-editor__event-marker--active': isActiveEvent(event) || isSelectedEvent(event),
+              'rmva-map-editor__event-marker--interactive': eventPlacementMode,
+              'rmva-map-editor__event-marker--dragging': isDraggingEvent && isSelectedEvent(event)
             }"
             :style="markerStyle(event)"
             :data-event-id="event.eventId"
             :title="event.eventId"
-            @pointerdown.stop
+            @pointerdown.stop="startEventDrag(event, $event)"
             @mousedown.stop
             @click.stop="selectEventMarker(event)"
+            @dblclick.stop="openEventMarker(event)"
           >
             ⚡
           </button>
@@ -777,38 +984,35 @@ function isActiveEvent(event: MapEvent): boolean {
   gap: var(--rmva-space-sm);
 }
 
-.rmva-map-editor__label {
-  color: var(--rmva-text-muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
+.rmva-map-editor__modes { gap: 2px; padding: 3px; border: 1px solid var(--rmva-border); border-radius: 5px; background: var(--rmva-bg-primary); }
+.rmva-map-editor__player-start { position: absolute; z-index: 2; box-sizing: border-box; display: flex; align-items: center; justify-content: center; pointer-events: none; color: #fff; border: 2px solid #60a5fa; background: rgba(37, 99, 235, 0.65); box-shadow: 0 0 0 1px #0d1117; }
+.rmva-map-editor__player-start svg { width: 75%; height: 75%; fill: none; stroke: currentColor; stroke-width: 1.8; }
 
 .rmva-map-editor__button {
   padding: var(--rmva-space-sm) var(--rmva-space-md);
   font-size: 12px;
-  font-weight: 700;
-  border: 1px solid var(--rmva-border);
+  font-weight: 500;
+  border: 1px solid transparent;
   color: var(--rmva-text-secondary);
-  background: var(--rmva-bg-secondary);
-  border-radius: var(--rmva-radius-sm);
+  background: transparent;
+  border-radius: 3px;
   cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  transition: background-color 0.1s, color 0.1s;
 }
 
 .rmva-map-editor__button:hover {
   color: var(--rmva-text-primary);
   background: var(--rmva-bg-hover);
-  border-color: var(--rmva-accent);
+  border-color: transparent;
 }
 
 .rmva-map-editor__button--active {
   color: #ffffff;
-  background: linear-gradient(135deg, var(--rmva-accent-strong), var(--rmva-accent));
-  border-color: var(--rmva-accent);
-  box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.18), 0 8px 18px rgba(31, 111, 235, 0.22);
+  background: var(--rmva-bg-hover);
+  border-color: var(--rmva-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
+.rmva-map-editor__button:focus-visible { outline: 2px solid var(--rmva-accent); outline-offset: 1px; }
 
 .rmva-map-editor__button--disabled,
 .rmva-map-editor__button:disabled {

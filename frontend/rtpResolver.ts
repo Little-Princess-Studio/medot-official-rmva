@@ -35,6 +35,25 @@ type GameIniRtp =
   | { readonly kind: 'empty' }
   | { readonly kind: 'named'; readonly name: string };
 
+export type RmvaRtpDetection =
+  | { readonly kind: 'found'; readonly rtpPath: string; readonly rtpName: string }
+  | { readonly kind: 'missing'; readonly rtpName: string }
+  | { readonly kind: 'self-contained' };
+
+export type RmvaRtpValidation =
+  | { readonly valid: true; readonly rtpPath: string }
+  | { readonly valid: false; readonly reason: 'empty' | 'invalid' };
+
+class RmvaRtpError extends Error {
+  readonly name = 'RmvaRtpError';
+  constructor(
+    readonly code: 'cancelled' | 'invalid',
+    message: string
+  ) {
+    super(message);
+  }
+}
+
 /** True when `<root>/Graphics/Tilesets` exists and holds at least one image. */
 async function hasTilesetImages(root: string): Promise<boolean> {
   try {
@@ -42,7 +61,7 @@ async function hasTilesetImages(root: string): Promise<boolean> {
     return entries.some(
       (entry) => entry.isFile && typeof entry.name === 'string' && IMAGE_FILE.test(entry.name)
     );
-  } catch {
+  } catch { // no-excuse-ok: catch
     // A missing/unreadable folder is not a usable RTP root.
     return false;
   }
@@ -67,7 +86,7 @@ async function readGameIniRtp(sourceProjectPath: string): Promise<GameIniRtp> {
       return name.length > 0 ? { kind: 'named', name } : { kind: 'empty' };
     }
     return { kind: 'default' };
-  } catch {
+  } catch { // no-excuse-ok: catch
     return { kind: 'default' };
   }
 }
@@ -78,29 +97,84 @@ async function detectInstalledRtp(name: string): Promise<string | null> {
     const detected = normalizePath((await detectRtpPath(name)).trim());
     if (detected.length === 0) return null;
     return (await hasTilesetImages(detected)) ? detected : null;
-  } catch {
+  } catch { // no-excuse-ok: catch
     return null;
   }
+}
+
+/** Validate a user-entered or selected RTP folder without opening any dialog. */
+export async function validateRmvaRtpPath(candidatePath: string): Promise<RmvaRtpValidation> {
+  const trimmed = candidatePath.trim();
+  if (trimmed.length === 0) {
+    return { valid: false, reason: 'empty' };
+  }
+  const normalized = normalizePath(trimmed);
+  if (!(await hasTilesetImages(normalized))) {
+    return { valid: false, reason: 'invalid' };
+  }
+  return { valid: true, rtpPath: normalized };
+}
+
+/** True when an imported RMVA source project declares `RTP=` and bundles its own tileset images. */
+export async function isSelfContainedRmvaProject(sourceProjectPath: string): Promise<boolean> {
+  const normalized = normalizePath(sourceProjectPath.trim());
+  if (normalized.length === 0) return false;
+  const declared = await readGameIniRtp(normalized);
+  return declared.kind === 'empty' && (await hasTilesetImages(normalized));
+}
+
+/** Detect RMVA RTP requirements and installed path without opening a directory dialog. */
+export async function detectRmvaRtp(sourceProjectPath?: string): Promise<RmvaRtpDetection> {
+  if (sourceProjectPath === undefined) {
+    const rtpPath = await detectInstalledRtp(DEFAULT_RTP_NAME);
+    return rtpPath !== null
+      ? { kind: 'found', rtpPath, rtpName: DEFAULT_RTP_NAME }
+      : { kind: 'missing', rtpName: DEFAULT_RTP_NAME };
+  }
+
+  const normalizedSource = normalizePath(sourceProjectPath.trim());
+  if (await isSelfContainedRmvaProject(normalizedSource)) {
+    return { kind: 'self-contained' };
+  }
+
+  const declared = await readGameIniRtp(normalizedSource);
+  const rtpName = declared.kind === 'named' ? declared.name : DEFAULT_RTP_NAME;
+  const rtpPath = await detectInstalledRtp(rtpName);
+  return rtpPath !== null
+    ? { kind: 'found', rtpPath, rtpName }
+    : { kind: 'missing', rtpName };
+}
+
+/** Open the native directory dialog once and return the normalized choice, or `null` if cancelled. */
+export async function browseRmvaRtpDirectory(): Promise<string | null> {
+  const selected = await openDirectoryDialog(RTP_SELECTION_TITLE);
+  if (selected === null || selected.trim().length === 0) return null;
+  return normalizePath(selected.trim());
 }
 
 /** Ask for the RTP folder; a cancelled or invalid pick aborts creation. */
 async function promptForRtp(): Promise<string> {
-  const selected = await openDirectoryDialog(RTP_SELECTION_TITLE);
-  if (selected === null || selected.trim().length === 0) throw new Error(RTP_CANCELLED);
-  const normalized = normalizePath(selected.trim());
-  if (!(await hasTilesetImages(normalized))) throw new Error(RTP_INVALID);
-  return normalized;
+  const selected = await browseRmvaRtpDirectory();
+  if (selected === null) throw new RmvaRtpError('cancelled', RTP_CANCELLED);
+  const validation = await validateRmvaRtpPath(selected);
+  if (!validation.valid) throw new RmvaRtpError('invalid', RTP_INVALID);
+  return validation.rtpPath;
+}
+
+function assertNever(value: never): never {
+  throw new Error(`Unexpected RTP detection state: ${JSON.stringify(value)}`);
 }
 
 export async function setupRmvaRtp(sourceProjectPath?: string): Promise<string | null> {
-  if (sourceProjectPath === undefined) {
-    return (await detectInstalledRtp(DEFAULT_RTP_NAME)) ?? promptForRtp();
+  const detection = await detectRmvaRtp(sourceProjectPath);
+  switch (detection.kind) {
+    case 'self-contained':
+      return null;
+    case 'found':
+      return detection.rtpPath;
+    case 'missing':
+      return promptForRtp();
+    default:
+      return assertNever(detection);
   }
-
-  const declared = await readGameIniRtp(sourceProjectPath);
-  if (declared.kind === 'empty' && (await hasTilesetImages(sourceProjectPath))) {
-    return null;
-  }
-  const name = declared.kind === 'named' ? declared.name : DEFAULT_RTP_NAME;
-  return (await detectInstalledRtp(name)) ?? promptForRtp();
 }

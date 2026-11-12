@@ -45,6 +45,44 @@ function defaults(): Record<string, Record<string, unknown>> {
     Event: object('RPG::Event', { '@id': 0, '@name': 'New', '@x': 0, '@y': 0, '@pages': list([object('RPG::Event::Page', { '@trigger': 0, '@list': list([object('RPG::EventCommand', { '@code': 0, '@indent': 0, '@parameters': list([]) })]) })]) })
   };
 }
+function eventPage(trigger: number, moveSpeed: number, marker: string): Record<string, unknown> {
+  return object('RPG::Event::Page', {
+    '@condition': object('RPG::Event::Page::Condition', { '@switch1_valid': false, '@self_switch_valid': false }),
+    '@graphic': object('RPG::Event::Page::Graphic', { '@tile_id': 0, '@character_name': '', '@character_index': 0, '@direction': 2, '@pattern': 1 }),
+    '@move_type': 0, '@move_speed': moveSpeed, '@move_frequency': 3,
+    '@walk_anime': true, '@step_anime': false, '@direction_fix': false, '@through': false,
+    '@priority_type': 1, '@trigger': trigger, '@medot_page': marker,
+    '@list': list([object('RPG::EventCommand', { '@code': 0, '@indent': 0, '@parameters': list([]) })])
+  });
+}
+function twoPageEvent(): Record<string, unknown> {
+  return object('RPG::Event', { '@id': 1, '@name': 'Door', '@x': 1, '@y': 1, '@pages': list([eventPage(0, 4, 'first'), eventPage(2, 6, 'second')]) });
+}
+function seededTwoPageProject(): Promise<GameProject> {
+  const seed = defaults();
+  (seed['Map001.rvdata2'].ivars as Record<string, unknown>)['@events'] = { __class: 'Hash', entries: [[1, twoPageEvent()]] };
+  const value = project();
+  return initializeRmvaProject(value, seed).then(() => value);
+}
+/** Documents as they exist for a page created before settings were persisted. */
+function legacyEventEntries(): { path: string; contents: string }[] {
+  return [...mocks.disk.entries()]
+    .filter(([path]) => path.endsWith('.event.json'))
+    .map(([path, contents]) => {
+      const definition = JSON.parse(new TextDecoder().decode(contents)) as Record<string, unknown>;
+      delete definition.templateData;
+      return { path, contents: JSON.stringify(definition) };
+    });
+}
+function nativePages(prepared: Awaited<ReturnType<typeof prepareRmvaProject>>): { ivars: Record<string, unknown> }[] {
+  const event = prepared.maps[0].imported.events[0]._rmvaEvent as { ivars: Record<string, unknown> };
+  return (event.ivars['@pages'] as { items: { ivars: Record<string, unknown> }[] }).items;
+}
+function eventEntriesFromDisk(): { path: string; contents: string }[] {
+  return [...mocks.disk.entries()]
+    .filter(([path]) => path.endsWith('.event.json'))
+    .map(([path, contents]) => ({ path, contents: new TextDecoder().decode(contents) }));
+}
 function project(): GameProject {
   return { templateId: 'rmva', projectPath: '/project', assetConfig: { dataDir: '/project/data/maps', tilesetsDir: '/project/RMProject/Graphics', pluginsDir: '/project/Plugins', globalTileSize: 32 }, maps: {} };
 }
@@ -189,17 +227,90 @@ describe('persisted RMVA project workflow', () => {
   it('returns native runtime cwd and configured Godot .NET target with actionable availability', async () => {
     const value = await seedProject();
     expect((await rmvaRunTargets(value))[0].unavailableReason).toContain('Game.exe');
+    mocks.disk.set('/project/RMProject/Game.ini', new TextEncoder().encode('[Game]\nLibrary=System\\RGSS300.dll\n'));
     mocks.disk.set('/licensed/Game.exe', new Uint8Array([1]));
+    mocks.disk.set('/licensed/System/RGSS300.dll', new Uint8Array([2]));
     mocks.disk.set('/godot/Godot.exe', new Uint8Array([1]));
     mocks.disk.set('/project/project.godot', new Uint8Array([1]));
     value.settings = { backendEngineId: 'godot-rmva', runtimeExecutables: { 'rmva-native': '/licensed/Game.exe', 'rmva-godot': '/godot/Godot.exe' } };
     const targets = await rmvaRunTargets(value);
-    expect(targets[0]).toMatchObject({ executable: '/licensed/Game.exe', workingDirectory: '/project/RMProject' });
+    // The external executable is not launched directly: a stock Game.exe reads
+    // Game.ini from its own directory, so the project-local copy is the target.
+    expect(targets[0]).toMatchObject({ executable: '/project/RMProject/Game.exe', workingDirectory: '/project/RMProject' });
     expect(targets[1]).toMatchObject({ executable: '/godot/Godot.exe', args: ['--path', '/project'], workingDirectory: '/project' });
     expect(targets.every((target) => !target.unavailableReason)).toBe(true);
+    await targets[0].prepare?.();
+    expect(mocks.disk.get('/project/RMProject/Game.exe')).toEqual(new Uint8Array([1]));
+    expect(mocks.disk.get('/project/RMProject/System/RGSS300.dll')).toEqual(new Uint8Array([2]));
     registerRmvaProjectWorkflow();
     expect(mocks.saveHook).toHaveBeenCalledWith('rmva-support', 'rmva', collectRmvaSaveFiles);
     expect(mocks.runProvider).toHaveBeenCalledWith('rmva-support', 'rmva', rmvaRunTargets);
+  });
+
+  it('keeps each native page settings when the first page is deleted and documents lack page graphs', async () => {
+    const value = await seededTwoPageProject();
+    const event = value.maps['1'].events['1'];
+    const summaries = event.pages ?? [];
+    expect(summaries.map((page) => page.documentId)).toEqual(['map1-ev1-p0', 'map1-ev1-p1']);
+    event.pages = [summaries[1]];
+    event.pageCount = 1;
+
+    const prepared = await prepareRmvaProject({ ...snapshot(value), eventEntries: legacyEventEntries() });
+    const pages = nativePages(prepared);
+    expect(pages).toHaveLength(1);
+    expect(pages[0].ivars).toMatchObject({ '@move_speed': 6, '@medot_page': 'second', '@trigger': 2 });
+  });
+
+  it('keeps each native page settings when page order changes', async () => {
+    const value = await seededTwoPageProject();
+    const event = value.maps['1'].events['1'];
+    const summaries = event.pages ?? [];
+    event.pages = [summaries[1], summaries[0]];
+
+    const prepared = await prepareRmvaProject({ ...snapshot(value), eventEntries: legacyEventEntries() });
+    expect(nativePages(prepared).map((page) => page.ivars['@medot_page'])).toEqual(['second', 'first']);
+    expect(nativePages(prepared).map((page) => page.ivars['@move_speed'])).toEqual([6, 4]);
+  });
+
+  it('creates a default native page for a page appended beyond the retained pages', async () => {
+    const value = await seededTwoPageProject();
+    const event = value.maps['1'].events['1'];
+    const summaries = event.pages ?? [];
+    event.pages = [...summaries, { pageIndex: 2, documentId: 'map1-ev1-p2', triggerType: 'Action', hasCondition: false }];
+    event.pageCount = 3;
+    const appended = commandListToEventDefinition('map1-ev1-p2', 'Door (page 3)', []);
+
+    const prepared = await prepareRmvaProject({ ...snapshot(value), eventEntries: [...legacyEventEntries(), { path: '/project/data/events/map1-ev1-p2.event.json', contents: JSON.stringify(appended) }] });
+    const pages = nativePages(prepared);
+    expect(pages).toHaveLength(3);
+    expect(pages[2].ivars['@move_speed']).toBe(3);
+    expect(pages.map((page) => page.ivars['@medot_page'])).toEqual(['first', 'second', undefined]);
+  });
+
+  it('keeps an unchanged multi-page event out of the transaction', async () => {
+    const value = await seededTwoPageProject();
+    mocks.serialize.mockClear();
+
+    const files = await collectRmvaSaveFiles({ ...snapshot(value), eventEntries: eventEntriesFromDisk() });
+
+    expect(files.some((file) => file.path.endsWith('.rvdata2'))).toBe(false);
+    expect(mocks.serialize).not.toHaveBeenCalled();
+  });
+
+  it('writes edited page settings without leaking them to sibling pages', async () => {
+    const value = await seededTwoPageProject();
+    const entries = eventEntriesFromDisk().map((entry) => {
+      if (!entry.path.endsWith('map1-ev1-p0.event.json')) return entry;
+      const definition = JSON.parse(entry.contents) as { templateData: { page: { ivars: Record<string, unknown> } } };
+      definition.templateData.page.ivars['@move_speed'] = 5;
+      definition.templateData.page.ivars['@medot_page'] = 'first-edited';
+      return { path: entry.path, contents: JSON.stringify(definition) };
+    });
+
+    const prepared = await prepareRmvaProject({ ...snapshot(value), eventEntries: entries });
+    const pages = nativePages(prepared);
+    expect(pages[0].ivars).toMatchObject({ '@move_speed': 5, '@medot_page': 'first-edited' });
+    expect(pages[1].ivars).toMatchObject({ '@move_speed': 6, '@medot_page': 'second' });
   });
 
   it('computes standard SHA-256 baselines', async () => {
