@@ -131,11 +131,29 @@ describe('persisted RMVA project workflow', () => {
     let prepared = await prepareRmvaProject(context);
     expect(prepared.maps[0].imported.events[0]).toMatchObject({ x: 1, y: 1, eventId: '1' });
     value.maps['1'].events['event-uuid'].x = 0;
+    value.maps['1'].events['event-uuid'].triggerType = 'Auto';
     prepared = await prepareRmvaProject(context);
     expect((prepared.maps[0].imported.events[0]._rmvaEvent.ivars as Record<string, unknown>)['@x']).toBe(0);
+    expect(JSON.stringify(prepared.maps[0].imported.events[0]._rmvaEvent)).toContain('"@trigger":3');
     delete value.maps['1'].events['event-uuid'];
     prepared = await prepareRmvaProject(context);
     expect(prepared.maps[0].imported.events).toEqual([]);
+  });
+
+  it('preserves an unchanged native parallel trigger when the editor groups it as Auto', async () => {
+    const seed = defaults();
+    const event = structuredClone(seed.Event);
+    const ivars = event.ivars as Record<string, unknown>;
+    ivars['@id'] = 1;
+    const pages = ivars['@pages'] as { items: { ivars: Record<string, unknown> }[] };
+    pages.items[0].ivars['@trigger'] = 4;
+    const mapIvars = seed['Map001.rvdata2'].ivars as Record<string, unknown>;
+    mapIvars['@events'] = { __class: 'Hash', entries: [[1, event]] };
+    const value = project();
+    await initializeRmvaProject(value, seed);
+    const files = await collectRmvaSaveFiles({ ...snapshot(value), eventEntries: [...mocks.disk.entries()]
+      .filter(([path]) => path.endsWith('.event.json')).map(([path, contents]) => ({ path, contents })) });
+    expect(files.some((file) => file.path.endsWith('Map001.rvdata2'))).toBe(false);
   });
 
   it('fails before any write for missing event documents conversion errors and serialization failure', async () => {

@@ -19,6 +19,9 @@ const persistenceMocks = vi.hoisted(() => ({
 
 const coreMocks = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 const workflowMocks = vi.hoisted(() => ({ initialize: vi.fn(), seed: vi.fn() }));
+const rtpMocks = vi.hoisted(() => ({ setup: vi.fn(), configure: vi.fn() }));
+vi.mock('./rtpResolver', () => ({ setupRmvaRtp: rtpMocks.setup }));
+vi.mock('./rtpSeed', () => ({ configureRtpSeed: rtpMocks.configure }));
 vi.mock('./projectWorkflow', () => ({ initializeRmvaProject: workflowMocks.initialize }));
 vi.mock('./templateBridge', () => ({ createRmvaSeed: workflowMocks.seed, getSourceRoot: vi.fn() }));
 
@@ -141,6 +144,7 @@ describe('scaffoldRmva (data-only base stage)', () => {
     persistenceMocks.safeWriteFileMock.mockResolvedValue(undefined);
     rmConfMocks.writeRmConfMock.mockResolvedValue('/tmp/medot-rmva/RMProject');
     workflowMocks.seed.mockResolvedValue({});
+    rtpMocks.setup.mockResolvedValue(null);
   });
 
   it('writes rm_conf via the T4 writer and returns a valid rmva GameProject', async () => {
@@ -167,6 +171,21 @@ describe('scaffoldRmva (data-only base stage)', () => {
 
     expect(project.assetConfig.dataDir).toBe('/tmp/medot-rmva/data/maps');
     expect(project.assetConfig.tilesetsDir).toBe('/tmp/medot-rmva/custom/Game/Graphics');
+  });
+
+  it('persists detected RTP and configures new native sheets before initialization', async () => {
+    rtpMocks.setup.mockResolvedValue('/rtp');
+    const project = await scaffoldRmva(TARGET);
+    expect(project.rtpPath).toBe('/rtp');
+    expect(rmConfMocks.writeRmConfMock).toHaveBeenCalledWith(TARGET, { rtpPath: '/rtp' });
+    expect(rtpMocks.configure).toHaveBeenCalledWith({}, '/rtp');
+  });
+
+  it('does not write a destination when RTP selection is cancelled', async () => {
+    rtpMocks.setup.mockRejectedValue(new Error('RTP selection was cancelled'));
+    await expect(scaffoldRmva(TARGET)).rejects.toThrow('cancelled');
+    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+    expect(persistenceMocks.safeWriteFileMock).not.toHaveBeenCalled();
   });
 
   it.each([

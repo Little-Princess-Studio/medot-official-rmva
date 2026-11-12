@@ -12,6 +12,7 @@ const native = vi.hoisted(() => ({
   invoke: null as null | ((command: string, value?: unknown) => Promise<unknown>),
   write: null as null | ((path: string, contents: string | Uint8Array) => Promise<void>)
 }));
+vi.mock('./rtpResolver', () => ({ setupRmvaRtp: async () => null }));
 
 vi.mock('@tauri-apps/plugin-fs', async () => {
   const { promises: fs } = await import('node:fs');
@@ -71,6 +72,9 @@ describe('RMVA workflow with real native serialization and filesystem', () => {
     const root = join(temporary, 'new');
     const project = await scaffoldRmva(root);
     expect(Object.keys(project.maps)).toEqual(['1']);
+    await expect(collectRmvaSaveFiles({ project, databaseEntries: await entries(join(root, 'data', 'database')), eventEntries: await entries(join(root, 'data', 'events')) })).resolves.toEqual([
+      expect.objectContaining({ path: expect.stringContaining('state.json') })
+    ]);
     expect((await rmvaRunTargets(project))[0].unavailableReason).toContain('Game.exe');
     const before = await fs.readFile(join(root, 'RMProject', 'Data', 'Map001.rvdata2'));
     expect([...before.subarray(0, 2)]).toEqual([4, 8]);
@@ -88,6 +92,10 @@ describe('RMVA workflow with real native serialization and filesystem', () => {
     expect(imported.imported.events[0]).toMatchObject({ eventId: '1', x: 2, y: 3 });
     const reopened = await prepareRmvaProject({ ...context, project: JSON.parse(JSON.stringify(project)) });
     expect(reopened.maps.map((entry) => entry.fileName)).toEqual(['Map001.rvdata2', 'Map002.rvdata2']);
+    map.events['new-event'].triggerType = 'Auto';
+    for (const file of await collectRmvaSaveFiles(context)) await native.write?.(file.path, file.contents);
+    const triggered = await native.invoke?.('parse-json', join(root, 'RMProject', 'Data', 'Map001.rvdata2')) as Record<string, unknown>;
+    expect(importRmvaMapGraph('Map001.rvdata2', triggered).imported.events[0]).toMatchObject({ triggerType: 'Auto' });
     // Export edited and newly created maps before those changes have native source files.
     project.maps['unsaved-map'] = { ...JSON.parse(JSON.stringify(map)), formatData: undefined, events: {} };
     const edited = await prepareRmvaProject(context);

@@ -8,7 +8,8 @@ import { writeRmConf } from './rmConf';
 import { safeWriteFile } from '@core/services/persistence';
 import { createRmvaSeed } from './templateBridge';
 import { initializeRmvaProject } from './projectWorkflow';
-import { resolveRtpPath } from './rtpResolver';
+import { setupRmvaRtp } from './rtpResolver';
+import { configureRtpSeed } from './rtpSeed';
 
 /**
  * Convert a manifest glob (supporting `**`, `*`, `?`) into an anchored RegExp.
@@ -157,10 +158,12 @@ export async function scaffoldRmva(
   if (await exists(normalizedTargetPath) && (await readDir(normalizedTargetPath)).length > 0) {
     throw new Error('The Medot target folder must be empty. Choose a new empty folder before creating or importing an RMVA game.');
   }
-  const rmvaProjectRoot = await writeRmConf(normalizedTargetPath);
+  const rtpPath = await setupRmvaRtp(source?.id === 'import' ? source.path : undefined);
+  const rmvaProjectRoot = rtpPath ? await writeRmConf(normalizedTargetPath, { rtpPath }) : await writeRmConf(normalizedTargetPath);
   const project: GameProject = {
     projectPath: normalizedTargetPath,
     templateId: 'rmva',
+    ...(rtpPath ? { rtpPath } : {}),
     assetConfig: {
       tilesetsDir: normalizePath(joinPaths(rmvaProjectRoot, 'Graphics')),
       dataDir: normalizePath(joinPaths(normalizedTargetPath, 'data', 'maps')),
@@ -176,13 +179,9 @@ export async function scaffoldRmva(
       'data/database/**', 'data/events/**'
     ] }, rmvaProjectRoot);
     await initializeRmvaProject(project);
-    const rtpPath = await resolveRtpPath(rmvaProjectRoot);
-    if (rtpPath) {
-      project.rtpPath = rtpPath;
-      await writeRmConf(normalizedTargetPath, { rtpPath });
-    }
   } else {
     const seed = await createRmvaSeed();
+    if (rtpPath) await configureRtpSeed(seed, rtpPath);
     await initializeRmvaProject(project, seed);
     if (seed['Scripts.rvdata2']) {
       await safeWriteFile(joinPaths(rmvaProjectRoot, 'Game.ini'), '[Game]\nRTP=\nLibrary=System\\RGSS300.dll\nScripts=Data\\Scripts.rvdata2\nTitle=Medot Game\n', normalizedTargetPath);

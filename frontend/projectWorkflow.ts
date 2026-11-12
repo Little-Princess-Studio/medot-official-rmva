@@ -153,7 +153,7 @@ function eventGraph(state: RmvaProjectState, old: ImportedRmvaMap | undefined, m
   graph.ivars['@x'] = event.x;
   graph.ivars['@y'] = event.y;
   const pages = graph.ivars['@pages'];
-  if (!retained && record(pages) && Array.isArray(pages.items)) {
+  if ((!retained || retained.triggerType !== event.triggerType) && record(pages) && Array.isArray(pages.items)) {
     const first = pages.items[0];
     if (record(first) && record(first.ivars)) first.ivars['@trigger'] = event.triggerType === 'Touch' ? 1 : event.triggerType === 'Auto' ? 3 : 0;
   }
