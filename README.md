@@ -13,6 +13,44 @@ plugins. Without them the features are disabled; ordinary project editing and
 rvdata2 import/export remain available. Model settings and credentials stay in
 the editor core, and generation runs in a separate generation backend process.
 
+## Project creation and the Godot engine
+
+New-project creation has two independent stages:
+
+- The data stage (`scaffoldRmva`) offers a new game or a complete existing game
+  import. A new game uses the backend's real RGSS3 class defaults to create all
+  13 database tables, MapInfos, and the first map. Import copies the selected
+  game into `RMProject`, preserving assets and licensed runtime files. The target
+  must be outside the source directory. Both choices write `rm_conf.json`, native
+  data under `RMProject/Data`, and editable documents under `data/maps`,
+  `data/database`, and `data/events`. The data stage never resolves
+  the RGSS-Godot source root. New games do not include licensed runtime files;
+  imports preserve the source game's files. A **None** project needs only the
+  current RMVA template backend.
+- The optional `godot-rmva` engine stage (`scaffoldRmvaGodot`) copies the real
+  RGSS-Godot runtime selected by `sourceRoot` in `medot.rmva.config.json`.
+
+Core persists `editor_project.json` after both stages succeed. A missing
+`sourceRoot` therefore fails only when the user selects the Godot engine; the
+None choice remains available.
+
+Every project owns `.medot/rmva/state.json`: raw native graphs, numeric map/event
+identities, and SHA-256 baselines. Save patches those graphs from the current
+editor snapshot, serializes bytes through `serialize_rvdata2_bytes`, and submits
+native files, editor documents, and updated baselines in one core transaction.
+External changes to active native data stop the save. Deleted maps leave native
+files orphaned but remove their MapInfos entries. Map `formatData.rmvaMapId`
+preserves native identity when an editor map is renamed or moved. Projects
+without a baseline must be imported into a new Medot project before native saves.
+
+Run targets use `RMProject` as the native working directory. Fresh game creation
+does not manufacture `Game.exe` or licensed assets: import a complete game or
+configure a real executable in runtime settings. The optional Godot target uses
+the copied runtime at the Medot project root and requires a configured Godot
+**.NET** executable. Export reads persisted project state, so reopening the editor
+does not require another import in the same session. Event conversion errors stop
+both save and export.
+
 ## Why one repo with two directories
 
 A template is two halves that must ship together:

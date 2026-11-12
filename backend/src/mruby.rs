@@ -5,6 +5,7 @@ use std::{
     collections::HashSet,
     ffi::{CStr, CString},
     fmt::Write as _,
+    io::Write as _,
     os::raw::c_void,
     panic::{catch_unwind, AssertUnwindSafe},
     path::{Path, PathBuf},
@@ -123,6 +124,72 @@ fn unique_temp_path(prefix: &str, extension: &str) -> PathBuf {
         nanos,
         extension
     ))
+}
+
+/// Owns bridge scratch output, including error and unwind paths.
+struct TemporaryOutput(PathBuf);
+
+impl Drop for TemporaryOutput {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Serialize only into process-owned scratch storage. Project persistence and
+/// atomic final writes remain the editor's responsibility.
+pub fn serialize_rvdata2_bytes(
+    json_graph: &serde_json::Value,
+) -> Result<Vec<u8>, MarshalDumpError> {
+    let output = TemporaryOutput(unique_temp_path("medot_rvdata2_bytes", "rvdata2"));
+    dump_rvdata2_to_staged_file(&output.0, &output.0, json_graph)?;
+    std::fs::read(&output.0).map_err(|error| MarshalDumpError {
+        code: "marshal_dump_failed",
+        path: output.0.to_string_lossy().into_owned(),
+        cause: format!("failed to read serialized rvdata2 bytes: {error}"),
+    })
+}
+
+/// Return independent graph roots keyed by native database file name. Event is
+/// a constructor template for the editor, not an event placed on Map001.
+pub fn create_rmva_seed() -> Result<serde_json::Value, String> {
+    let output = TemporaryOutput(unique_temp_path("medot_rmva_seed", "json"));
+    let output_path = output
+        .0
+        .to_str()
+        .ok_or_else(|| "seed output path is not valid UTF-8".to_string())?;
+    let script = CString::new(build_graph_script(
+        "",
+        output_path,
+        include_str!("../rmva-ruby/create_seed.rb"),
+        "Rvdata2Bridge.encode_files(object, out)",
+    ))
+    .map_err(|_| "generated seed script contained a NUL byte".to_string())?;
+    let state = MrbHandle::open()?;
+    bootstrap_rpg_vm(state.as_ptr())?;
+    let result = unsafe { mrb_load_string(state.as_ptr(), script.as_ptr()) };
+    let payload = unsafe { mruby_value_to_string(state.as_ptr(), result) }?;
+    let mut seed = parse_mruby_payload(&payload, &output.0)?;
+    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder
+        .write_all(include_bytes!("../rmva-ruby/bootstrap.rb"))
+        .map_err(|error| format!("failed to compress starter script: {error}"))?;
+    let compressed = encoder
+        .finish()
+        .map_err(|error| format!("failed to finish starter script compression: {error}"))?;
+    let mut hex = String::with_capacity(compressed.len() * 2);
+    for byte in compressed {
+        let _ = write!(hex, "{byte:02x}");
+    }
+    seed["Scripts.rvdata2"] = serde_json::json!({
+        "__id": 1,
+        "__class": "Array",
+        "items": [{
+            "__id": 2,
+            "__class": "Array",
+            "items": [0, "Medot bootstrap", {"__bytes": hex}]
+        }]
+    });
+    Ok(seed)
 }
 
 pub fn parse_rvdata2(path: &str) -> Result<serde_json::Value, String> {
@@ -456,18 +523,16 @@ fn parse_mruby_payload(
 ) -> Result<serde_json::Value, String> {
     if payload.strip_prefix(MRB_OK_PREFIX).is_some() {
         // The JSON was streamed to `output_path`; read it back (no 1 MiB limit here).
-        // Use a lossy decode: a few rvdata2 payloads (e.g. Scripts' zlib blobs)
-        // carry raw non-UTF-8 bytes inside strings; those are not part of the
-        // importable database and must not abort the whole parse.
+        // Binary strings (including Scripts' zlib blobs) are represented as
+        // __bytes hex objects, so JSON decoding must never replace their bytes.
         let raw = std::fs::read(output_path)
             .map_err(|error| format!("failed to read streamed rvdata2 JSON output: {}", error))?;
-        let json = String::from_utf8_lossy(&raw);
         // Return the PARSED graph (not the string): the Tauri command serializes
         // this back to a real JS object, which is what the rmva-support importer
         // (`invoke<JsonGraph>('parse_rvdata2')`) expects. Returning a String here
         // would hand the importer a string whose `.__class` is undefined, making
         // `importRmvaMap` throw "root must be RPG::Map".
-        return serde_json::from_str::<serde_json::Value>(&json)
+        return serde_json::from_slice::<serde_json::Value>(&raw)
             .map_err(|error| format!("mruby returned invalid JSON: {}", error));
     }
 
@@ -549,7 +614,18 @@ unsafe fn mruby_value_to_string(mrb: *mut MrbState, value: MrbValue) -> Result<S
 }
 
 fn build_parse_script(path: &str, output_path: &str) -> String {
+    build_graph_script(
+        path,
+        output_path,
+        "Marshal.load(Rvdata2Bridge.read_binary_file(RVDATA2_PATH))",
+        "Rvdata2Bridge.encode(object, out)",
+    )
+}
+
+fn build_graph_script(path: &str, output_path: &str, source: &str, encoder: &str) -> String {
     RUBY_PARSE_SCRIPT
+        .replace("__RVDATA2_SOURCE__", source)
+        .replace("__RVDATA2_ENCODE__", encoder)
         .replace("__RVDATA2_PATH__", &ruby_string_literal(path))
         .replace("__RVDATA2_OUTPUT_PATH__", &ruby_string_literal(output_path))
         .replace("__RVDATA2_OK_PREFIX__", &ruby_string_literal(MRB_OK_PREFIX))
@@ -736,6 +812,23 @@ module Rvdata2Bridge
     sink.flush
   end
 
+  # Every file is a standalone Marshal root, so IDs and references restart for
+  # each graph. The RPC envelope itself is an ordinary JSON object.
+  def self.encode_files(files, io)
+    sink = StreamSink.new(io)
+    sink.write('{')
+    first = true
+    files.each do |name, object|
+      sink.write(',') unless first
+      first = false
+      JsonEncoder.new.quote(name, sink)
+      sink.write(':')
+      JsonEncoder.new.encode(object, sink)
+    end
+    sink.write('}')
+    sink.flush
+  end
+
   class JsonEncoder
     def initialize
       @next_id = 1
@@ -757,7 +850,16 @@ module Rvdata2Bridge
       elsif value.is_a?(Float)
         encode_float(value, sink)
       elsif value.is_a?(String)
-        quote(value, sink)
+        if utf8?(value)
+          quote(value, sink)
+        else
+          sink.write('{"__bytes":"')
+          value.each_byte do |byte|
+            sink.write(HEX[(byte >> 4) & 15, 1])
+            sink.write(HEX[byte & 15, 1])
+          end
+          sink.write('"}')
+        end
       elsif value.is_a?(Symbol)
         sink.write('{"__symbol":')
         quote(value.to_s, sink)
@@ -784,6 +886,34 @@ module Rvdata2Bridge
       else
         sink.write(text)
       end
+    end
+
+    def utf8?(value)
+      remaining = 0
+      codepoint = 0
+      minimum = 0
+      value.each_byte do |byte|
+        if remaining > 0
+          return false if byte < 128 || byte > 191
+          codepoint = (codepoint << 6) | (byte & 63)
+          remaining -= 1
+          if remaining == 0
+            return false if codepoint < minimum || codepoint > 0x10ffff
+            return false if codepoint >= 0xd800 && codepoint <= 0xdfff
+          end
+        elsif byte <= 127
+          next
+        elsif byte >= 194 && byte <= 223
+          remaining, codepoint, minimum = 1, byte & 31, 128
+        elsif byte >= 224 && byte <= 239
+          remaining, codepoint, minimum = 2, byte & 15, 2048
+        elsif byte >= 240 && byte <= 244
+          remaining, codepoint, minimum = 3, byte & 7, 65536
+        else
+          return false
+        end
+      end
+      remaining == 0
     end
 
     def encode_array(value, sink, seen)
@@ -897,11 +1027,11 @@ module Rvdata2Bridge
 end
 
 begin
-  object = Marshal.load(Rvdata2Bridge.read_binary_file(RVDATA2_PATH))
+  object = __RVDATA2_SOURCE__
   begin
     out = File.open(RVDATA2_OUTPUT_PATH, 'wb')
     begin
-      Rvdata2Bridge.encode(object, out)
+      __RVDATA2_ENCODE__
     ensure
       out.close if out.respond_to?(:close)
     end
@@ -949,7 +1079,10 @@ module Rvdata2DumpBridge
 
     def decode_value(value)
       return nil if value.nil?
-      return value if value == true || value == false || value.is_a?(String)
+      # JSON string primitives carry no object identity. Do not let mruby's
+      # compiler literal pooling introduce incidental Marshal object links.
+      return value.dup if value.is_a?(String)
+      return value if value == true || value == false
       return value if value.is_a?(Integer) || value.is_a?(Float)
 
       if value.is_a?(Array)
@@ -962,6 +1095,8 @@ module Rvdata2DumpBridge
 
       if value.key?('__ref')
         return resolve_ref(value['__ref'])
+      elsif value.key?('__bytes')
+        return [value['__bytes']].pack('H*')
       elsif value.key?('__symbol')
         return value['__symbol'].to_s.to_sym
       elsif value.key?('__float')
@@ -1131,6 +1266,13 @@ end
 
 begin
   object = Rvdata2DumpBridge::GraphDecoder.new.decode($rvdata2_graph)
+  # The native extension's object table hashes by object ID but compares with
+  # Ruby ==. Equal, distinct containers can then become false object links on
+  # a hash collision. This VM exists only for this dump: make that comparison
+  # use identity while Marshal walks the graph, including custom RGSS values.
+  [Array, Hash, String, Table, Tone, Color, Rect].each do |klass|
+    klass.class_eval { alias_method :==, :equal? }
+  end
   Rvdata2DumpBridge.write_binary_file(RVDATA2_PATH, Marshal.dump(object))
   RVDATA2_DUMP_OK_PREFIX
 rescue Exception => error
@@ -1145,6 +1287,159 @@ mod tests {
         env, fs, process,
         time::{SystemTime, UNIX_EPOCH},
     };
+
+    #[test]
+    fn seed_uses_real_defaults_and_independent_native_file_graphs() {
+        let seed = create_rmva_seed().expect("RGSS3 constructors should build the seed");
+        let files = seed.as_object().expect("seed is a file graph map");
+        assert_eq!(
+            files.len(),
+            17,
+            "13 database files, MapInfos, map, Scripts, and Event"
+        );
+        for (name, class) in [
+            ("Actors", "RPG::Actor"),
+            ("Classes", "RPG::Class"),
+            ("Skills", "RPG::Skill"),
+            ("Items", "RPG::Item"),
+            ("Weapons", "RPG::Weapon"),
+            ("Armors", "RPG::Armor"),
+            ("Enemies", "RPG::Enemy"),
+            ("Troops", "RPG::Troop"),
+            ("States", "RPG::State"),
+            ("Animations", "RPG::Animation"),
+            ("Tilesets", "RPG::Tileset"),
+            ("CommonEvents", "RPG::CommonEvent"),
+        ] {
+            let graph = &seed[format!("{name}.rvdata2")];
+            assert_eq!(graph["__id"], 1, "{name} IDs start independently");
+            assert_eq!(graph["__class"], "Array");
+            assert_eq!(graph["items"].as_array().expect("database rows").len(), 2);
+            assert!(graph["items"][0].is_null());
+            assert_eq!(graph["items"][1]["__class"], class);
+            assert_eq!(graph["items"][1]["ivars"]["@id"], 1);
+        }
+
+        let actor = &seed["Actors.rvdata2"]["items"][1]["ivars"];
+        assert_eq!(actor["@class_id"], 1);
+        assert_eq!(actor["@initial_level"], 1);
+        assert_eq!(
+            actor["@equips"]["items"],
+            serde_json::json!([0, 0, 0, 0, 0])
+        );
+        let params = &seed["Classes.rvdata2"]["items"][1]["ivars"]["@params"]["ivars"];
+        assert_eq!(params["@xsize"], 8);
+        assert_eq!(params["@ysize"], 100);
+        assert_eq!(params["@data"]["items"][8], 450);
+        let flags = &seed["Tilesets.rvdata2"]["items"][1]["ivars"]["@flags"]["ivars"];
+        assert_eq!(flags["@xsize"], 8192);
+        assert_eq!(flags["@data"]["items"][0], 16);
+        assert_eq!(flags["@data"]["items"][2048], 15);
+        assert_eq!(flags["@data"]["items"][8191], 15);
+
+        let system = &seed["System.rvdata2"]["ivars"];
+        assert_eq!(seed["System.rvdata2"]["__class"], "RPG::System");
+        assert_eq!(system["@party_members"]["items"], serde_json::json!([1]));
+        assert_eq!(system["@start_map_id"], 1);
+        assert_eq!(system["@start_x"], 8);
+        assert_eq!(system["@start_y"], 6);
+        assert_eq!(
+            system["@sounds"]["items"].as_array().expect("sounds").len(),
+            24
+        );
+        let map_infos = &seed["MapInfos.rvdata2"];
+        assert_eq!(map_infos["__class"], "Hash");
+        assert_eq!(map_infos["entries"][0][0], 1);
+        assert_eq!(map_infos["entries"][0][1]["__class"], "RPG::MapInfo");
+        assert_eq!(map_infos["entries"][0][1]["ivars"]["@name"], "Map001");
+        let map = &seed["Map001.rvdata2"]["ivars"];
+        assert_eq!(map["@width"], 17);
+        assert_eq!(map["@height"], 13);
+        assert_eq!(map["@tileset_id"], 1);
+        assert_eq!(map["@events"]["entries"], serde_json::json!([]));
+        let cells = map["@data"]["ivars"]["@data"]["items"]
+            .as_array()
+            .expect("map cells");
+        assert_eq!(cells.len(), 17 * 13 * 4);
+        assert!(cells.iter().all(|cell| cell == 0));
+        let event = &seed["Event"];
+        assert_eq!(event["__class"], "RPG::Event");
+        assert_eq!(event["ivars"]["@x"], 0);
+        assert_eq!(event["ivars"]["@y"], 0);
+        let page = &event["ivars"]["@pages"]["items"][0];
+        assert_eq!(page["__class"], "RPG::Event::Page");
+        assert_eq!(
+            page["ivars"]["@condition"]["__class"],
+            "RPG::Event::Page::Condition"
+        );
+        assert_eq!(
+            page["ivars"]["@graphic"]["__class"],
+            "RPG::Event::Page::Graphic"
+        );
+        assert_eq!(page["ivars"]["@list"]["items"][0]["ivars"]["@code"], 0);
+        assert_eq!(page["ivars"]["@move_route"]["__class"], "RPG::MoveRoute");
+
+        for (name, graph) in files {
+            let bytes = serialize_rvdata2_bytes(graph)
+                .unwrap_or_else(|error| panic!("{name}: {}", error.cause));
+            assert_eq!(&bytes[..2], &[4, 8], "{name}: native Marshal header");
+            let output = TemporaryOutput(temp_rvdata2_path("seed_roundtrip"));
+            fs::write(&output.0, &bytes).expect("write seed round-trip scratch file");
+            let reparsed = parse_rvdata2_inner(&output.0.to_string_lossy())
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert_graph_equal(graph, &reparsed, name);
+            assert_same_bytes(
+                name,
+                &bytes,
+                &serialize_rvdata2_bytes(&reparsed).expect("second dump"),
+            );
+        }
+    }
+
+    fn assert_graph_equal(expected: &serde_json::Value, actual: &serde_json::Value, path: &str) {
+        match (expected, actual) {
+            (serde_json::Value::Object(left), serde_json::Value::Object(right)) => {
+                assert_eq!(left.len(), right.len(), "{path}: object fields");
+                for (key, value) in left {
+                    assert_graph_equal(value, &actual[key], &format!("{path}/{key}"));
+                }
+            }
+            (serde_json::Value::Array(left), serde_json::Value::Array(right)) => {
+                assert_eq!(left.len(), right.len(), "{path}: array length");
+                for (index, (left, right)) in left.iter().zip(right).enumerate() {
+                    assert_graph_equal(left, right, &format!("{path}/{index}"));
+                }
+            }
+            _ => assert_eq!(expected, actual, "{path}"),
+        }
+    }
+
+    #[test]
+    fn bytes_serializer_returns_native_bytes_and_rejects_unsafe_graphs() {
+        assert_eq!(
+            serialize_rvdata2_bytes(&serde_json::json!(0)).expect("integer dump"),
+            b"\x04\x08i\x00"
+        );
+        let error = serialize_rvdata2_bytes(&serde_json::json!({"__class": "String", "ivars": {}}))
+            .expect_err("unsafe class rejected");
+        assert_eq!(error.code, "marshal_dump_failed");
+        assert!(
+            !Path::new(&error.path).exists(),
+            "scratch output is removed on failure"
+        );
+    }
+
+    #[test]
+    fn temporary_output_is_removed_during_unwind() {
+        let path = temp_rvdata2_path("cleanup_unwind");
+        let result = catch_unwind(|| {
+            let output = TemporaryOutput(path.clone());
+            fs::write(&output.0, b"partial dump").expect("scratch write");
+            panic!("simulate bridge panic");
+        });
+        assert!(result.is_err());
+        assert!(!path.exists());
+    }
 
     #[test]
     fn parses_graph_whose_json_exceeds_mruby_string_cap() {

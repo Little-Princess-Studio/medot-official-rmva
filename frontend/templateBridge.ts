@@ -18,6 +18,16 @@ export async function parseRvdata2<T = unknown>(path: string): Promise<T> {
   return callTemplate<T>('parse_rvdata2', { path });
 }
 
+/** Serialize without writing any project file; core owns the final transaction. */
+export async function serializeRvdata2Bytes(jsonGraph: unknown): Promise<Uint8Array> {
+  return new Uint8Array(await callTemplate<number[]>('serialize_rvdata2_bytes', { jsonGraph }));
+}
+
+/** Defaults instantiated by the backend's actual RGSS3 classes. */
+export async function createRmvaSeed(): Promise<Record<string, Record<string, unknown>>> {
+  return callTemplate('create_rmva_seed', {});
+}
+
 /**
  * Write one `.rvdata2` file.
  *

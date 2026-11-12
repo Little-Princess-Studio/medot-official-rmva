@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fsMocks = vi.hoisted(() => ({
   mkdirMock: vi.fn(),
+  existsMock: vi.fn(),
   readDirMock: vi.fn(),
   readFileMock: vi.fn(),
   writeFileMock: vi.fn(),
@@ -17,11 +18,17 @@ const persistenceMocks = vi.hoisted(() => ({
 }));
 
 const coreMocks = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+const workflowMocks = vi.hoisted(() => ({ initialize: vi.fn(), seed: vi.fn() }));
+vi.mock('./projectWorkflow', () => ({ initializeRmvaProject: workflowMocks.initialize }));
+vi.mock('./templateBridge', () => ({ createRmvaSeed: workflowMocks.seed, getSourceRoot: vi.fn() }));
+
+const copyManifestMocks = vi.hoisted(() => ({ resolveRmvaSourceRootMock: vi.fn() }));
 
 // The scaffolder resolves its source root through the backend at call time.
 const CONFIGURED_SOURCE_ROOT = '/opt/RGSS-Godot';
 
 vi.mock('@tauri-apps/plugin-fs', () => ({
+  exists: fsMocks.existsMock,
   mkdir: fsMocks.mkdirMock,
   readDir: fsMocks.readDirMock,
   readFile: fsMocks.readFileMock,
@@ -39,7 +46,15 @@ vi.mock('@core/services/persistence', () => ({
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: coreMocks.invokeMock }));
 
-import { scaffoldRmva } from './scaffold';
+vi.mock('./copyManifest', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./copyManifest')>();
+  return {
+    ...actual,
+    resolveRmvaSourceRoot: copyManifestMocks.resolveRmvaSourceRootMock
+  };
+});
+
+import { scaffoldRmva, scaffoldRmvaGodot } from './scaffold';
 import { normalizePath } from '@core/utils/path';
 
 interface VirtualEntry {
@@ -85,7 +100,7 @@ const TARGET = '/tmp/medot-rmva';
 
 function installVirtualFs(): string {
   const sourceRoot = normalizePath(CONFIGURED_SOURCE_ROOT);
-  coreMocks.invokeMock.mockResolvedValue(CONFIGURED_SOURCE_ROOT);
+  copyManifestMocks.resolveRmvaSourceRootMock.mockResolvedValue(CONFIGURED_SOURCE_ROOT);
 
   fsMocks.readDirMock.mockImplementation(async (absolutePath: string) => {
     const relativeKey = absolutePath === sourceRoot ? '' : absolutePath.slice(sourceRoot.length + 1);
@@ -101,6 +116,7 @@ function installVirtualFs(): string {
   fsMocks.mkdirMock.mockResolvedValue(undefined);
   persistenceMocks.safeWriteFileMock.mockResolvedValue(undefined);
   rmConfMocks.writeRmConfMock.mockResolvedValue('/tmp/medot-rmva/RMProject');
+  workflowMocks.seed.mockResolvedValue({});
 
   return sourceRoot;
 }
@@ -109,9 +125,111 @@ const writtenPaths = (): string[] => persistenceMocks.safeWriteFileMock.mock.cal
 const readDirPaths = (): string[] => fsMocks.readDirMock.mock.calls.map((call) => call[0] as string);
 const readFilePaths = (): string[] => fsMocks.readFileMock.mock.calls.map((call) => call[0] as string);
 
-describe('scaffoldRmva', () => {
+describe('scaffoldRmva (data-only base stage)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        navigator: {
+          platform: 'Linux x86_64'
+        }
+      },
+      configurable: true
+    });
+    fsMocks.mkdirMock.mockResolvedValue(undefined);
+    fsMocks.existsMock.mockResolvedValue(false);
+    persistenceMocks.safeWriteFileMock.mockResolvedValue(undefined);
+    rmConfMocks.writeRmConfMock.mockResolvedValue('/tmp/medot-rmva/RMProject');
+    workflowMocks.seed.mockResolvedValue({});
+  });
+
+  it('writes rm_conf via the T4 writer and returns a valid rmva GameProject', async () => {
+    const project = await scaffoldRmva(TARGET);
+
+    expect(rmConfMocks.writeRmConfMock).toHaveBeenCalledTimes(1);
+    expect(rmConfMocks.writeRmConfMock).toHaveBeenCalledWith('/tmp/medot-rmva');
+
+    expect(project.projectPath).toBe('/tmp/medot-rmva');
+    expect(project.assetConfig.pluginsDir).not.toBe('');
+    expect(project.assetConfig.pluginsDir).toBe('/tmp/medot-rmva/Plugins');
+    expect(project.assetConfig.dataDir).toBe('/tmp/medot-rmva/data/maps');
+    expect(project.assetConfig.tilesetsDir).toBe('/tmp/medot-rmva/RMProject/Graphics');
+    expect(project.assetConfig.globalTileSize).toBe(32);
+    expect(project.maps).toEqual({});
+    expect(workflowMocks.seed).toHaveBeenCalledOnce();
+    expect(workflowMocks.initialize).toHaveBeenCalledWith(project, {});
+  });
+
+  it('uses the same RMVA root returned by the configuration writer', async () => {
+    rmConfMocks.writeRmConfMock.mockResolvedValue('/tmp/medot-rmva/custom/Game');
+
+    const project = await scaffoldRmva(TARGET);
+
+    expect(project.assetConfig.dataDir).toBe('/tmp/medot-rmva/data/maps');
+    expect(project.assetConfig.tilesetsDir).toBe('/tmp/medot-rmva/custom/Game/Graphics');
+  });
+
+  it.each([
+    ['without options', undefined],
+    ['with an explicit null engine', { backendEngineId: null }],
+    ['even when the caller names the Godot engine', { backendEngineId: 'godot-rmva' }]
+  ])('never resolves the source root or copies runtime files %s', async (_label, options) => {
+    copyManifestMocks.resolveRmvaSourceRootMock.mockRejectedValue(
+      new Error('the base stage must not touch the RGSS-Godot source root')
+    );
+
+    const project = await scaffoldRmva(TARGET, options);
+
+    expect(project.templateId).toBe('rmva');
+    expect(copyManifestMocks.resolveRmvaSourceRootMock).not.toHaveBeenCalled();
+    expect(fsMocks.readDirMock).not.toHaveBeenCalled();
+    expect(fsMocks.readFileMock).not.toHaveBeenCalled();
+    expect(writtenPaths()).not.toContain('/tmp/medot-rmva/project.godot');
+    expect(writtenPaths()).not.toContain('/tmp/medot-rmva/editor_project.json');
+  });
+
+  it('refuses nonempty targets before writing configuration or copying files', async () => {
+    fsMocks.existsMock.mockResolvedValue(true);
+    fsMocks.readDirMock.mockResolvedValue([file('important.txt')]);
+    await expect(scaffoldRmva(TARGET)).rejects.toThrow('must be empty');
+    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['/game', '/game/new-project', '/game/folder/../new-project'])('refuses importing into the source or its subtree %s', async (target) => {
+    await expect(scaffoldRmva(target, { backendEngineId: null, source: { id: 'import', path: '/game' } })).rejects.toThrow('outside the source');
+    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+  });
+
+  it('copies complete native assets and runtime bytes while excluding Medot metadata and caches', async () => {
+    fsMocks.readDirMock.mockImplementation(async (path: string) => {
+      if (path === '/game') return [file('Game.exe'), file('Game.ini'), file('Game.rvproj2'), dir('Data'), dir('Graphics'), dir('System'), dir('.medot'), dir('.godot'), file('editor_project.json')];
+      if (path === '/game/Data') return [file('Actors.rvdata2'), file('Scripts.rvdata2')];
+      if (path === '/game/Graphics') return [file('Iconset.png')];
+      if (path === '/game/System') return [file('RGSS300.dll')];
+      throw new Error(`Unexpected source traversal ${path}`);
+    });
+    fsMocks.readFileMock.mockResolvedValue(new Uint8Array([0, 255, 17]));
+    await scaffoldRmva(TARGET, { backendEngineId: null, source: { id: 'import', path: '/game' } });
+    expect(writtenPaths()).toEqual(expect.arrayContaining([
+      `${TARGET}/RMProject/Game.exe`, `${TARGET}/RMProject/Game.ini`, `${TARGET}/RMProject/Game.rvproj2`,
+      `${TARGET}/RMProject/Data/Actors.rvdata2`, `${TARGET}/RMProject/Data/Scripts.rvdata2`,
+      `${TARGET}/RMProject/Graphics/Iconset.png`, `${TARGET}/RMProject/System/RGSS300.dll`
+    ]));
+    expect(writtenPaths().some((path) => path.includes('.medot') || path.includes('.godot') || path.endsWith('editor_project.json'))).toBe(false);
+    expect(workflowMocks.initialize).toHaveBeenCalled();
+    expect(workflowMocks.seed).not.toHaveBeenCalled();
+  });
+
+  it('refuses symbolic links instead of traversing a source alias into the target', async () => {
+    fsMocks.readDirMock.mockResolvedValue([{ ...dir('linked'), isSymlink: true }]);
+    await expect(scaffoldRmva(TARGET, { backendEngineId: null, source: { id: 'import', path: '/game' } })).rejects.toThrow('symbolic link');
+  });
+});
+
+describe('scaffoldRmvaGodot (engine stage)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fsMocks.existsMock.mockResolvedValue(false);
     Object.defineProperty(globalThis, 'window', {
       value: {
         navigator: {
@@ -124,8 +242,10 @@ describe('scaffoldRmva', () => {
 
   it('copies the runtime-essential marshal DLL as binary bytes', async () => {
     const sourceRoot = installVirtualFs();
+    const project = await scaffoldRmva(TARGET);
+    persistenceMocks.safeWriteFileMock.mockClear();
 
-    await scaffoldRmva(TARGET);
+    await scaffoldRmvaGodot(TARGET, project);
 
     const dllCall = persistenceMocks.safeWriteFileMock.mock.calls.find((call) =>
       (call[0] as string).endsWith('Plugins/windows/libmruby_marshal_c_ext_x64.dll')
@@ -150,8 +270,10 @@ describe('scaffoldRmva', () => {
 
   it('copies the manifest-included runtime files', async () => {
     installVirtualFs();
+    const project = await scaffoldRmva(TARGET);
+    persistenceMocks.safeWriteFileMock.mockClear();
 
-    await scaffoldRmva(TARGET);
+    await scaffoldRmvaGodot(TARGET, project);
 
     const written = writtenPaths();
     expect(written).toContain('/tmp/medot-rmva/project.godot');
@@ -163,8 +285,10 @@ describe('scaffoldRmva', () => {
 
   it('excludes mruby-ext, .godot, RMProject, and rvdata2 content from the copy', async () => {
     installVirtualFs();
+    const project = await scaffoldRmva(TARGET);
+    persistenceMocks.safeWriteFileMock.mockClear();
 
-    await scaffoldRmva(TARGET);
+    await scaffoldRmvaGodot(TARGET, project);
 
     for (const writtenPath of writtenPaths()) {
       // Excluded directories must never appear as a path segment. Note `project.godot`
@@ -186,47 +310,15 @@ describe('scaffoldRmva', () => {
     expect(writtenPaths()).not.toContain('/tmp/medot-rmva/Scripts/legacy.rvdata2');
   });
 
-  it('writes rm_conf via the T4 writer and returns a valid rmva GameProject', async () => {
+  it('does not rewrite rm_conf or the editor project config', async () => {
     installVirtualFs();
-
     const project = await scaffoldRmva(TARGET);
+    rmConfMocks.writeRmConfMock.mockClear();
+    persistenceMocks.safeWriteFileMock.mockClear();
 
-    expect(rmConfMocks.writeRmConfMock).toHaveBeenCalledTimes(1);
-    expect(rmConfMocks.writeRmConfMock).toHaveBeenCalledWith('/tmp/medot-rmva');
+    await scaffoldRmvaGodot(TARGET, project);
 
-    expect(project.projectPath).toBe('/tmp/medot-rmva');
-    expect(project.assetConfig.pluginsDir).not.toBe('');
-    expect(project.assetConfig.pluginsDir).toBe('/tmp/medot-rmva/Plugins');
-    expect(project.assetConfig.dataDir).toBe('/tmp/medot-rmva/RMProject/Data');
-    expect(project.assetConfig.tilesetsDir).toBe('/tmp/medot-rmva/RMProject/Graphics');
-    expect(project.assetConfig.globalTileSize).toBe(32);
-    expect(project.maps).toEqual({});
-  });
-
-  it('uses the same RMVA root returned by the configuration writer', async () => {
-    installVirtualFs();
-    rmConfMocks.writeRmConfMock.mockResolvedValue('/tmp/medot-rmva/custom/Game');
-
-    const project = await scaffoldRmva(TARGET);
-
-    expect(project.assetConfig.dataDir).toBe('/tmp/medot-rmva/custom/Game/Data');
-    expect(project.assetConfig.tilesetsDir).toBe('/tmp/medot-rmva/custom/Game/Graphics');
-  });
-
-  it('persists editor_project.json at the root with the templateId marker', async () => {
-    installVirtualFs();
-
-    const project = await scaffoldRmva(TARGET);
-
-    const configCall = persistenceMocks.safeWriteFileMock.mock.calls.find(
-      (call) => (call[0] as string) === '/tmp/medot-rmva/editor_project.json'
-    );
-    expect(configCall).toBeTruthy();
-
-    // The persisted document must carry templateId:'rmva' so the RMVA menu gate
-    // (isRmvaProject) still matches after a close/reopen.
-    const persisted = JSON.parse(configCall?.[1] as string) as typeof project;
-    expect(persisted.templateId).toBe('rmva');
-    expect(persisted).toEqual(project);
+    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+    expect(writtenPaths()).not.toContain('/tmp/medot-rmva/editor_project.json');
   });
 });

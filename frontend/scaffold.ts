@@ -1,10 +1,14 @@
-import { mkdir, readDir, readFile } from '@tauri-apps/plugin-fs';
+import { exists, mkdir, readDir, readFile } from '@tauri-apps/plugin-fs';
 import type { GameProject } from '@core/store/useProjectStore';
+import type { ProjectTemplateScaffoldOptions } from '@core/plugins/types';
 import { joinPaths, normalizePath } from '@core/utils/path';
 import { RMVA_COPY_MANIFEST, resolveRmvaSourceRoot } from './copyManifest';
 import type { RmvaCopyManifest } from './copyManifest';
 import { writeRmConf } from './rmConf';
 import { safeWriteFile } from '@core/services/persistence';
+import { createRmvaSeed } from './templateBridge';
+import { initializeRmvaProject } from './projectWorkflow';
+import { resolveRtpPath } from './rtpResolver';
 
 /**
  * Convert a manifest glob (supporting `**`, `*`, `?`) into an anchored RegExp.
@@ -96,6 +100,7 @@ async function copyManifestTree(manifest: RmvaCopyManifest, targetPath: string):
 
       const relativePath = relativeDir ? `${relativeDir}/${entry.name}` : entry.name;
       const absolutePath = joinPaths(absoluteDir, entry.name);
+      if (entry.isSymlink) throw new Error(`RMVA source contains a symbolic link: ${absolutePath}. Import a self-contained game folder.`);
 
       if (entry.isDirectory) {
         // Prune whole subtrees the manifest excludes before paying for a readDir.
@@ -127,39 +132,98 @@ async function copyManifestTree(manifest: RmvaCopyManifest, targetPath: string):
 }
 
 /**
- * Scaffold an RPG Maker VX Ace project: copy the RGSS runtime per the T3 copy
- * manifest, write `rm_conf.json`, and materialize the conventional data and
- * asset folder structure via the T4 writer so an empty project still makes
- * each resource's intended home clear before returning the editor `GameProject`.
+ * Scaffold the editor-owned half of an RPG Maker VX Ace project: write
+ * `rm_conf.json` and materialize the conventional data and asset folder
+ * structure via the T4 writer so an empty project still makes each resource's
+ * intended home clear before returning the editor `GameProject`.
+ *
+ * This is the base stage and runs for every RMVA project. It deliberately does
+ * not resolve the RGSS-Godot source root, copy runtime files, or write
+ * `editor_project.json`: core persists the editor config after the optional
+ * engine stage succeeds, and a data-only project must be creatable on a machine
+ * with no RGSS-Godot checkout.
  */
-export async function scaffoldRmva(targetPath: string): Promise<GameProject> {
+export async function scaffoldRmva(
+  targetPath: string,
+  options?: ProjectTemplateScaffoldOptions
+): Promise<GameProject> {
+  const normalizedTargetPath = normalizePath(targetPath);
+  const source = options?.source;
+  if (source && source.id !== 'new' && source.id !== 'import') throw new Error(`Unknown RMVA creation source: ${source.id}`);
+  if (source?.id === 'import') {
+    if (!source.path?.trim()) throw new Error('Choose the existing VX Ace game folder containing Data before importing.');
+    assertSeparateRmvaTarget(source.path, normalizedTargetPath);
+  }
+  if (await exists(normalizedTargetPath) && (await readDir(normalizedTargetPath)).length > 0) {
+    throw new Error('The Medot target folder must be empty. Choose a new empty folder before creating or importing an RMVA game.');
+  }
+  const rmvaProjectRoot = await writeRmConf(normalizedTargetPath);
+  const project: GameProject = {
+    projectPath: normalizedTargetPath,
+    templateId: 'rmva',
+    assetConfig: {
+      tilesetsDir: normalizePath(joinPaths(rmvaProjectRoot, 'Graphics')),
+      dataDir: normalizePath(joinPaths(normalizedTargetPath, 'data', 'maps')),
+      pluginsDir: normalizePath(joinPaths(normalizedTargetPath, 'Plugins')),
+      globalTileSize: 32
+    },
+    maps: {}
+  };
+  if (source?.id === 'import' && source.path) {
+    await copyManifestTree({ sourceRoot: source.path, includeGlobs: ['**'], excludeGlobs: [
+      '.medot/**', '.godot/**', '.git/**', 'node_modules/**', 'bin/**', 'obj/**',
+      'editor_project.json', 'rm_conf.json', '**/*.map.json', '**/*.event.json',
+      'data/database/**', 'data/events/**'
+    ] }, rmvaProjectRoot);
+    await initializeRmvaProject(project);
+    const rtpPath = await resolveRtpPath(rmvaProjectRoot);
+    if (rtpPath) {
+      project.rtpPath = rtpPath;
+      await writeRmConf(normalizedTargetPath, { rtpPath });
+    }
+  } else {
+    const seed = await createRmvaSeed();
+    await initializeRmvaProject(project, seed);
+    if (seed['Scripts.rvdata2']) {
+      await safeWriteFile(joinPaths(rmvaProjectRoot, 'Game.ini'), '[Game]\nRTP=\nLibrary=System\\RGSS300.dll\nScripts=Data\\Scripts.rvdata2\nTitle=Medot Game\n', normalizedTargetPath);
+      await safeWriteFile(joinPaths(rmvaProjectRoot, 'Game.rvproj2'), 'RPGVXAce 1.00\n', normalizedTargetPath);
+    }
+  }
+  return project;
+}
+
+/** Refuse self-copy before writing any target file, including lexical aliases. */
+export function assertSeparateRmvaTarget(source: string, target: string): void {
+  const canonical = (path: string): string => {
+    const parts: string[] = [];
+    for (const part of path.replace(/\\/g, '/').split('/')) {
+      if (part === '.' || !part) continue;
+      if (part === '..') parts.pop();
+      else parts.push(part);
+    }
+    return parts.join('/').toLowerCase();
+  };
+  const from = canonical(source);
+  const to = canonical(target);
+  if (from === to || to.startsWith(`${from}/`)) throw new Error('The Medot target must be outside the source game folder. Choose a separate folder so importing cannot modify or recursively copy the source.');
+}
+
+/**
+ * Materialize the RGSS-Godot runtime for an RMVA project.
+ *
+ * The runtime tree is selected by the template's own
+ * `medot.rmva.config.json` (`sourceRoot`). The copy is byte-preserving and
+ * prunes template caches, mruby sources, and existing game data; `RMProject`
+ * is created by the base scaffold and must stay editor-owned.
+ */
+export async function scaffoldRmvaGodot(
+  targetPath: string,
+  _project: GameProject
+): Promise<void> {
   const normalizedTargetPath = normalizePath(targetPath);
 
   await copyManifestTree(
     { ...RMVA_COPY_MANIFEST, sourceRoot: await resolveRmvaSourceRoot() },
     normalizedTargetPath
   );
-  const rmvaProjectRoot = await writeRmConf(normalizedTargetPath);
-
-  const project: GameProject = {
-    projectPath: normalizedTargetPath,
-    templateId: 'rmva',
-    assetConfig: {
-      tilesetsDir: normalizePath(joinPaths(rmvaProjectRoot, 'Graphics')),
-      dataDir: normalizePath(joinPaths(rmvaProjectRoot, 'Data')),
-      pluginsDir: normalizePath(joinPaths(normalizedTargetPath, 'Plugins')),
-      globalTileSize: 32
-    },
-    maps: {}
-  };
-
-  // Persist the project config so the `templateId: 'rmva'` marker survives a
-  // close/reopen. `loadExistingProjectDefinition` reads `editor_project.json`
-  // from the project root first, and `isRmvaProject` (the RMVA menu gate) keys
-  // off this marker — without the on-disk copy the Import/Export menu actions
-  // vanish on the next open. Mirrors the Standard template's write pattern.
-  const configPath = normalizePath(joinPaths(normalizedTargetPath, 'editor_project.json'));
-  await safeWriteFile(configPath, JSON.stringify(project, null, 2), normalizedTargetPath);
-
-  return project;
 }

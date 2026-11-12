@@ -12,7 +12,8 @@ use std::path::Path;
 
 use futures_util::{SinkExt, StreamExt};
 use medot_template_rmva::{
-    detect_rtp_path, dump_rvdata2_to_staged_file, parse_rvdata2, source_root,
+    create_rmva_seed, detect_rtp_path, dump_rvdata2_to_staged_file, parse_rvdata2,
+    serialize_rvdata2_bytes, source_root,
 };
 use serde::{Deserialize, Serialize};
 use tokio_tungstenite::tungstenite::Message as WsMessage;
@@ -69,6 +70,12 @@ struct DetectRtpParams {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct SerializeBytesParams {
+    json_graph: serde_json::Value,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct SerializeParams {
     /// Staging path chosen by the EDITOR. The template only fills it with
     /// bytes; committing it over the real file stays on the editor side, so the
@@ -103,6 +110,14 @@ fn dispatch(method: &str, params: serde_json::Value) -> Result<serde_json::Value
             .map(|()| serde_json::Value::Null)
             .map_err(|error| rpc_error(error.code, error.cause))
         }
+        "serialize_rvdata2_bytes" => {
+            let params: SerializeBytesParams = serde_json::from_value(params)
+                .map_err(|error| rpc_error("invalid_params", error.to_string()))?;
+            serialize_rvdata2_bytes(&params.json_graph)
+                .map(|bytes| serde_json::json!(bytes))
+                .map_err(|error| rpc_error(error.code, error.cause))
+        }
+        "create_rmva_seed" => create_rmva_seed().map_err(|cause| rpc_error("seed_failed", cause)),
         "detect_rtp_path" => {
             let params: DetectRtpParams = serde_json::from_value(params)
                 .map_err(|error| rpc_error("invalid_params", error.to_string()))?;
@@ -127,9 +142,11 @@ fn dispatch(method: &str, params: serde_json::Value) -> Result<serde_json::Value
 /// because the editor refuses calls to unadvertised methods: a method
 /// implemented but missing here is unreachable, and one listed but not
 /// implemented fails only when a user triggers it.
-const SUPPORTED_METHODS: [&str; 4] = [
+const SUPPORTED_METHODS: [&str; 6] = [
     "parse_rvdata2",
     "dump_rvdata2_serialize",
+    "serialize_rvdata2_bytes",
+    "create_rmva_seed",
     "detect_rtp_path",
     "get_source_root",
 ];
@@ -236,6 +253,34 @@ mod tests {
         let error =
             dispatch("parse_rvdata2", serde_json::json!({})).expect_err("missing path should fail");
         assert_eq!(error.code, "invalid_params");
+    }
+
+    #[test]
+    fn bytes_rpc_accepts_camel_case_graph_and_returns_numbers() {
+        let bytes = dispatch(
+            "serialize_rvdata2_bytes",
+            serde_json::json!({"jsonGraph": 0}),
+        )
+        .expect("native bytes RPC");
+        assert_eq!(bytes, serde_json::json!([4, 8, 105, 0]));
+        let error = dispatch("serialize_rvdata2_bytes", serde_json::json!({}))
+            .expect_err("missing jsonGraph");
+        assert_eq!(error.code, "invalid_params");
+    }
+
+    #[test]
+    fn seed_rpc_returns_file_graphs_and_an_event_template_directly() {
+        let seed = dispatch("create_rmva_seed", serde_json::json!({})).expect("native seed RPC");
+        assert_eq!(seed.as_object().expect("direct object").len(), 17);
+        assert_eq!(seed["Actors.rvdata2"]["__class"], "Array");
+        assert_eq!(seed["System.rvdata2"]["__class"], "RPG::System");
+        assert_eq!(
+            seed["Map001.rvdata2"]["ivars"]["@events"]["entries"],
+            serde_json::json!([])
+        );
+        assert_eq!(seed["Event"]["__class"], "RPG::Event");
+        assert!(SUPPORTED_METHODS.contains(&"create_rmva_seed"));
+        assert!(SUPPORTED_METHODS.contains(&"serialize_rvdata2_bytes"));
     }
 
     #[test]

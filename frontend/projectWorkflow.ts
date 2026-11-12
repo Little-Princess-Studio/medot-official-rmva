@@ -1,0 +1,318 @@
+import { exists, mkdir, readDir, readFile } from '@tauri-apps/plugin-fs';
+import type { GameProject, MapEvent } from '@core/store/useProjectStore';
+import type { EventDefinition } from '@core/types/eventFile';
+import type { DatabaseDocument } from '@core/database/models';
+import { registerProjectSaveHook, type ProjectSaveContext } from '@core/plugins/core/projectHooks';
+import { registerProjectRunProvider, type ProjectRunTarget } from '@core/services/projectRun';
+import { safeWriteFile, type SavePlanFile } from '@core/services/persistence';
+import { joinPaths, normalizePath } from '@core/utils/path';
+import { createRmvaSeed, parseRvdata2, serializeRvdata2Bytes } from './templateBridge';
+import { RMVA_DATABASE_FILES, importRmvaMapGraph, toStoreMaps, type ImportedRmvaMap } from './importer';
+import { mapRmvaDatabase, SCALAR_FIELD_DESCRIPTORS } from './mapper';
+import { buildMapGraph } from './mapExport';
+import { buildMapInfosGraph, importMapInfosGraph, type ImportedMapInfo } from './mapInfos';
+import { patchTableGraph } from './database/dbTableExport';
+import { patchComplexFields } from './database/dbComplexExport';
+import { buildAllEventDocuments, buildMapEventDocuments, applyEventDocument } from './database/eventPersistence';
+import { buildCommonEventGraphDocuments, applyCommonEventGraphDocument } from './database/commonEventExport';
+import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
+import { marshalEqual } from './marshalEqual';
+
+type Graph = Record<string, unknown>;
+export interface RmvaProjectState {
+  version: 1;
+  graphs: Record<string, Graph>;
+  hashes: Record<string, string>;
+  mapIds: Record<string, number>;
+  eventIds: Record<string, Record<string, number>>;
+  eventTemplate: Graph;
+  mapTemplate: Graph;
+}
+
+const statePath = (root: string): string => joinPaths(root, '.medot', 'rmva', 'state.json');
+const mapFile = (id: number): string => `Map${String(id).padStart(3, '0')}.rvdata2`;
+const record = (value: unknown): value is Graph => typeof value === 'object' && value !== null && !Array.isArray(value);
+const json = (file: SavePlanFile): unknown => JSON.parse(typeof file.contents === 'string' ? file.contents : new TextDecoder().decode(file.contents));
+type WorkflowMap = GameProject['maps'][string] & { formatData?: Record<string, unknown> };
+
+export async function hashRmvaBytes(bytes: Uint8Array): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer);
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Resolve graph references before moving a subgraph to another native file. */
+function independentGraph(graph: Graph): Graph {
+  const ids = new Map<number, Graph>();
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    if (!record(value)) return;
+    if (typeof value.__id === 'number') ids.set(value.__id, value);
+    Object.values(value).forEach(visit);
+  };
+  visit(graph);
+  const clone = (value: unknown, active: Set<Graph>): unknown => {
+    if (Array.isArray(value)) return value.map((entry) => clone(entry, active));
+    if (!record(value)) return value;
+    if (typeof value.__ref === 'number') {
+      const target = ids.get(value.__ref);
+      if (!target) throw new Error(`Unresolved RMVA graph reference ${value.__ref}`);
+      return clone(target, active);
+    }
+    if (active.has(value)) throw new Error('Cannot copy a cyclic RMVA default graph');
+    const next = new Set(active).add(value);
+    return Object.fromEntries(Object.entries(value).filter(([key]) => key !== '__id').map(([key, entry]) => [key, clone(entry, next)]));
+  };
+  return clone(graph, new Set()) as Graph;
+}
+
+/** Initialize editor documents from the project's own native copy. */
+export async function initializeRmvaProject(project: GameProject, seed?: Record<string, Graph>): Promise<void> {
+  const root = project.projectPath;
+  const nativeRoot = await resolveRmvaProjectRoot(root);
+  const defaults = seed ?? await createRmvaSeed();
+  const graphs: Record<string, Graph> = {};
+  const hashes: Record<string, string> = {};
+  if (seed) {
+    for (const [file, graph] of Object.entries(seed)) {
+      if (!file.endsWith('.rvdata2')) continue;
+      const bytes = await serializeRvdata2Bytes(graph);
+      await safeWriteFile(joinPaths(nativeRoot, 'Data', file), bytes, root);
+    }
+  }
+  const entries = await readDir(joinPaths(nativeRoot, 'Data'));
+  const required = new Set([...RMVA_DATABASE_FILES.map((file) => file.path.slice(5)), 'MapInfos.rvdata2']);
+  const files = entries.filter((entry) => entry.isFile && entry.name.endsWith('.rvdata2'));
+  for (const { name } of files) {
+    const path = joinPaths(nativeRoot, 'Data', name);
+    graphs[name] = await parseRvdata2<Graph>(path);
+    hashes[name] = await hashRmvaBytes(await readFile(path));
+    required.delete(name);
+  }
+  if (required.size) throw new Error(`RMVA source is missing Data/${[...required].join(', Data/')}`);
+  const infos = importMapInfosGraph(graphs['MapInfos.rvdata2']);
+  const maps = Object.keys(infos.entries).map((id) => {
+    const file = mapFile(Number(id));
+    if (!graphs[file]) throw new Error(`RMVA MapInfos references missing Data/${file}`);
+    return importRmvaMapGraph(file, graphs[file], joinPaths(nativeRoot, 'Data', file));
+  });
+  const state: RmvaProjectState = {
+    version: 1, graphs, hashes,
+    mapIds: Object.fromEntries(maps.map((map) => [map.mapId, Number(map.mapId)])),
+    eventIds: Object.fromEntries(maps.map((map) => [map.mapId, Object.fromEntries(map.imported.events.map((event) => [event.eventId, Number(event.eventId)]))])),
+    eventTemplate: defaults.Event,
+    mapTemplate: defaults['Map001.rvdata2']
+  };
+  if (!state.eventTemplate || !state.mapTemplate) throw new Error('RMVA backend did not supply map/event defaults; update the RMVA backend.');
+  project.maps = toStoreMaps(maps, 32);
+  for (const [id, map] of Object.entries(project.maps)) (map as WorkflowMap).formatData = { rmvaMapId: state.mapIds[id] };
+  project.lastActiveMapId = Object.keys(project.maps)[0];
+  const database = mapRmvaDatabase(RMVA_DATABASE_FILES.map((file) => ({ tableId: file.tableId, raw: graphs[file.path.slice(5)] }))).document;
+  const documents = [...buildAllEventDocuments(maps), ...buildCommonEventGraphDocuments(graphs['CommonEvents.rvdata2'])];
+  const initial: SavePlanFile[] = [
+    ...Object.entries(project.maps).map(([id, map]) => ({ path: joinPaths(project.assetConfig.dataDir, `${id}.map.json`), contents: JSON.stringify(map, null, 2) })),
+    ...Object.entries(database).map(([id, rows]) => ({ path: joinPaths(root, 'data', 'database', `${id}.json`), contents: JSON.stringify(rows, null, 2) })),
+    ...documents.map((doc) => ({ path: joinPaths(root, 'data', 'events', `${doc.eventId}.event.json`), contents: JSON.stringify(doc.definition, null, 2) })),
+    { path: statePath(root), contents: JSON.stringify(state) }
+  ];
+  for (const file of initial) {
+    await mkdir(file.path.replace(/[\\/][^\\/]+$/, ''), { recursive: true });
+    await safeWriteFile(file.path, file.contents, root);
+  }
+}
+
+export async function readRmvaState(root: string): Promise<{ state: RmvaProjectState; hash: string }> {
+  const path = statePath(root);
+  if (!await exists(path)) {
+    throw new Error('This RMVA project has no native save baseline. Create a new Medot RMVA project using Import existing game and select its RMProject folder. The original files have not been overwritten.');
+  }
+  const contents = await readFile(path);
+  const state = JSON.parse(new TextDecoder().decode(contents)) as RmvaProjectState;
+  if (state.version !== 1 || !state.graphs || !state.hashes || !state.mapIds || !state.eventIds || !state.eventTemplate || !state.mapTemplate) {
+    throw new Error('Unsupported or incomplete .medot/rmva/state.json. Reimport this game into a new Medot project.');
+  }
+  return { state, hash: await hashRmvaBytes(contents) };
+}
+
+function allocateId(existing: Record<string, number>, key: string): number {
+  if (existing[key] !== undefined) return existing[key];
+  const numeric = /^\d+$/.test(key) ? Number(key) : 0;
+  const used = new Set(Object.values(existing));
+  let id = numeric > 0 && !used.has(numeric) ? numeric : 1;
+  while (used.has(id)) id += 1;
+  existing[key] = id;
+  return id;
+}
+
+function eventGraph(state: RmvaProjectState, old: ImportedRmvaMap | undefined, mapId: string, key: string, event: MapEvent): Graph {
+  const mapping = state.eventIds[mapId] ??= {};
+  const id = allocateId(mapping, key);
+  const retained = old?.imported.events.find((entry) => Number(entry.eventId) === id);
+  const graph = retained?._rmvaEvent ?? independentGraph(state.eventTemplate);
+  if (!record(graph.ivars)) throw new Error(`Invalid native event ${mapId}/${key}`);
+  graph.ivars['@id'] = id;
+  graph.ivars['@x'] = event.x;
+  graph.ivars['@y'] = event.y;
+  const pages = graph.ivars['@pages'];
+  if (!retained && record(pages) && Array.isArray(pages.items)) {
+    const first = pages.items[0];
+    if (record(first) && record(first.ivars)) first.ivars['@trigger'] = event.triggerType === 'Touch' ? 1 : event.triggerType === 'Auto' ? 3 : 0;
+  }
+  return graph;
+}
+
+export interface PreparedRmvaProject {
+  state: RmvaProjectState;
+  stateHash: string;
+  nativeRoot: string;
+  maps: ImportedRmvaMap[];
+  database: DatabaseDocument;
+  originalGraphs: Record<string, Graph>;
+}
+
+/** Builds only in-memory graphs. A conversion failure returns no write plan. */
+export async function prepareRmvaProject(context: ProjectSaveContext): Promise<PreparedRmvaProject> {
+  const { project } = context;
+  const { state, hash: stateHash } = await readRmvaState(project.projectPath);
+  const originalGraphs = structuredClone(state.graphs);
+  const nativeRoot = await resolveRmvaProjectRoot(project.projectPath);
+  const database: DatabaseDocument = {};
+  for (const file of context.databaseEntries) {
+    const id = file.path.replace(/\\/g, '/').split('/').pop()?.replace(/\.json$/, '');
+    if (id) database[id] = json(file) as Record<string, unknown>;
+  }
+  const events = new Map<string, EventDefinition>();
+  for (const file of context.eventEntries) {
+    if (!file.path.endsWith('.event.json')) continue;
+    const doc = json(file) as EventDefinition;
+    events.set(doc.metadata.id, doc);
+  }
+  for (const file of RMVA_DATABASE_FILES) {
+    const graph = state.graphs[file.path.slice(5)];
+    const rows = database[file.tableId] as Record<string, Record<string, unknown>> | undefined;
+    if (file.tableId === 'system' && rows?.['1'] && record(graph.ivars)) {
+      for (const descriptor of SCALAR_FIELD_DESCRIPTORS.system) {
+        const value = rows['1'][descriptor.field];
+        if (typeof value === descriptor.kind && descriptor.ivar in graph.ivars) graph.ivars[descriptor.ivar] = value;
+      }
+    } else patchTableGraph(file.tableId, graph, rows);
+    const complex = patchComplexFields(file.tableId, graph, rows);
+    if (complex.blockers.length) throw new Error(`RMVA database changes cannot be serialized: ${complex.blockers.join(', ')}`);
+  }
+  for (const doc of buildCommonEventGraphDocuments(state.graphs['CommonEvents.rvdata2'])) {
+    const stored = events.get(doc.eventId);
+    if (!stored) throw new Error(`Missing RMVA common event document ${doc.eventId}. Open and save the event before saving the project.`);
+    if (!applyCommonEventGraphDocument(doc.rowGraph, stored)) throw new Error(`Cannot apply RMVA common event ${doc.eventId}`);
+  }
+  const oldInfos = importMapInfosGraph(state.graphs['MapInfos.rvdata2']);
+  const infos: Record<string, ImportedMapInfo> = {};
+  const maps: ImportedRmvaMap[] = [];
+  const activeIds = new Set<number>();
+  // Retain numeric allocations for deleted maps so stale native files are never reused.
+  for (const [key, current] of Object.entries(project.maps)) {
+    const provenance = (current as WorkflowMap).formatData?.rmvaMapId;
+    let renamed = false;
+    if (typeof provenance === 'number' && Number.isInteger(provenance) && provenance > 0) {
+      const previousKey = Object.keys(state.mapIds).find((candidate) => state.mapIds[candidate] === provenance);
+      renamed = previousKey !== undefined && previousKey !== key;
+      if (renamed && previousKey) {
+        state.eventIds[key] = state.eventIds[previousKey] ?? {};
+        delete state.mapIds[previousKey];
+        delete state.eventIds[previousKey];
+      }
+      state.mapIds[key] = provenance;
+    }
+    const id = allocateId(state.mapIds, key);
+    if (activeIds.has(id)) throw new Error(`Two editor maps reference native RMVA map ${id}. Recreate the duplicate map before saving.`);
+    activeIds.add(id);
+    (current as WorkflowMap).formatData = { ...(current as WorkflowMap).formatData, rmvaMapId: id };
+    const file = mapFile(id);
+    const source = state.graphs[file];
+    const old = source ? importRmvaMapGraph(file, source) : undefined;
+    const base = old ?? importRmvaMapGraph(file, independentGraph(state.mapTemplate));
+    base.mapId = key;
+    base.sourcePath = joinPaths(nativeRoot, 'Data', file);
+    base.imported.width = current.width;
+    base.imported.height = current.height;
+    base.imported.tilesetId = current.tilesetId ?? 1;
+    base.imported.layers = current.layers;
+    base.imported.events = Object.entries(current.events).map(([eventKey, event]) => {
+      const graph = eventGraph(state, old, key, eventKey, event);
+      return { ...event, eventId: String(state.eventIds[key][eventKey]), _rmvaEvent: graph };
+    });
+    const docs = buildMapEventDocuments(base);
+    for (const doc of docs) {
+      const editorKey = Object.keys(state.eventIds[key] ?? {}).find((eventKey) => state.eventIds[key][eventKey] === Number(doc.rmvaEventId));
+      const currentEvent = editorKey ? current.events[editorKey] : undefined;
+      const documentId = currentEvent?.pages?.[doc.pageIndex]?.documentId;
+      const numericDocumentId = `map${id}-ev${doc.rmvaEventId}-p${doc.pageIndex}`;
+      const stored = events.get(documentId ?? doc.eventId) ?? events.get(numericDocumentId) ?? (doc.pageIndex === 0 && editorKey ? events.get(editorKey) : undefined);
+      if (!stored) throw new Error(`Missing RMVA event document ${documentId ?? doc.eventId}. Open and save the event before saving the project.`);
+      if (!applyEventDocument(base, { ...doc, definition: stored })) throw new Error(`Cannot apply RMVA event document ${stored.metadata.id}`);
+    }
+    state.graphs[file] = buildMapGraph(base.imported);
+    base.source = structuredClone(state.graphs[file]);
+    maps.push(base);
+    const previous = oldInfos.entries[String(id)];
+    const parentKey = key.replace(/\\/g, '/').split('/').slice(0, -1).join('/');
+    infos[String(id)] = previous ? {
+      ...previous,
+      ...(renamed ? { name: key.split(/[\\/]/).pop() ?? key, parentId: state.mapIds[parentKey] ?? 0 } : {})
+    } : { name: key.split(/[\\/]/).pop() ?? key, parentId: state.mapIds[parentKey] ?? 0, order: maps.length, expanded: false, scrollX: 0, scrollY: 0, _rmvaOpaque: {} };
+  }
+  state.graphs['MapInfos.rvdata2'] = buildMapInfosGraph(infos);
+  const system = state.graphs['System.rvdata2'];
+  if (record(system.ivars) && '@start_map_id' in system.ivars && !activeIds.has(Number(system.ivars['@start_map_id']))) {
+    system.ivars['@start_map_id'] = maps.length ? state.mapIds[maps[0].mapId] : 0;
+    system.ivars['@start_x'] = 0;
+    system.ivars['@start_y'] = 0;
+  }
+  const active = [...RMVA_DATABASE_FILES.map((file) => file.path.slice(5)), 'MapInfos.rvdata2', ...maps.map((map) => map.fileName)];
+  if (state.hashes['Scripts.rvdata2']) active.push('Scripts.rvdata2');
+  for (const file of active) {
+    const hash = state.hashes[file];
+    if (!hash) continue;
+    const path = joinPaths(nativeRoot, 'Data', file);
+    if (!await exists(path) || await hashRmvaBytes(await readFile(path)) !== hash) {
+      throw new Error(`RMVA native data changed outside Medot: ${path}. Reimport the game into a new Medot project before saving.`);
+    }
+  }
+  return { state, stateHash, nativeRoot, maps, database, originalGraphs };
+}
+
+export async function collectRmvaSaveFiles(context: ProjectSaveContext): Promise<SavePlanFile[]> {
+  const prepared = await prepareRmvaProject(context);
+  const { state, stateHash, nativeRoot } = prepared;
+  const active = new Set([...RMVA_DATABASE_FILES.map((file) => file.path.slice(5)), 'MapInfos.rvdata2', ...prepared.maps.map((map) => map.fileName)]);
+  const files: SavePlanFile[] = [];
+  for (const file of active) {
+    // Preserve the exact source bytes when the editable view made no semantic
+    // change. Native Marshal encoding may normalize object links on a dump.
+    if (state.hashes[file] && marshalEqual(prepared.originalGraphs[file], state.graphs[file])) continue;
+    const bytes = await serializeRvdata2Bytes(state.graphs[file]);
+    files.push({ path: joinPaths(nativeRoot, 'Data', file), contents: bytes, expectedHash: state.hashes[file] ?? 'missing' });
+    state.hashes[file] = await hashRmvaBytes(bytes);
+  }
+  files.push({ path: statePath(context.project.projectPath), contents: JSON.stringify(state), expectedHash: stateHash });
+  return files;
+}
+
+export async function rmvaRunTargets(project: GameProject): Promise<readonly ProjectRunTarget[]> {
+  const nativeRoot = await resolveRmvaProjectRoot(project.projectPath);
+  const configured = project.settings?.runtimeExecutables?.['rmva-native'];
+  const game = configured || joinPaths(nativeRoot, 'Game.exe');
+  const native = await exists(game);
+  const targets: ProjectRunTarget[] = [{ id: 'rmva-native', label: 'RPG Maker VX Ace', executable: native ? game : '', args: [], workingDirectory: nativeRoot,
+    ...(!native ? { unavailableReason: configured ? `Configured VX Ace executable does not exist: ${configured}` : 'Game.exe is missing from RMProject. Import a complete VX Ace game with its licensed runtime, or choose its executable in runtime settings.' } : {}) }];
+  if (project.settings?.backendEngineId === 'godot-rmva') {
+    const executable = project.settings.runtimeExecutables?.['rmva-godot'] ?? '';
+    const runtimeExists = await exists(joinPaths(project.projectPath, 'project.godot'));
+    targets.push({ id: 'rmva-godot', label: 'Godot (.NET / RGSS-Godot)', executable, args: ['--path', normalizePath(project.projectPath)], workingDirectory: project.projectPath,
+      ...(!runtimeExists ? { unavailableReason: 'The copied RGSS-Godot runtime is missing project.godot. Recreate the project with the Godot engine.' } : !executable ? { unavailableReason: 'Choose a Godot .NET executable in the runtime settings. RGSS-Godot requires C# support.' } : !await exists(executable) ? { unavailableReason: `Configured Godot .NET executable does not exist: ${executable}` } : {}) });
+  }
+  return targets;
+}
+
+export function registerRmvaProjectWorkflow(): void {
+  registerProjectSaveHook('rmva-support', 'rmva', collectRmvaSaveFiles);
+  registerProjectRunProvider('rmva-support', 'rmva', rmvaRunTargets);
+}

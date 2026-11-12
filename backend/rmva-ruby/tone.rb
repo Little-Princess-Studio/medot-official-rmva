@@ -34,7 +34,7 @@ class Tone
       @red = clamp(args[0], -255, 255)
       @green = clamp(args[1], -255, 255)
       @blue = clamp(args[2], -255, 255)
-      @gray = 0
+      @gray = 0.0
     elsif args.size == 4
       check_arguments(args, [[Integer, Float], [Integer, Float], [Integer, Float], [Integer, Float]])
       @red = clamp(args[0], -255, 255)
@@ -90,8 +90,8 @@ class Tone
   private
 
   def clamp(value, min, max)
-    return min if value < min
-    return max if value > max
-    value
+    return min.to_f if value < min
+    return max.to_f if value > max
+    value.to_f
   end
 end

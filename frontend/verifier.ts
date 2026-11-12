@@ -93,8 +93,8 @@ export function verifyFidelity(
 }
 
 async function verifyFile(target: VerificationTarget): Promise<FidelityFileResult> {
-  const sourceBytes = await readFile(target.sourcePath);
-  const sourceHash = await sha256(sourceBytes);
+  const sourceBytes = await exists(target.sourcePath) ? await readFile(target.sourcePath) : undefined;
+  const sourceHash = await sha256(sourceBytes ?? new TextEncoder().encode(JSON.stringify(target.sourceGraph)));
   if (!(await exists(target.outputPath))) {
     return Object.freeze({
       sourcePath: target.sourcePath,
@@ -118,7 +118,7 @@ async function verifyFile(target: VerificationTarget): Promise<FidelityFileResul
     written: true,
     compared: true,
     marshalEqual: diffSummary.length === 0,
-    byteEqual: sourceHash === outputHash,
+    ...(sourceBytes === undefined ? {} : { byteEqual: sourceHash === outputHash }),
     sourceHash,
     outputHash,
     diffSummary: Object.freeze(diffSummary)

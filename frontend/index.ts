@@ -9,9 +9,10 @@ import { ensureRmvaDatabaseWidgetsRegistered } from './database/registerRmvaWidg
 import { ensureRmvaEventNodesRegistered, rmvaNodeDefinitions } from './nodes/registerRmvaNodes';
 import { createRmvaCommandHandlers } from './commands';
 import type { PluginManifest } from '@core/plugins/types';
-import { scaffoldRmva } from './scaffold';
+import { scaffoldRmva, scaffoldRmvaGodot } from './scaffold';
 import { rmvaAssetLandingProvider } from './assetLanding';
 import { insertWalkingWorkflow } from './templateCanvasWorkflows';
+import { registerRmvaProjectWorkflow } from './projectWorkflow';
 
 export { importRmvaFiles, importRmvaProject, RMVA_DATABASE_FILES } from './importer';
 export { mapRmvaDatabase, mapRmvaTable, RMVA_TABLE_IDS } from './mapper';
@@ -27,15 +28,17 @@ export {
 } from './database/eventConvert';
 export { rmvaSchemas } from './schemas/schemas';
 export { RmvaMapEditor, RmvaMapEventEditor } from './editorSurfaces';
-export { scaffoldRmva };
+export { scaffoldRmva, scaffoldRmvaGodot };
 export { rmvaAssetLandingProvider } from './assetLanding';
 export { insertWalkingWorkflow } from './templateCanvasWorkflows';
+export { registerRmvaProjectWorkflow };
 
 export const manifest = manifestJson as PluginManifest;
 
 export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
   ensureRmvaDatabaseWidgetsRegistered();
   ensureRmvaEventNodesRegistered('rmva-support');
+  registerRmvaProjectWorkflow();
   // RMVA projects reference read-only RTP graphics stored OUTSIDE the project,
   // so resolve that path on open for the tileset/material loaders to scan.
   registerProjectOpenHook('rmva-support', async ({ projectPath, templateId }) => {
@@ -62,7 +65,8 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
     createRmvaCommandHandlers(),
     new Map([['scaffoldRmva', scaffoldRmva]]),
     new Map([['rmvaAssetLandingProvider', rmvaAssetLandingProvider]]),
-    new Map([['insertWalkingWorkflow', insertWalkingWorkflow]])
+    new Map([['insertWalkingWorkflow', insertWalkingWorkflow]]),
+    new Map([['scaffoldRmvaGodot', scaffoldRmvaGodot]])
   );
 }
 

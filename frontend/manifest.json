@@ -6,6 +6,7 @@
   "description": "Imports RPG Maker VX Ace database tables through the native rvdata2 bridge.",
   "category": "built-in",
   "permissions": ["native-bridge"],
+  "runtimeSetup": "registerRmvaProjectWorkflow",
   "contributes": {
     "schemas": [
       {
@@ -296,7 +297,6 @@
       { "id": "rmva-tileset-palette", "target": "palette", "component": "RmvaTilesetPalette" }
     ],
     "commands": [
-      { "id": "import-rmva-project", "label": "app.menu.importRmvaProject", "menu": "data", "handler": "importRmvaProjectCommand", "requiresTemplate": "rmva" },
       { "id": "export-rmva-project", "label": "app.menu.exportRmvaProject", "menu": "data", "handler": "exportRmvaProjectCommand", "requiresTemplate": "rmva" }
     ],
       "projectTemplates": [
@@ -305,7 +305,20 @@
           "name": "RMVA (RPG Maker VX Ace)",
           "description": "RPG Maker VX Ace runtime scaffold (RGSS3 on Medot).",
           "scaffold": "scaffoldRmva",
-          "capabilities": { "lockedLayers": true, "walkingSpriteSample": true, "characterArtSample": true }
+          "creationSources": [
+            { "id": "new", "label": "New VX Ace game", "description": "Create native RGSS3 database and map defaults. Add a licensed runtime to run the game." },
+            { "id": "import", "label": "Import existing game", "description": "Copy the complete selected VX Ace game into RMProject and edit the copy.", "requiresDirectory": true }
+          ],
+          "capabilities": { "lockedLayers": true, "transactionalSave": true, "mapLayerNames": ["z0", "z1", "z2", "shadow"], "walkingSpriteSample": true, "characterArtSample": true }
+        }
+      ],
+      "projectEngines": [
+        {
+          "id": "godot-rmva",
+          "name": "Godot (RGSS-Godot)",
+          "description": "Copies the configured RGSS-Godot runtime into the project so it runs in Godot.",
+          "templateIds": ["rmva"],
+          "scaffold": "scaffoldRmvaGodot"
         }
       ],
       "templateCanvasWorkflows": [

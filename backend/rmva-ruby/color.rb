@@ -34,7 +34,7 @@ class Color
       @red = clamp(args[0], 0, 255)
       @green = clamp(args[1], 0, 255)
       @blue = clamp(args[2], 0, 255)
-      @alpha = 255
+      @alpha = 255.0
     elsif args.size == 4
       check_arguments(args, [[Integer, Float], [Integer, Float], [Integer, Float], [Integer, Float]])
       @red = clamp(args[0], 0, 255)
@@ -90,9 +90,9 @@ class Color
   private
 
   def clamp(value, min, max)
-    return min if value < min
-    return max if value > max
-    value
+    return min.to_f if value < min
+    return max.to_f if value > max
+    value.to_f
   end
 
   RED = Color.new(255, 0, 0, 255)

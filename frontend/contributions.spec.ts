@@ -11,9 +11,9 @@ import { schemaRegistry } from '@core/schema/SchemaRegistry';
 import { loadSchemaCatalog } from '@core/schema/schemaCatalog';
 import { usePluginStore } from '@core/store/usePluginStore';
 import { i18n } from '@core/i18n';
-import { importRmvaProjectCommand, exportRmvaProjectCommand } from './commands';
-import { createProjectFromTemplate, listTemplates } from '@core/services/projectTemplate';
-import { scaffoldRmva } from './scaffold';
+import { exportRmvaProjectCommand } from './commands';
+import { createProjectFromTemplate, listProjectEngines, listTemplates } from '@core/services/projectTemplate';
+import { scaffoldRmva, scaffoldRmvaGodot } from './scaffold';
 import { rmvaAssetLandingProvider } from './assetLanding';
 import { insertWalkingWorkflow } from './templateCanvasWorkflows';
 
@@ -34,7 +34,8 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 }));
 
 vi.mock('./scaffold', () => ({
-  scaffoldRmva: vi.fn()
+  scaffoldRmva: vi.fn(),
+  scaffoldRmvaGodot: vi.fn()
 }));
 
 vi.mock('@tauri-apps/plugin-dialog', () => ({
@@ -76,13 +77,22 @@ describe('rmva-support contributions', () => {
         { id: 'rmva-map-event-editor', target: 'event-editor', component: 'RmvaMapEventEditor' },
         { id: 'rmva-tileset-palette', target: 'palette', component: 'RmvaTilesetPalette' }
       ]);
-      expect(manifest.contributes?.projectTemplates).toEqual([
+      expect(manifest.contributes?.projectTemplates).toMatchObject([
         {
           id: 'rmva',
           name: 'RMVA (RPG Maker VX Ace)',
           description: 'RPG Maker VX Ace runtime scaffold (RGSS3 on Medot).',
           scaffold: 'scaffoldRmva',
-          capabilities: { lockedLayers: true, walkingSpriteSample: true, characterArtSample: true }
+          capabilities: { lockedLayers: true, transactionalSave: true, mapLayerNames: ['z0', 'z1', 'z2', 'shadow'], walkingSpriteSample: true, characterArtSample: true }
+        }
+      ]);
+      expect(manifest.contributes?.projectEngines).toEqual([
+        {
+          id: 'godot-rmva',
+          name: 'Godot (RGSS-Godot)',
+          description: 'Copies the configured RGSS-Godot runtime into the project so it runs in Godot.',
+          templateIds: ['rmva'],
+          scaffold: 'scaffoldRmvaGodot'
         }
       ]);
       expect(manifest.contributes?.templateCanvasWorkflows).toEqual([
@@ -129,8 +139,34 @@ describe('rmva-support contributions', () => {
       const project = await createProjectFromTemplate('/tmp/rmva-project', 'rmva');
 
       expect(listTemplates().map((template) => template.id)).toEqual(['rmva']);
-      expect(scaffoldRmva).toHaveBeenCalledWith('/tmp/rmva-project');
+      expect(scaffoldRmva).toHaveBeenCalledWith('/tmp/rmva-project', { backendEngineId: null });
       expect(project.templateId).toBe('rmva');
+    });
+
+    it('installs the real RGSS-Godot runtime only when godot-rmva is selected', async () => {
+      const baseProject = {
+        projectPath: '/tmp/rmva-project',
+        templateId: 'rmva',
+        assetConfig: {
+          tilesetsDir: '/tmp/rmva-project/RMProject/Graphics',
+          dataDir: '/tmp/rmva-project/RMProject/Data',
+          pluginsDir: '/tmp/rmva-project/Plugins',
+          globalTileSize: 32
+        },
+        maps: {}
+      };
+      vi.mocked(scaffoldRmva).mockResolvedValue(baseProject);
+      vi.mocked(scaffoldRmvaGodot).mockResolvedValue(undefined);
+
+      await registerRmvaSupportPlugin();
+
+      expect(listProjectEngines('rmva').map((engine) => engine.id)).toEqual(['godot-rmva']);
+
+      const project = await createProjectFromTemplate('/tmp/rmva-project', 'rmva', 'godot-rmva');
+
+      expect(scaffoldRmva).toHaveBeenCalledWith('/tmp/rmva-project', { backendEngineId: 'godot-rmva' });
+      expect(scaffoldRmvaGodot).toHaveBeenCalledWith('/tmp/rmva-project', project);
+      expect(project).toMatchObject({ settings: { backendEngineId: 'godot-rmva' } });
     });
     it('registers all editor surfaces while still registering all 13 schema tables', async () => {
       const ok = await registerRmvaSupportPlugin();
@@ -256,17 +292,18 @@ describe('rmva-support contributions', () => {
         RmvaMapEditor,
         RmvaMapEventEditor,
         RmvaTilesetPalette,
-        importRmvaProjectCommand,
         exportRmvaProjectCommand,
         scaffoldRmva,
+        scaffoldRmvaGodot,
         rmvaAssetLandingProvider,
-        insertWalkingWorkflow
+        insertWalkingWorkflow,
+        registerRmvaProjectWorkflow: vi.fn()
       }));
       const loader = new PluginLoader(importRuntimeModuleMock);
 
       const bundledManifest = JSON.stringify({ ...manifest, bundle: 'rmva-support.mjs' });
       const bundleSource =
-        'export const RmvaMapEditor = {}; export const RmvaMapEventEditor = {}; export const RmvaTilesetPalette = {}; export async function importRmvaProjectCommand() {}; export async function exportRmvaProjectCommand() {}; export async function scaffoldRmva() {}; export const rmvaAssetLandingProvider = { contributionId: "rmva-asset-landing", listTargets: async () => [], prepareLanding: async () => ({}), commitLanding: async () => ({ written: [] }) }; export const insertWalkingWorkflow = async () => ({ status: "refused" });';
+        'export const RmvaMapEditor = {}; export const RmvaMapEventEditor = {}; export const RmvaTilesetPalette = {}; export async function importRmvaProjectCommand() {}; export async function exportRmvaProjectCommand() {}; export async function scaffoldRmva() {}; export async function scaffoldRmvaGodot() {}; export const rmvaAssetLandingProvider = { contributionId: "rmva-asset-landing", listTargets: async () => [], prepareLanding: async () => ({}), commitLanding: async () => ({ written: [] }) }; export const insertWalkingWorkflow = async () => ({ status: "refused" });';
       fsMocks.readTextFileMock.mockImplementation((path: string) => {
         if (path.endsWith('.plugin.json')) {
           return Promise.resolve(bundledManifest);

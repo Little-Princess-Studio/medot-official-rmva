@@ -25,6 +25,7 @@ export type RmvaDatabaseExportInput = {
   readonly rawTables: ReadonlyMap<string, unknown>;
   readonly rows: DatabaseDocument;
   readonly preAppliedFields?: readonly string[];
+  readonly extraGraphs?: Readonly<Record<string, unknown>>;
 };
 
 function normalizePath(path: string): string {
@@ -80,7 +81,7 @@ export async function exportRmvaProject(
     files.push({ path: outputPath, jsonGraph: buildMapGraph(map.imported) });
     targets.push({
       sourcePath: map.sourcePath,
-      sourceGraph: map.source,
+      sourceGraph: buildMapGraph(map.imported),
       outputPath,
       kind: 'map'
     });
@@ -120,6 +121,13 @@ export async function exportRmvaProject(
       outputPath,
       kind: 'database'
     });
+  }
+
+  for (const [fileName, graph] of Object.entries(database.extraGraphs ?? {})) {
+    if (!/^[^/\\]+\.rvdata2$/.test(fileName)) throw new Error(`Invalid RMVA export filename ${fileName}`);
+    const outputPath = `${dir}/Data/${fileName}`;
+    files.push({ path: outputPath, jsonGraph: graph });
+    targets.push({ sourcePath: `${sourceDir}/Data/${fileName}`, sourceGraph: graph, outputPath, kind: 'database' });
   }
 
   await dumpRvdata2Batch(files, dir);

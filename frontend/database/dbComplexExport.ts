@@ -819,12 +819,18 @@ function patchAnimationFramesField(
       return;
     }
     const cellIvars = cellData.ivars;
-    // Dimensions fixed: xsize == cellMax, ysize == 8, zsize == 1, row matches raw.
-    if (cellIvars['@xsize'] !== cellMax || cellIvars['@ysize'] !== 8 || cellIvars['@zsize'] !== 1) {
+    // RGSS3 initializes an empty frame as Table.new(0, 0); populated frames
+    // have eight attributes per cell. Preserve the actual empty dimensions.
+    const height = cellMax === 0 ? cellIvars['@ysize'] : 8;
+    if (typeof height !== 'number' || !Number.isInteger(height) || height < 0) {
       result.blockers.push(path);
       return;
     }
-    if (rowCellData.xsize !== cellMax || rowCellData.ysize !== 8 || rowCellData.zsize !== 1) {
+    if (cellIvars['@xsize'] !== cellMax || cellIvars['@ysize'] !== height || cellIvars['@zsize'] !== 1) {
+      result.blockers.push(path);
+      return;
+    }
+    if (rowCellData.xsize !== cellMax || rowCellData.ysize !== height || rowCellData.zsize !== 1) {
       result.blockers.push(path);
       return;
     }

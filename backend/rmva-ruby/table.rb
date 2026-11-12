@@ -9,6 +9,8 @@ class Table
   def initialize(xsize, ysize = 0, zsize = 0)
     check_arguments([xsize, ysize, zsize], [Integer, Integer, Integer])
     validate_size(xsize, ysize, zsize)
+    ysize = 1 if ysize == 0
+    zsize = 1 if zsize == 0
 
     @xsize = xsize
     @ysize = ysize
@@ -19,6 +21,8 @@ class Table
   def resize(xsize, ysize = 0, zsize = 0)
     check_arguments([xsize, ysize, zsize], [Integer, Integer, Integer])
     validate_size(xsize, ysize, zsize)
+    ysize = 1 if ysize == 0
+    zsize = 1 if zsize == 0
 
     new_data = Array.new(data_size(xsize, ysize, zsize), 0)
     limit = @data.size < new_data.size ? @data.size : new_data.size
@@ -91,22 +95,8 @@ class Table
   end
 
   def _dump(depth = 0)
-    dumped = [2, @xsize, @ysize, @zsize, @xsize * @ysize * @zsize].pack('L5')
-    values = []
-    z = 0
-    while z < @zsize
-      y = 0
-      while y < @ysize
-        x = 0
-        while x < @xsize
-          values << self[x, y, z]
-          x += 1
-        end
-        y += 1
-      end
-      z += 1
-    end
-    dumped + values.pack('S*')
+    dimensions = @zsize > 1 ? 3 : (@ysize > 1 ? 2 : 1)
+    [dimensions, @xsize, @ysize, @zsize, @data.size].pack('L5') + @data.pack('S*')
   end
 
   def self._load(source)
@@ -124,7 +114,7 @@ class Table
       while y < ny
         x = 0
         while x < nx
-          table[x, y, z] = values[index]
+          table[index] = values[index]
           index += 1
           x += 1
         end
