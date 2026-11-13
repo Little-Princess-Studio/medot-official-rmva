@@ -3,6 +3,7 @@ import {
   browseRmvaRtpDirectory,
   detectRmvaRtp,
   isSelfContainedRmvaProject,
+  resolveProjectRtpPath,
   setupRmvaRtp,
   validateRmvaRtpPath
 } from './rtpResolver';
@@ -74,14 +75,30 @@ describe('creation RTP setup', () => {
     expect(mocks.choose).not.toHaveBeenCalled();
   });
 
-  it('requires tileset images even when Game.ini declares an empty RTP=', async () => {
+  it('does not enable RTP to compensate for missing local tilesets when RTP is empty', async () => {
     mocks.exists.mockResolvedValue(true);
     mocks.readText.mockResolvedValue('[Game]\nRTP=\n');
     mocks.readDir.mockResolvedValue([]);
     mocks.detect.mockResolvedValue('');
 
-    expect(await isSelfContainedRmvaProject('/empty-tilesets')).toBe(false);
-    expect(await detectRmvaRtp('/empty-tilesets')).toEqual({ kind: 'missing', rtpName: 'RPGVXAce' });
+    expect(await isSelfContainedRmvaProject('/empty-tilesets')).toBe(true);
+    expect(await detectRmvaRtp('/empty-tilesets')).toEqual({ kind: 'self-contained' });
+    expect(await resolveProjectRtpPath('/empty-tilesets', '/installed')).toBe('');
+    expect(mocks.detect).not.toHaveBeenCalled();
+  });
+
+  it('keeps the configured RTP for a game that declares an RTP dependency', async () => {
+    mocks.exists.mockResolvedValue(true);
+    mocks.readText.mockResolvedValue('[Game]\nRTP=RPGVXAce\n');
+    expect(await resolveProjectRtpPath('/game', '/installed')).toBe('/installed');
+  });
+
+  it('imports a readable game without an RTP key without requesting an installation', async () => {
+    mocks.exists.mockResolvedValue(true);
+    mocks.readText.mockResolvedValue('[Game]\nScripts=Data\\Scripts.rvdata2\n');
+    expect(await setupRmvaRtp('/game')).toBeNull();
+    expect(mocks.detect).not.toHaveBeenCalled();
+    expect(mocks.choose).not.toHaveBeenCalled();
   });
 
   it('validates candidate RTP paths without opening a dialog and normalizes Browse picks', async () => {

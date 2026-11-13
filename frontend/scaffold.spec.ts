@@ -326,15 +326,15 @@ describe('scaffoldRmva (data-only base stage)', () => {
     expect(persistenceMocks.safeWriteFileMock).not.toHaveBeenCalled();
   });
 
-  it('allows explicit null rtpPath only for verified self-contained imports without redetecting', async () => {
-    await expect(
-      scaffoldRmva(TARGET, {
+  it('allows new games without RTP and rejects disabling a declared import dependency', async () => {
+    const created = await scaffoldRmva(TARGET, {
         backendEngineId: null,
         source: { id: 'new', options: { rtpPath: null } }
-      })
-    ).rejects.toThrow('external RPG Maker VX Ace RTP');
+      });
+    expect(created.rtpPath).toBeUndefined();
+    expect(persistenceMocks.safeWriteFileMock).toHaveBeenCalledWith(expect.stringContaining('Game.ini'), expect.stringContaining('RTP=\n'), TARGET);
     expect(rtpMocks.setup).not.toHaveBeenCalled();
-    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+    vi.clearAllMocks();
 
     rtpMocks.selfContained.mockResolvedValueOnce(false);
     await expect(

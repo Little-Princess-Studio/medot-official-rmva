@@ -2,8 +2,9 @@ import manifestJson from './manifest.json';
 import { pluginRegistry } from '@core/plugins/core/PluginRegistry';
 import { registerProjectOpenHook } from '@core/plugins/core/projectHooks';
 import { useProjectStore } from '@core/store/useProjectStore';
-import { normalizePath } from '@core/utils/path';
 import { readRmConf } from './readRmConf';
+import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
+import { resolveProjectRtpPath } from './rtpResolver';
 import { createRmvaEditorComponents } from './editorSurfaces';
 import { ensureRmvaDatabaseWidgetsRegistered } from './database/registerRmvaWidgets';
 import { ensureRmvaEventNodesRegistered, rmvaNodeDefinitions } from './nodes/registerRmvaNodes';
@@ -54,11 +55,10 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
       return;
     }
     const rmConf = await readRmConf(projectPath);
-    if (rmConf?.rtpPath) {
-      useProjectStore().setRtpPath(normalizePath(rmConf.rtpPath));
-    }
-    const { state } = await readRmvaState(projectPath);
     const store = useProjectStore();
+    const root = await resolveRmvaProjectRoot(projectPath);
+    store.setRtpPath(await resolveProjectRtpPath(root, rmConf?.rtpPath ?? store.project.rtpPath ?? ''));
+    const { state } = await readRmvaState(projectPath);
     applyRmvaMapOrganization(store.project, importMapInfosGraph(state.graphs['MapInfos.rvdata2']).entries, state.mapIds);
     store.bumpResourceVersion();
   });

@@ -207,7 +207,21 @@ describe('RmvaCreationOptions', () => {
     expect(resolverMocks.detectRmvaRtp).toHaveBeenCalledWith('/games/self-contained');
     expect(wrapper.get('[data-testid="rmva-rtp-status"]').attributes('data-status')).toBe('self-contained');
     expect(latestEmission(wrapper)).toEqual([{ rtpPath: null }, true]);
+    expect(wrapper.find('[data-testid="rmva-rtp-input"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="rmva-rtp-browse"]').exists()).toBe(false);
     expect(latestEmission(wrapper)?.[0]).not.toHaveProperty('installationPath');
+  });
+
+  it('allows a new game without RTP and restores detection when enabled again', async () => {
+    const wrapper = mount(RmvaCreationOptions, { props: { source: { id: 'new' } } });
+    await flushPromises();
+    await wrapper.get('[data-testid="rmva-use-rtp"]').setValue(false);
+    await flushPromises();
+    expect(latestEmission(wrapper)).toEqual([{ rtpPath: null, installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: true }, true]);
+    expect(wrapper.find('[data-testid="rmva-rtp-input"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="rmva-use-rtp"]').setValue(true);
+    await flushPromises();
+    expect(wrapper.get<HTMLInputElement>('[data-testid="rmva-rtp-input"]').element.value).toBe('/installed/RTP');
   });
 
   it('drops installationPath cleanly when switching from new source to import source', async () => {

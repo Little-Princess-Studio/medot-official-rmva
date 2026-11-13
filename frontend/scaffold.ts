@@ -35,10 +35,12 @@ async function resolveScaffoldRtpPath(
   source: ProjectTemplateScaffoldOptions['source']
 ): Promise<string | null> {
   const sourceProjectPath = source?.id === 'import' ? source.path : undefined;
+  if (sourceProjectPath !== undefined && await isSelfContainedRmvaProject(sourceProjectPath)) return null;
   const rawOptions = source?.options;
   if (rawOptions !== undefined && Object.prototype.hasOwnProperty.call(rawOptions, 'rtpPath')) {
     const explicit = rawOptions.rtpPath;
     if (explicit === null) {
+      if (source?.id === 'new') return null;
       if (source?.id === 'import' && sourceProjectPath !== undefined && await isSelfContainedRmvaProject(sourceProjectPath)) {
         return null;
       }
@@ -246,7 +248,7 @@ export async function scaffoldRmva(
       await safeWriteFile(joinPaths(rmvaProjectRoot, 'Data', fileName), new Uint8Array(bytes), normalizedTargetPath);
     }
     await initializeRmvaProject(project);
-    await safeWriteFile(joinPaths(rmvaProjectRoot, 'Game.ini'), '[Game]\nRTP=RPGVXAce\nLibrary=System\\RGSS300.dll\nScripts=Data\\Scripts.rvdata2\nTitle=Medot Game\n', normalizedTargetPath);
+    await safeWriteFile(joinPaths(rmvaProjectRoot, 'Game.ini'), `[Game]\nRTP=${rtpPath ? 'RPGVXAce' : ''}\nLibrary=System\\RGSS300.dll\nScripts=Data\\Scripts.rvdata2\nTitle=Medot Game\n`, normalizedTargetPath);
     await safeWriteFile(joinPaths(rmvaProjectRoot, 'Game.rvproj2'), 'RPGVXAce 1.00\n', normalizedTargetPath);
     if (nativeRuntime !== null) {
       for (const [fileName, bytes] of Object.entries(nativeRuntime.files)) {

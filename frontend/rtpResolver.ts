@@ -10,9 +10,8 @@ import { detectRtpPath } from './templateBridge';
  * the standard "RPGVXAce" install is detected from the registry.
  *
  * Imported games keep working self-contained: an explicit empty `RTP=` line in
- * Game.ini means the game ships its own Graphics/Tilesets images, so no
- * external RTP is required and `null` is returned. When neither the registry
- * nor the imported game supplies tileset images, the user is asked to choose
+ * Game.ini disables external RTP and `null` is returned. Missing local images
+ * do not change that declaration. When a declared RTP cannot be found, choose
  * the RTP folder; cancelling aborts creation before the caller writes anything.
  */
 
@@ -85,7 +84,7 @@ async function readGameIniRtp(sourceProjectPath: string): Promise<GameIniRtp> {
       const name = match[1].trim();
       return name.length > 0 ? { kind: 'named', name } : { kind: 'empty' };
     }
-    return { kind: 'default' };
+    return { kind: 'empty' };
   } catch { // no-excuse-ok: catch
     return { kind: 'default' };
   }
@@ -115,12 +114,17 @@ export async function validateRmvaRtpPath(candidatePath: string): Promise<RmvaRt
   return { valid: true, rtpPath: normalized };
 }
 
-/** True when an imported RMVA source project declares `RTP=` and bundles its own tileset images. */
+/** An empty RTP declaration disables external assets, even when local assets are missing. */
 export async function isSelfContainedRmvaProject(sourceProjectPath: string): Promise<boolean> {
   const normalized = normalizePath(sourceProjectPath.trim());
   if (normalized.length === 0) return false;
   const declared = await readGameIniRtp(normalized);
-  return declared.kind === 'empty' && (await hasTilesetImages(normalized));
+  return declared.kind === 'empty';
+}
+
+/** Apply the native game's RTP declaration to the editor's configured installation path. */
+export async function resolveProjectRtpPath(sourceProjectPath: string, configuredPath: string): Promise<string> {
+  return await isSelfContainedRmvaProject(sourceProjectPath) ? '' : normalizePath(configuredPath.trim());
 }
 
 /** Detect RMVA RTP requirements and installed path without opening a directory dialog. */
