@@ -178,6 +178,9 @@ const handleTermInput = (groupKey: TermGroupKey, index: number, event: Event): v
   box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
 }
 
+@container database-field (max-width: 500px) {
+  .rmva-terms-widget { grid-template-columns: minmax(0, 1fr); }
+}
 .rmva-terms-widget__empty {
   grid-column: 1 / -1;
   margin: 0;

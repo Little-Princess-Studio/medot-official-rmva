@@ -100,6 +100,8 @@ const canvasContextStub = {
   filter: 'none',
   fillStyle: '',
   globalAlpha: 1,
+  getImageData: vi.fn(() => ({ data: new Uint8ClampedArray(4) })),
+  putImageData: vi.fn(),
   globalCompositeOperation: 'source-over' as GlobalCompositeOperation,
   imageSmoothingEnabled: true,
   strokeStyle: '',
@@ -238,6 +240,16 @@ describe('RmvaAnimationEditorWidget', () => {
     expect(root.querySelector('.rmva-animation-editor__frame--active')?.getAttribute('data-frame')).toBe('2');
     expect(root.querySelector('.rmva-animation-editor__counter')?.textContent).toContain('3 / 3');
   });
+  it('shows sound and flash timings next to frames and seeks to their frame without edit mode', async () => {
+    const { root } = mountEditor([frame(0), frame(1), frame(2)], { animation1Name: 'Attack1', animation1Hue: 0, timings: [{ frame: 2, se: { name: '', volume: 80, pitch: 100 }, flashScope: 1, flashColor: { red: 255, green: 255, blue: 255, alpha: 128 }, flashDuration: 5 }] });
+    await flushAsync();
+    const timing = root.querySelector<HTMLButtonElement>('.rmva-animation-timings__badge');
+    expect(timing).not.toBeNull();
+    timing?.click();
+    await nextTick();
+    expect(root.querySelector('.rmva-animation-editor__frame--active')?.getAttribute('data-frame')).toBe('2');
+    expect(root.querySelector('.rmva-animation-timings__card--current')).not.toBeNull();
+  });
 
   it('shows a no-frames message when frames is empty', async () => {
     const { root } = mountEditor([], { animation1Name: 'Attack1', animation1Hue: 0 });
@@ -373,34 +385,33 @@ describe('RmvaAnimationEditorWidget', () => {
     expect(patch?.frames).toHaveLength(1);
   });
 
-  it('adds, edits, and removes timings through the row-context timings field', async () => {
-    const row = { animation1Name: 'Attack1', animation1Hue: 0, timings: [] as unknown[] };
+  it('edits existing timings through the shared fixed-length editor and never adds or removes', async () => {
+    const row = {
+      animation1Name: 'Attack1',
+      animation1Hue: 0,
+      timings: [
+        { frame: 0, se: { name: '', volume: 80, pitch: 100 }, flashScope: 0, flashColor: { red: 255, green: 255, blue: 255, alpha: 255 }, flashDuration: 5 }
+      ]
+    };
     const { root, setFields } = mountEditor([frame(0)], row);
     await flushAsync();
     await enterEditMode(root);
 
-    root.querySelector<HTMLButtonElement>('[data-editor-action="add-timing"]')?.click();
-    await nextTick();
-    let patch = setFields.mock.calls[0]?.[0] as TimingPatch | undefined;
-    expect(patch?.timings?.[0]).toMatchObject({ frame: 0, se: { name: '', volume: 80, pitch: 100 }, flashDuration: 5 });
+    // The byte-safe export blocks length changes, so no add/remove affordance exists.
+    expect(root.querySelector('[data-editor-action="add-timing"]')).toBeNull();
+    expect(root.querySelector('[data-editor-action="remove-timing"]')).toBeNull();
 
-    row.timings = patch?.timings ?? [];
-    setFields.mockClear();
-    await nextTick();
     const frameInput = root.querySelector<HTMLInputElement>('[data-timing-field="frame"]');
     expect(frameInput).not.toBeNull();
-    if (frameInput) changeInput(frameInput, '2');
+    if (frameInput) {
+      frameInput.value = '2';
+      frameInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     await nextTick();
-    patch = setFields.mock.calls[0]?.[0] as TimingPatch | undefined;
-    expect(patch?.timings?.[0]?.frame).toBe(2);
 
-    row.timings = patch?.timings ?? [];
-    setFields.mockClear();
-    await nextTick();
-    root.querySelector<HTMLButtonElement>('[data-editor-action="remove-timing"]')?.click();
-    await nextTick();
-    patch = setFields.mock.calls[0]?.[0] as TimingPatch | undefined;
-    expect(patch?.timings).toEqual([]);
+    const patch = setFields.mock.calls[0]?.[0] as TimingPatch | undefined;
+    expect(patch?.timings).toHaveLength(1);
+    expect(patch?.timings?.[0]?.frame).toBe(2);
   });
 
   it('shows a target picker and draws the chosen battler on the canvas', async () => {

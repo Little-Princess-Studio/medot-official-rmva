@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
 import { i18n } from '@core/i18n';
 import type { FieldSchema } from '@core/schema/types';
 import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
-import { useEditorApi } from '@core/store/editorApi';
-import { commonEventId } from '../../database/eventConvert';
+import { getEventService } from '@core/services/EventFileService';
+import { commonEventId, commandListToEventDefinition, flowToCommandList } from '../../database/eventConvert';
+import type { RmvaEventCommand } from '../../eventCommands';
+import RmvaDatabaseCommandEditor from './RmvaDatabaseCommandEditor.vue';
 
 const props = defineProps<{ field: FieldSchema; modelValue: unknown }>();
+const emit = defineEmits<{ (event: 'update:modelValue', value: unknown): void }>();
+const editing = ref<RmvaEventCommand[] | null>(null);
+const error = ref('');
 
 const $t = i18n.global.t;
 
@@ -14,7 +19,6 @@ const $t = i18n.global.t;
 // `common-<id>.event.json` flowchart the importer created. Degrades gracefully
 // (no button target) when used outside a SchemaForm (e.g. a unit test).
 const rowContext = inject(ROW_CONTEXT_KEY, undefined);
-const editorApi = useEditorApi();
 
 const rowId = computed<string | null>(() => {
   const id = rowContext?.row.value.id;
@@ -27,12 +31,27 @@ const commandCount = computed<number>(() => {
   return Array.isArray(props.modelValue) ? props.modelValue.length : 0;
 });
 
-const canOpen = computed<boolean>(() => rowId.value !== null);
 
-const openFlowchart = (): void => {
+const openFlowchart = async (): Promise<void> => {
   if (rowId.value === null) return;
-  editorApi.activeEventId.value = commonEventId(rowId.value);
+  error.value = '';
+  try {
+    const document = await getEventService().loadEventData(commonEventId(rowId.value));
+    editing.value = document ? flowToCommandList(document.logic) : [];
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause); }
 };
+const save = async (commands: RmvaEventCommand[]): Promise<void> => {
+  if (!rowId.value) return;
+  try {
+    const id = commonEventId(rowId.value);
+    const service = getEventService();
+    const existing = await service.loadEventData(id);
+    const next = commandListToEventDefinition(id, String(rowContext?.row.value.name ?? id), commands, existing?.metadata);
+    await service.saveEventData(id, { ...existing, ...next, metadata: { ...next.metadata, name: String(rowContext?.row.value.name ?? id) } });
+    emit('update:modelValue', commands);
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause); throw cause; }
+};
+watch(rowId, () => { editing.value = null; void openFlowchart(); }, { immediate: true });
 </script>
 
 <template>
@@ -40,20 +59,24 @@ const openFlowchart = (): void => {
     class="rmva-common-event-widget"
     :data-field="field.name"
   >
-    <div class="rmva-common-event-widget__row">
-      <button
-        type="button"
-        class="rmva-common-event-widget__open"
-        :disabled="!canOpen"
-        data-testid="open-common-event-flowchart"
-        @click="openFlowchart"
-      >
-        {{ $t('schemaWidgets.commonEvent.openFlowchart') }}
-      </button>
-      <span class="rmva-common-event-widget__count">{{ commandCount }} {{ $t('schemaWidgets.commonEvent.commands') }}</span>
-    </div>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <RmvaDatabaseCommandEditor
+      v-if="editing && rowId"
+      :key="rowId"
+      :commands="editing"
+      :event-id="commonEventId(rowId)"
+      inline
+      :commit="save"
+      @close="editing = null"
+    />
+    <span class="rmva-common-event-widget__count">{{ commandCount }} {{ $t('schemaWidgets.commonEvent.commands') }}</span>
     <p class="rmva-common-event-widget__hint">
-      {{ $t('schemaWidgets.commonEvent.flowchartHint') }}
+      {{ i18n.global.locale.value === 'zh-CN' ? '使用与战斗事件相同的编辑器，可切换连接图和原版顺序视图。' : 'Use the same editor as battle events, with graph and legacy views.' }}
     </p>
   </div>
 </template>

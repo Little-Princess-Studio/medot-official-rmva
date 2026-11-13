@@ -233,9 +233,11 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
       <button
         type="button"
         class="rmva-features-widget__button rmva-features-widget__button--danger"
+        :aria-label="$t('common.remove')"
+        :title="$t('common.remove')"
         @click="removeRow(index)"
       >
-        Remove
+        ×
       </button>
     </div>
     <p
@@ -265,7 +267,7 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
 
 .rmva-features-widget__row {
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) minmax(150px, 1fr) minmax(110px, 150px) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 10px;
   border: 1px solid #30363d;
@@ -275,6 +277,8 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
 }
 
 .rmva-features-widget__summary {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
   display: flex;
   min-width: 0;
 }
@@ -372,7 +376,7 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
   font-style: italic;
 }
 
-@media (max-width: 960px) {
+@container database-field (max-width: 420px) {
   .rmva-features-widget__row {
     grid-template-columns: 1fr;
   }
@@ -381,4 +385,7 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
     justify-self: flex-start;
   }
 }
+.rmva-features-widget__row { position: relative; padding-right: 38px; }
+.rmva-features-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-features-widget__button--danger:hover, .rmva-features-widget__button--danger:focus-visible { background: #21262d; color: #f85149; outline: 1px solid #f85149; }
 </style>

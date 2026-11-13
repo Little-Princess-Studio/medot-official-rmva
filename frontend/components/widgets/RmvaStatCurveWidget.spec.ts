@@ -45,6 +45,9 @@ describe('RmvaStatCurveWidget', () => {
     expect(root.textContent).toContain('Max HP');
     expect(root.querySelector('[data-stat-curve-open]')).not.toBeNull();
     expect(root.querySelector('[data-stat-curve-table]')).toBeNull();
+    const curve = root.querySelector('[data-growth-preview] polyline');
+    expect(curve?.getAttribute('points')?.split(' ')).toHaveLength(99);
+    expect(root.querySelector('[data-growth-preview]')?.textContent).toContain('7319');
     expect(emitted).toHaveLength(0);
   });
 

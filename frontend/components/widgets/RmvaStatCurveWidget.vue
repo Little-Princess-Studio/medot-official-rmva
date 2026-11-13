@@ -112,6 +112,39 @@ const summary = computed<string>(() =>
     class="rmva-stat-curve"
     :data-field="field.name"
   >
+    <nav
+      class="rmva-stat-curve__tabs"
+      :aria-label="$t('schemaWidgets.animation.statCurveTitle')"
+    >
+      <button
+        v-for="(label, paramId) in PARAM_LABEL"
+        :key="paramId"
+        type="button"
+        :aria-pressed="selectedParam === paramId"
+        @click="selectParam(paramId)"
+      >
+        {{ label }}
+      </button>
+    </nav>
+    <figure
+      class="rmva-stat-curve__graph"
+      data-growth-preview
+    >
+      <svg
+        :viewBox="`0 0 ${GRAPH_W} ${GRAPH_H}`"
+        class="rmva-stat-curve__svg"
+        role="img"
+        :aria-label="$t('schemaWidgets.animation.statCurveGraph')"
+      >
+        <polyline
+          :points="curvePoints"
+          fill="none"
+          stroke="#58a6ff"
+          stroke-width="2"
+        />
+      </svg>
+      <figcaption>{{ statLabel(selectedParam) }} · Lv1 {{ statValue(table, selectedParam, 1) }} → Lv99 {{ statValue(table, selectedParam, STAT_MAX_LEVEL) }}</figcaption>
+    </figure>
     <div class="rmva-stat-curve__summary">
       <span class="rmva-stat-curve__summary-text">{{ summary }}</span>
       <button

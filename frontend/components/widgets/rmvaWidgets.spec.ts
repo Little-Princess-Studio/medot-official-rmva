@@ -5,6 +5,7 @@ import { createApp, nextTick, type App, type Component } from 'vue';
 import type { FieldSchema } from '@core/schema/types';
 import { clearSchemaWidgets, getSchemaWidget } from '@core/schema/widgetRegistry';
 import { useDatabaseStore } from '@core/store/useDatabaseStore';
+import { useProjectStore } from '@core/store/useProjectStore';
 import { registerRmvaSupportPlugin } from '../../index';
 import { ensureRmvaDatabaseWidgetsRegistered } from '../../database/registerRmvaWidgets';
 import RmvaDamageWidget from './RmvaDamageWidget.vue';
@@ -248,6 +249,7 @@ describe('RMVA semantic database widgets', () => {
   });
 
   it('rmva.vehicle renders vehicle sprite, BGM, and start coordinates', async () => {
+    useProjectStore().project.maps['2'] = {width:30,height:30,tileSize:32,name:'Map 2',formatData:{rmvaMapId:2},layers:[],events:{}};
     const { root, emitted } = mountWidget(
       RmvaVehicleWidget,
       makeField('boat', 'rmva.vehicle'),
@@ -255,7 +257,7 @@ describe('RMVA semantic database widgets', () => {
     );
     await nextTick();
 
-    expectRichText(root, ['Vehicle', '0', 'Airship (90/100)', 'Map 2', '(12, 8)']);
+    expectRichText(root, ['Vehicle', '0', 'Airship', '90%', '100%', 'Map 2', '(12, 8)']);
     expect(emitted).toHaveLength(0);
   });
 

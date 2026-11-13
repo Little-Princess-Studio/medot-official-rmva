@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import type { CommandField } from '../database/commandEditing/types';
 import RmvaCommandReference from './RmvaCommandReference.vue';
 import RmvaCommandResource from './RmvaCommandResource.vue';
@@ -58,7 +60,7 @@ function select(event: Event): void {
           v-if="!field.options.some(option => option.value === selectionValue())"
           :value="String(selectionValue())"
         >
-          Unknown / 未知值：{{ modelValue }}
+          {{ localized('Unknown', '未知值') }}：{{ modelValue }}
         </option>
         <option
           v-for="option in field.options"

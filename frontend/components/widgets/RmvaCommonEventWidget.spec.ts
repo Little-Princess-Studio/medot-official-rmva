@@ -1,10 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, createApp, defineComponent, nextTick, provide, type App } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import RmvaCommonEventWidget from './RmvaCommonEventWidget.vue';
 import { ROW_CONTEXT_KEY, type RowContext } from '@core/schema/rowContext';
 import { createTestI18n } from '@core/i18n/testing';
-import { useEditorApi } from '@core/store/editorApi';
+const service = vi.hoisted(() => ({ loadEventData: vi.fn(async () => null), saveEventData: vi.fn(async () => undefined) }));
+vi.mock('@core/services/EventFileService', () => ({ getEventService: () => service }));
+vi.mock('./RmvaDatabaseCommandEditor.vue', () => ({ default: { props: ['eventId', 'commands'], template: '<div data-testid="database-command-editor" :data-event-id="eventId" />' } }));
 
 const mountedApps: App[] = [];
 const mountedRoots: HTMLElement[] = [];
@@ -53,32 +55,33 @@ describe('RmvaCommonEventWidget', () => {
     expect(root.textContent).toContain('3');
   });
 
-  it('enables the open button when a row id is available', () => {
+  it('loads the event automatically without an open button', async () => {
     const { root } = mountWidget([], { id: 7 });
     const button = root.querySelector<HTMLButtonElement>('[data-testid="open-common-event-flowchart"]');
-    expect(button).not.toBeNull();
-    expect(button?.disabled).toBe(false);
+    expect(button).toBeNull();
+    await nextTick(); await nextTick();
+    expect(root.querySelector('[data-testid="database-command-editor"]')?.getAttribute('data-event-id')).toBe('common-7');
   });
 
-  it('disables the open button without row context (id unknown)', () => {
+  it('does not load an editor without row context', () => {
     const { root } = mountWidget([], null);
     const button = root.querySelector<HTMLButtonElement>('[data-testid="open-common-event-flowchart"]');
-    expect(button?.disabled).toBe(true);
+    expect(button).toBeNull();
+    expect(root.querySelector('[data-testid="database-command-editor"]')).toBeNull();
   });
 
-  it('clicking open sets activeEventId to common-<id>', async () => {
+  it('loads the common event into the shared editor on mount', async () => {
     const { root } = mountWidget([], { id: 12 });
-    const button = root.querySelector<HTMLButtonElement>('[data-testid="open-common-event-flowchart"]');
-    button?.click();
     await nextTick();
-    const editorApi = useEditorApi();
-    expect(editorApi.activeEventId.value).toBe('common-12');
+    await nextTick();
+    expect(service.loadEventData).toHaveBeenCalledWith('common-12');
+    expect(root.querySelector('[data-testid="database-command-editor"]')?.getAttribute('data-event-id')).toBe('common-12');
   });
 
   it('accepts a string row id', async () => {
     const { root } = mountWidget([], { id: '5' });
-    root.querySelector<HTMLButtonElement>('[data-testid="open-common-event-flowchart"]')?.click();
     await nextTick();
-    expect(useEditorApi().activeEventId.value).toBe('common-5');
+    await nextTick();
+    expect(root.querySelector('[data-testid="database-command-editor"]')?.getAttribute('data-event-id')).toBe('common-5');
   });
 });

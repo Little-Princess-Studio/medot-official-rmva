@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
+import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
 import { i18n } from '@core/i18n';
 import type { FieldSchema } from '@core/schema/types';
 import { useProjectStore } from '@core/store/useProjectStore';
@@ -24,6 +25,11 @@ const emit = defineEmits<{
 const $t = i18n.global.t;
 const store = useProjectStore();
 const preview = useImagePreview();
+const rowContext = inject(ROW_CONTEXT_KEY, undefined);
+const hue = computed(() => Number(rowContext?.row.value.battlerHue ?? 0));
+const updateHue = (event: Event): void => {
+  if (event.target instanceof HTMLInputElement) rowContext?.setField('battlerHue', Number(event.target.value));
+};
 
 const pickerOpen = ref(false);
 const previewUrl = ref('');
@@ -104,6 +110,7 @@ watch([graphicsDir, rtpPath], () => {
           v-if="previewUrl"
           :src="previewUrl"
           :alt="battlerName"
+          :style="{ filter: `hue-rotate(${hue}deg)` }"
         >
         <span
           v-else
@@ -122,6 +129,16 @@ watch([graphicsDir, rtpPath], () => {
       >{{ $t('schemaWidgets.assets.change') }}</span>
     </button>
 
+    <label class="rmva-battler-widget__hue">
+      <span>{{ i18n.global.locale.value === 'zh-CN' ? '战斗图色相' : 'Battler hue' }} {{ hue }}°</span>
+      <input
+        type="range"
+        min="0"
+        max="360"
+        :value="hue"
+        @input="updateHue"
+      >
+    </label>
     <div
       v-if="pickerOpen"
       class="rmva-battler-widget__picker"
@@ -163,6 +180,8 @@ watch([graphicsDir, rtpPath], () => {
 </template>
 
 <style scoped>
+.rmva-battler-widget__hue { display: flex; flex-direction: column; gap: 6px; color: #8b949e; width: min(100%,480px); margin-inline: auto; }
+.rmva-battler-widget__hue input { width: 100%; accent-color: #58a6ff; }
 .rmva-battler-widget {
   position: relative;
   display: inline-grid;
@@ -171,8 +190,10 @@ watch([graphicsDir, rtpPath], () => {
 }
 
 .rmva-battler-widget__trigger {
+  width: min(100%, 480px);
+  margin-inline: auto;
   display: grid;
-  width: min(240px, 100%);
+  box-sizing: border-box;
   gap: 8px;
   border: 1px solid #30363d;
   border-radius: 8px;
@@ -201,7 +222,7 @@ watch([graphicsDir, rtpPath], () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 140px;
+  min-height: 220px;
   border: 1px solid #30363d;
   border-radius: 8px;
   background: #0d1117;
@@ -214,8 +235,8 @@ watch([graphicsDir, rtpPath], () => {
 
 .rmva-battler-widget__preview img {
   display: block;
-  max-width: 224px;
-  max-height: 200px;
+  max-width: min(320px, 100%);
+  max-height: 280px;
   object-fit: contain;
   image-rendering: pixelated;
 }

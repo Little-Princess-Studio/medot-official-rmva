@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import { computed, ref, watch } from 'vue';
 import { i18n } from '@core/i18n';
 import type { RmvaEventCommand } from '../eventCommands';
@@ -71,10 +73,10 @@ function apply(): void {
   try {
     for (const field of fields.value) {
       const value = parameters.value[field.index];
-      if (field.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value) || (field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max) || (field.step !== 0.01 && !Number.isInteger(value)))) throw new Error(`${field.label}: invalid value / 数值无效`);
+      if (field.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value) || (field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max) || (field.step !== 0.01 && !Number.isInteger(value)))) throw new Error(`${field.label}: ${localized('Invalid value', '数值无效')}`);
     }
-    if (command.value.code === 102 && (choices.value.length < 1 || choices.value.length > 4 || choices.value.some(choice => !choice.text.trim()))) throw new Error('Choices need 1–4 non-empty entries / 需要1至4个非空选项');
-    if (command.value.code === 102 && typeof parameters.value[1] === 'number' && parameters.value[1] > choices.value.length && parameters.value[1] !== 5) throw new Error('Cancel target must be an existing choice / 取消目标必须是已有选项');
+    if (command.value.code === 102 && (choices.value.length < 1 || choices.value.length > 4 || choices.value.some(choice => !choice.text.trim()))) throw new Error(localized('Choices need 1–4 non-empty entries', '需要1至4个非空选项'));
+    if (command.value.code === 102 && typeof parameters.value[1] === 'number' && parameters.value[1] > choices.value.length && parameters.value[1] !== 5) throw new Error(localized('Cancel target must be an existing choice', '取消目标必须是已有选项'));
     const parametersChanged = JSON.stringify(initialParameters) !== JSON.stringify(parameters.value);
     if (!props.inserting && !parametersChanged && initialMultiline === multiline.value && initialChoices === JSON.stringify(choices.value) && initialGoods === JSON.stringify(goods.value)) { emit('cancel'); return; }
     const next = parameters.value.map((value, index) => JSON.stringify(value) === JSON.stringify(initialParameters[index]) ? command.value.parameters[index] : value);
@@ -131,7 +133,7 @@ function moveChoice(index: number, direction: number): void { const next = [...c
       >
         <input
           v-model="choice.text"
-          :aria-label="`Choice / 选项 ${choiceIndex + 1}`"
+          :aria-label="`${localized('Choice', '选项')} ${choiceIndex + 1}`"
         >
         <button
           type="button"

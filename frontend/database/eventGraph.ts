@@ -229,7 +229,9 @@ function readCommand(node: FlowNode): RmvaEventCommand {
 export function flattenLogicFlow(
   flow: LogicFlow,
   coalescers: readonly RichCoalescer[] = [],
-  structurals: readonly StructuralCoalescer[] = []
+  structurals: readonly StructuralCoalescer[] = [],
+  onNode?: (nodeId: string, command: RmvaEventCommand) => void,
+  implicitEnds = false
 ): CommandTree {
   const byType = coalescerMap(coalescers);
   const structByType = structuralMap(structurals);
@@ -255,7 +257,7 @@ export function flattenLogicFlow(
         const branchesByHandle = new Map<string, CommandTreeNode[]>();
         for (const handle of structural.branchHandles) {
           const branchEdge = edgeFrom(node.id, handle);
-          branchesByHandle.set(handle, branchEdge ? readChain(branchEdge.target) : []);
+          branchesByHandle.set(handle, readChain(branchEdge?.target, node.id, handle));
         }
         return structural.expandStructural(params, branchesByHandle);
       }
@@ -271,10 +273,11 @@ export function flattenLogicFlow(
     return [{ command: readCommand(node), children: bodyChildren }];
   }
 
-  function readChain(firstNodeId: string | undefined): CommandTreeNode[] {
+  function readChain(firstNodeId: string | undefined, ownerId?: string, handle = HANDLE_OUT): CommandTreeNode[] {
     const result: CommandTreeNode[] = [];
     const guard = new Set<string>();
     let cursor = firstNodeId;
+    let lastId = ownerId;
 
     while (cursor !== undefined) {
       if (guard.has(cursor)) break; // defensive: never loop on a malformed cycle
@@ -284,16 +287,33 @@ export function flattenLogicFlow(
       if (node === undefined) break;
 
       const bodyEdge = edgeFrom(cursor, HANDLE_BODY);
-      const children = bodyEdge ? readChain(bodyEdge.target) : [];
-      result.push(...expandNode(node, children));
+      const children = bodyEdge ? readChain(bodyEdge.target, cursor, HANDLE_BODY) : [];
+      const expanded = expandNode(node, children);
+      if (expanded[0]) onNode?.(node.id, expanded[0].command);
+      result.push(...expanded);
+      lastId = cursor;
+      handle = HANDLE_OUT;
 
       cursor = edgeFrom(cursor, HANDLE_OUT)?.target;
     }
 
+    if (implicitEnds && lastId !== undefined) {
+      const params = nodeById.get(lastId)?.data?.params;
+      const ends = params?.__rmvaEnds;
+      const retained = isRecord(ends) ? ends[handle] : undefined;
+      if (Array.isArray(retained)) {
+        for (const command of retained) if (isRmvaCommand(command)) result.push({ command, children: [] });
+      } else if (result[result.length - 1]?.command.code !== 0) {
+        const last = result[result.length - 1]?.command;
+        const origin = params?.__rmvaHeader;
+        const indent = last?.indent ?? (isRmvaCommand(origin) ? origin.indent + 1 : 0);
+        result.push({ command: { code: 0, indent, parameters: [] }, children: [] });
+      }
+    }
     return result;
   }
 
   const start = flow.nodes.find((node) => node.type === START_NODE_TYPE);
   const entry = start ? edgeFrom(start.id, HANDLE_OUT) : undefined;
-  return readChain(entry?.target);
+  return readChain(entry?.target, start?.id);
 }

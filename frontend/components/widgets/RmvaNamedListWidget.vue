@@ -74,10 +74,12 @@ const handleRemove = (index: number): void => {
       >
       <button
         class="rmva-named-list-widget__button"
+        :aria-label="$t('common.remove')"
+        :title="$t('common.remove')"
         type="button"
         @click="handleRemove(entry.index)"
       >
-        Remove
+        ×
       </button>
     </div>
     <p
@@ -173,4 +175,7 @@ const handleRemove = (index: number): void => {
   font-size: 13px;
   font-style: italic;
 }
+.rmva-named-list-widget__row { position: relative; padding-right: 38px; }
+.rmva-named-list-widget__row > .rmva-named-list-widget__button { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-named-list-widget__row > .rmva-named-list-widget__button:hover, .rmva-named-list-widget__row > .rmva-named-list-widget__button:focus-visible { background: #21262d; color: #f85149; outline: 1px solid #f85149; }
 </style>

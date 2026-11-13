@@ -54,6 +54,21 @@ function richPageGraph(): JsonGraph[] {
 }
 
 describe('eventConvert — boundary converters', () => {
+  it('hides imported branch and page ends while preserving their original commands', () => {
+    const list = importEventCommands([eventCommand(111,0,[0,1,0]),eventCommand(230,1,[60]),eventCommand(0,1,[]),eventCommand(411,0,[]),eventCommand(0,1,[]),eventCommand(412,0,[]),eventCommand(0,0,[])]);
+    const flow = commandListToFlow(list);
+    expect(flow.nodes.map(node => node.type)).toEqual(['start','rmva.if','rmva.wait']);
+    expect(flowToCommandList(flow)).toEqual(list);
+  });
+
+  it('supplies an end for a newly extended sequence without duplicating the imported end', () => {
+    const flow = commandListToFlow([{code:230,indent:0,parameters:[60]},{code:0,indent:0,parameters:[]}]);
+    const first = flow.nodes.find(node => node.type === 'rmva.wait');
+    if (!first) throw new Error('Expected wait node');
+    flow.nodes.push({id:'new',type:'rmva.wait',position:{x:0,y:300},data:{type:'rmva.wait',params:{frames:120}}});
+    flow.edges.push({id:'extended',source:first.id,sourceHandle:'out',target:'new',targetHandle:'in'});
+    expect(flowToCommandList(flow).map(command => [command.code,command.indent])).toEqual([[230,0],[230,0],[0,0]]);
+  });
   it('builds stable ids', () => {
     expect(mapEventPageId(5, 12, 0)).toBe('map5-ev12-p0');
     expect(commonEventId(7)).toBe('common-7');

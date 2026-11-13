@@ -229,6 +229,24 @@ export async function prepareRmvaProject(context: ProjectSaveContext): Promise<P
   for (const file of RMVA_DATABASE_FILES) {
     const graph = state.graphs[file.path.slice(5)];
     const rows = database[file.tableId] as Record<string, Record<string, unknown>> | undefined;
+    if (file.tableId !== 'system' && rows && Array.isArray(graph.items)) {
+      const independent = independentGraph(graph);
+      const sources = Array.isArray(independent.items) ? independent.items : [];
+      const deletedIds = Object.entries(rows).filter(([,row])=>row.__deleted===true).map(([id])=>Number(id));
+      if(deletedIds.length) {
+        if(Array.isArray(independent.items)) graph.items.splice(0,graph.items.length,...independent.items);
+      }
+      for (const [id, row] of Object.entries(rows)) {
+        if(row.__deleted===true){if(Number(id)<graph.items.length)graph.items[Number(id)]=null;continue;}
+        if (typeof row.__copySourceId !== 'string' || graph.items[Number(id)] !== undefined && graph.items[Number(id)] !== null) continue;
+        const source = sources.find(candidate => record(candidate) && record(candidate.ivars) && String(candidate.ivars['@id']) === row.__copySourceId);
+        if (!record(source) || !record(source.ivars)) throw new Error(`Cannot copy RMVA database row ${file.tableId}.${id}`);
+        const copied = structuredClone(source);
+        copied.ivars = { ...source.ivars, '@id': Number(id) };
+        while (graph.items.length <= Number(id)) graph.items.push(null);
+        graph.items[Number(id)] = copied;
+      }
+    }
     if (file.tableId === 'system' && rows?.['1'] && record(graph.ivars)) {
       for (const descriptor of SCALAR_FIELD_DESCRIPTORS.system) {
         const value = rows['1'][descriptor.field];
@@ -237,6 +255,33 @@ export async function prepareRmvaProject(context: ProjectSaveContext): Promise<P
     } else patchTableGraph(file.tableId, graph, rows);
     const complex = patchComplexFields(file.tableId, graph, rows);
     if (complex.blockers.length) throw new Error(`RMVA database changes cannot be serialized: ${complex.blockers.join(', ')}`);
+    if (file.tableId === 'system' && rows?.['1'] && record(graph.ivars)) {
+      const system = rows['1'];
+      const roots = new Map<number, Graph>();
+      const collect = (value: unknown): void => {
+        if (Array.isArray(value)) { value.forEach(collect); return; }
+        if (!record(value)) return;
+        if (typeof value.__id === 'number') roots.set(value.__id, value);
+        Object.values(value).forEach(collect);
+      };
+      collect(graph);
+      const patch = (native: unknown, plain: unknown): void => {
+        if (record(native) && typeof native.__ref === 'number') native = roots.get(native.__ref);
+        if (!record(native) || !record(native.ivars) || !record(plain)) return;
+        for (const [key, value] of Object.entries(plain)) {
+          const ivar = `@${key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}`;
+          if (!(ivar in native.ivars)) continue;
+          if (record(value)) patch(native.ivars[ivar], value);
+          else if (Array.isArray(value) && value.every(entry => typeof entry === 'string')) {
+            const array = native.ivars[ivar];
+            const target = record(array) && typeof array.__ref === 'number' ? roots.get(array.__ref) : array;
+            if (record(target) && Array.isArray(target.items)) target.items = [...value];
+          }
+          else if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') native.ivars[ivar] = value;
+        }
+      };
+      for (const [field, ivar] of [['windowTone','@window_tone'],['terms','@terms'],['boat','@boat'],['ship','@ship'],['airship','@airship']]) patch(graph.ivars[ivar], system[field]);
+    }
   }
   for (const doc of buildCommonEventGraphDocuments(state.graphs['CommonEvents.rvdata2'])) {
     const stored = events.get(doc.eventId);

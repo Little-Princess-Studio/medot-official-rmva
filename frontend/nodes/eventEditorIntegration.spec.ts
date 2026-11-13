@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { nextTick } from 'vue';
+import { nextTick, ref } from 'vue';
+import type { LogicFlow } from '@core/types/event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import PluginNodeHost from '@core/components/nodes/PluginNodeHost.vue';
@@ -13,7 +14,9 @@ import { i18n } from '@core/i18n';
 // provider context to mount. Stub them to plain elements so we can exercise the
 // real plugin-host -> factory -> render path in isolation (this is exactly what
 // EventLogicEditor does per node, minus the canvas).
+const canvas = vi.hoisted(() => ({ flow: { nodes: [], edges: [] } as LogicFlow }));
 vi.mock('@vue-flow/core', () => ({
+  useVueFlow: () => ({ nodes: ref(canvas.flow.nodes), edges: ref(canvas.flow.edges), setNodes: (nodes: LogicFlow['nodes']) => { canvas.flow.nodes = nodes; }, setEdges: (edges: LogicFlow['edges']) => { canvas.flow.edges = edges; } }),
   Handle: { name: 'Handle', template: '<div class="vf-handle" />' },
   Position: { Top: 'top', Bottom: 'bottom', Left: 'left', Right: 'right' }
 }));
@@ -53,6 +56,7 @@ describe('RGSS event → native flow editor integration', () => {
       eventCommand(0, 0, [])
     ]);
     const flow = commandListToFlow(list);
+    canvas.flow = flow;
 
     // The first command node (after the start node) is synthetic code 9999.
     const node = flow.nodes.find((n) => n.type === 'rmva.command');
@@ -84,6 +88,6 @@ describe('RGSS event → native flow editor integration', () => {
     // The node host rendered the rmva.command content: the human label for the
     // synthetic command label plus its raw code.
     expect(wrapper.text()).toContain('Command #9999');
-    expect(wrapper.text()).toContain('code 9999');
+    expect(wrapper.find('button').text()).toContain('Edit parameters');
   });
 });

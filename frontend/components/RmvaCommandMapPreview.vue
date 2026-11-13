@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import { computed, ref, watch } from 'vue';
 import { useProjectStore, type MapEvent } from '@core/store/useProjectStore';
 import { useDatabaseStore } from '@core/store/useDatabaseStore';
@@ -55,7 +57,7 @@ function markerStyle(event: MapEvent): Record<string, string> {
   <div
     class="map-preview"
     role="group"
-    :aria-label="label ?? 'Map preview / 地图预览'"
+    :aria-label="label ?? localized('Map preview', '地图预览')"
   >
     <div
       v-if="map"
@@ -72,8 +74,8 @@ function markerStyle(event: MapEvent): Record<string, string> {
         class="map-preview__marker"
         :class="{ 'map-preview__marker--selected': selectedEventId === event.eventId }"
         :style="markerStyle(event)"
-        :title="`Event / 事件 ${event.eventId}`"
-        :aria-label="`Event / 事件 ${event.eventId}`"
+        :title="`${localized('Event', '事件')} ${event.eventId}`"
+        :aria-label="`${localized('Event', '事件')} ${event.eventId}`"
         :aria-pressed="selectedEventId === event.eventId"
         @click.stop="emit('select-event', event.eventId)"
       >
@@ -84,7 +86,7 @@ function markerStyle(event: MapEvent): Record<string, string> {
       v-else
       class="map-preview__empty"
     >
-      No map / 无地图
+      {{ localized('No map', '无地图') }}
     </p>
   </div>
 </template>

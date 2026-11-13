@@ -93,6 +93,25 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
     class="rmva-exp-curve"
     :data-field="field.name"
   >
+    <figure
+      class="rmva-exp-curve__graph"
+      data-growth-preview
+    >
+      <svg
+        :viewBox="`0 0 ${GRAPH_W} ${GRAPH_H}`"
+        class="rmva-exp-curve__svg"
+        role="img"
+        :aria-label="$t('schemaWidgets.animation.expCurveTitle')"
+      >
+        <polyline
+          :points="curvePoints"
+          fill="none"
+          stroke="#58a6ff"
+          stroke-width="2"
+        />
+      </svg>
+      <figcaption>{{ $t('schemaWidgets.animation.expCurveTitle') }} · Lv1–99</figcaption>
+    </figure>
     <div class="rmva-exp-curve__summary">
       <span
         v-for="pf in PARAM_FIELDS"

@@ -43,7 +43,7 @@ const tableOptions = (table: string): RefOption[] => {
   return Object.entries(rows as Record<string, unknown>)
     .filter((entry): entry is [string, Record<string, unknown>] => {
       const row = entry[1];
-      return Boolean(row && typeof row === 'object' && !Array.isArray(row));
+      return Boolean(row && typeof row === 'object' && !Array.isArray(row) && !('__deleted' in row && row.__deleted === true));
     })
     .map(([rowKey, row]) => {
       const idSource = row.id;
@@ -62,11 +62,13 @@ const systemOptions = (field: string): RefOption[] => {
   const arr = (row as Record<string, unknown>)[field];
   if (!Array.isArray(arr)) return [];
   const options: RefOption[] = [];
-  // System arrays are 1-based: index 0 is a null placeholder.
-  for (let index = 1; index < arr.length; index += 1) {
+  // The database mapper strips the native leading nil; retain 1-based ids.
+  const offset = arr[0] === null ? 1 : 0;
+  for (let index = offset; index < arr.length; index += 1) {
     const entry = arr[index];
     if (typeof entry === 'string' && entry.length > 0) {
-      options.push({ selectValue: String(index), rawValue: index, label: `${index}: ${entry}` });
+      const id = index - offset + 1;
+      options.push({ selectValue: String(id), rawValue: id, label: `${id}: ${entry}` });
     }
   }
   return options;
@@ -147,6 +149,9 @@ const handleChange = (event: Event): void => {
 
 <style scoped>
 .rmva-ref-select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
   width: 100%;
   box-sizing: border-box;
   background: #0d1117;

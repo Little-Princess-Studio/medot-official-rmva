@@ -153,7 +153,7 @@ const updateCritical = (event: Event): void => {
 <style scoped>
 .rmva-damage-widget {
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) minmax(120px, 160px) minmax(150px, 1fr) minmax(180px, 1.2fr) minmax(90px, 120px) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 10px;
   color: #e6edf3;
@@ -161,6 +161,8 @@ const updateCritical = (event: Event): void => {
 }
 
 .rmva-damage-widget__summary {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -239,7 +241,7 @@ const updateCritical = (event: Event): void => {
   accent-color: #58a6ff;
 }
 
-@media (max-width: 960px) {
+@container database-field (max-width: 420px) {
   .rmva-damage-widget {
     grid-template-columns: 1fr;
   }

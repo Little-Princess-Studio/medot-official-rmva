@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import { ref, watch } from 'vue';
 import { useRmvaSheets } from '../useRmvaSheets';
 import { drawRmvaTile } from '../rmvaAutotile';
@@ -30,7 +32,7 @@ function select(event: MouseEvent): void { const bounds=canvas.value?.getBoundin
     </nav>
     <canvas
       ref="canvas"
-      aria-label="Select event tile / 选择事件图块"
+      :aria-label="localized('Select event tile', '选择事件图块')"
       @click="select"
     />
   </div>

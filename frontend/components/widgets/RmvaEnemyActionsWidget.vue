@@ -20,6 +20,7 @@ const emit = defineEmits<{
 }>();
 
 const $t = i18n.global.t;
+const local = (en:string,zh:string):string => i18n.global.locale.value==='zh-CN'?zh:en;
 const resolver = createRmvaResolver();
 
 interface EnemyActionItem extends RmvaEnemyAction {
@@ -40,7 +41,7 @@ interface ConditionOption {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const conditionOptions = computed<ConditionOption[]>(() => Object.entries(ACTION_CONDITION_LABEL).map(([value, label]) => ({ value: Number(value), label })));
+const conditionOptions = computed<ConditionOption[]>(() => Object.entries(ACTION_CONDITION_LABEL).map(([value, label]) => ({ value: Number(value), label: i18n.global.locale.value==='zh-CN'?['始终','回合','HP比例','MP比例','状态','队伍等级','开关'][Number(value)]??label:label })));
 const items = computed<unknown[]>(() => Array.isArray(props.modelValue) ? props.modelValue : []);
 
 const isKnownConditionType = (conditionType: number): boolean => ACTION_CONDITION_LABEL[conditionType] !== undefined;
@@ -122,7 +123,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
         <span class="rmva-enemy-actions-widget__chip">{{ row.line }}</span>
       </div>
       <label class="rmva-enemy-actions-widget__field">
-        <span class="rmva-enemy-actions-widget__label">Skill</span>
+        <span class="rmva-enemy-actions-widget__label">{{ local('Skill','技能') }}</span>
         <RmvaRefSelect
           :table="'skills'"
           :model-value="row.item.skillId"
@@ -132,7 +133,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
         />
       </label>
       <label class="rmva-enemy-actions-widget__field">
-        <span class="rmva-enemy-actions-widget__label">Condition</span>
+        <span class="rmva-enemy-actions-widget__label">{{ local('Condition','条件') }}</span>
         <select
           class="rmva-enemy-actions-widget__control"
           data-field-kind="conditionType"
@@ -155,7 +156,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
         v-if="row.param1Source.kind === 'table' && row.param1Source.table"
         class="rmva-enemy-actions-widget__field"
       >
-        <span class="rmva-enemy-actions-widget__label">Param 1</span>
+        <span class="rmva-enemy-actions-widget__label">{{ local('Condition value','条件值') }}</span>
         <RmvaRefSelect
           :table="row.param1Source.table"
           :model-value="row.item.conditionParam1"
@@ -168,7 +169,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
         v-else
         class="rmva-enemy-actions-widget__field"
       >
-        <span class="rmva-enemy-actions-widget__label">Param 1</span>
+        <span class="rmva-enemy-actions-widget__label">{{ local('Condition value','条件值') }}</span>
         <input
           class="rmva-enemy-actions-widget__control"
           type="number"
@@ -180,7 +181,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
         >
       </label>
       <label class="rmva-enemy-actions-widget__field">
-        <span class="rmva-enemy-actions-widget__label">Param 2</span>
+        <span class="rmva-enemy-actions-widget__label">{{ local('Upper bound / interval','上限／间隔') }}</span>
         <input
           class="rmva-enemy-actions-widget__control"
           type="number"
@@ -192,7 +193,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
         >
       </label>
       <label class="rmva-enemy-actions-widget__field">
-        <span class="rmva-enemy-actions-widget__label">Rating</span>
+        <span class="rmva-enemy-actions-widget__label">{{ local('Rating','优先度') }}</span>
         <input
           class="rmva-enemy-actions-widget__control"
           type="number"
@@ -208,9 +209,11 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
       <button
         type="button"
         class="rmva-enemy-actions-widget__button rmva-enemy-actions-widget__button--danger"
+        :aria-label="$t('common.remove')"
+        :title="$t('common.remove')"
         @click="removeRow(index)"
       >
-        Remove
+        ×
       </button>
     </div>
     <p
@@ -240,7 +243,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
 
 .rmva-enemy-actions-widget__row {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(150px, 1fr) minmax(130px, 150px) minmax(130px, 150px) minmax(90px, 120px) minmax(80px, 100px) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 10px;
   border: 1px solid #30363d;
@@ -250,6 +253,8 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
 }
 
 .rmva-enemy-actions-widget__summary {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
   display: flex;
   min-width: 0;
 }
@@ -336,7 +341,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
   font-style: italic;
 }
 
-@media (max-width: 1100px) {
+@container database-field (max-width: 420px) {
   .rmva-enemy-actions-widget__row {
     grid-template-columns: 1fr;
   }
@@ -345,4 +350,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
     justify-self: flex-start;
   }
 }
+.rmva-enemy-actions-widget__row { position: relative; padding-right: 38px; }
+.rmva-enemy-actions-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-enemy-actions-widget__button--danger:hover, .rmva-enemy-actions-widget__button--danger:focus-visible { background: #21262d; color: #f85149; outline: 1px solid #f85149; }
 </style>

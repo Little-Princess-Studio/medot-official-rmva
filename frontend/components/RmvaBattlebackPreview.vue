@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import { ref, watch } from 'vue';
 import { readDir } from '@tauri-apps/plugin-fs';
 import { useProjectStore } from '@core/store/useProjectStore';
@@ -33,14 +35,14 @@ watch(()=>[props.first,props.second,store.project.rtpPath],async()=>{
         :alt="`Battleback ${index+1}`"
       >
     </div>
-    <figcaption>Combined battleback preview / 战斗背景组合预览</figcaption>
+    <figcaption>{{ localized('Combined battleback preview', '战斗背景组合预览') }}</figcaption>
     <p v-if="!urls.some(Boolean) && error">
       {{ error }}
     </p>
   </figure>
 </template>
 <style scoped>
-figure { margin:0; }
+figure { margin:0 auto; width:min(100%,544px); }
 figure div { position:relative;aspect-ratio:544/416;background:#0d1117;overflow:hidden;border:1px solid #484f58; }
 img { position:absolute;width:100%;height:100%;object-fit:cover;inset:0;image-rendering:pixelated; }
 figcaption { padding:8px;color:#8b949e;font-size:12px; }

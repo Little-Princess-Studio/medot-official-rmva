@@ -740,6 +740,38 @@ describe('dbComplexExport — troops pages (span-only, list/condition read-only)
     expect(marshalEqual((table.items as JsonGraph[])[1].ivars?.['@pages'] as JsonGraph, before as JsonGraph)).toBe(true);
   });
 
+  it('saves edited battle commands and conditions while retaining unrelated page fields', () => {
+    const table = troopsTable([troopRow(1, [troopPage(0, [0])])]);
+    const page = pagesOf(table)[0];
+    const condition = page.ivars?.['@condition'] as JsonGraph;
+    const rows = { '1': { id: '1', pages: [{ span: 1, condition: { turnA: 3, turnB: 2 }, __commands: [{ code: 121, indent: 0, parameters: [1, 1, 0] }, { code: 0, indent: 0, parameters: [] }] }] } };
+    const result = patchComplexFields('troops', table, rows);
+    expect(result.blockers).toEqual([]);
+    expect(condition.ivars).toEqual({ '@turn_a': 3, '@turn_b': 2 });
+    const list = page.ivars?.['@list'] as JsonGraph;
+    expect(list.items?.map(command => (command as JsonGraph).ivars?.['@code'])).toEqual([121, 0]);
+    expect(page.ivars?.['@span']).toBe(1);
+  });
+  it('creates a native battle event page from an empty page list', () => {
+    const table = troopsTable([troopRow(1, [])]);
+    const result = patchComplexFields('troops', table, { '1': { pages: [{ span: 0, condition: { turnValid: true, turnA: 1, turnB: 0 }, __commands: [{ code: 230, indent: 0, parameters: [30] }] }] } });
+    expect(result.blockers).toEqual([]);
+    const page = pagesOf(table)[0];
+    expect(page.__class).toBe('RPG::Troop::Page');
+    expect((page.ivars?.['@condition'] as JsonGraph).ivars?.['@turn_valid']).toBe(true);
+    expect(((page.ivars?.['@list'] as JsonGraph).items?.[0] as JsonGraph).ivars?.['@parameters']).toEqual({ __class: 'Array', items: [30] });
+  });
+  it('removes the middle battle page and preserves the third page command graph across repeat saves', () => {
+    const table = troopsTable([troopRow(1, [troopPage(0, [0]), troopPage(1, [121]), troopPage(2, [230, 0])])]);
+    const original = clone(pagesOf(table)[2]);
+    const rows = { '1': { pages: [{ span: 0, __sourcePageIndex: 0, __pageOrigin: clone(pagesOf(table)[0]) }, { span: 2, __sourcePageIndex: 2, __pageOrigin: original }] } };
+    expect(patchComplexFields('troops', table, rows).blockers).toEqual([]);
+    expect(pagesOf(table)).toHaveLength(2);
+    expect(marshalEqual(pagesOf(table)[1], original)).toBe(true);
+    expect(patchComplexFields('troops', table, rows).blockers).toEqual([]);
+    expect(marshalEqual(pagesOf(table)[1], original)).toBe(true);
+  });
+
   it('BLOCKS a page count change without mutating', () => {
     const table = troopsTable([troopRow(1, [troopPage(0, [355])])]);
     const before = clone((table.items as JsonGraph[])[1].ivars?.['@pages']);

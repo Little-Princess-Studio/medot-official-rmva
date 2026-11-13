@@ -10,6 +10,8 @@ import type { MedotPluginFactory } from '@core/plugins/types/sdk';
 import type { NodeDefinition } from '@core/plugins/types';
 import { usePluginStore } from '@core/store/usePluginStore';
 import { inspectJSPluginFactory } from '@core/plugins/core/jsPluginManifest';
+import { commandRunForNode } from '../database/commandEditing/insertion';
+import { withSemanticNodeEditor } from './semanticNodeEditor';
 import RmvaCommandNode, { RMVA_COMMAND_NODE_TYPE } from './RmvaCommandNode';
 import RmvaTextNode from './RmvaTextNode';
 import RmvaCommentNode from './RmvaCommentNode';
@@ -423,8 +425,19 @@ export const RMVA_NODE_TYPES: readonly string[] = [
 ];
 
 /** Build the `NodeDefinition[]` for the rmva plugin manifest. */
+function semanticFactories(): MedotPluginFactory[] {
+  return RMVA_NODE_FACTORIES.map(factory => {
+    const definition = inspectJSPluginFactory(factory).nodeDefinition;
+    const code = definition.type === RMVA_COMMAND_NODE_TYPE ? 0 : commandRunForNode(definition)[0]?.code ?? 0;
+    return withSemanticNodeEditor(factory, code);
+  });
+}
+
 export function rmvaNodeDefinitions(): NodeDefinition[] {
-  return RMVA_NODE_FACTORIES.map((factory) => inspectJSPluginFactory(factory).nodeDefinition);
+  return semanticFactories().map((factory) => {
+    const { metadata, nodeDefinition } = inspectJSPluginFactory(factory);
+    return { ...nodeDefinition, get category() { return metadata.category ?? 'action'; }, get name() { return metadata.name; }, get description() { return metadata.description ?? ''; } };
+  });
 }
 
 /**
@@ -434,7 +447,7 @@ export function rmvaNodeDefinitions(): NodeDefinition[] {
  */
 export function ensureRmvaEventNodesRegistered(pluginId?: string): void {
   const store = usePluginStore();
-  for (const factory of RMVA_NODE_FACTORIES) {
+  for (const factory of semanticFactories()) {
     const { metadata } = inspectJSPluginFactory(factory);
     store.registerJSPluginFactory(metadata.type, factory, pluginId);
   }

@@ -183,7 +183,7 @@ const options = computed<CommandOption[]>(() => {
   const special = [...(props.specials ?? [])];
   let rows: CommandOption[] = [];
   if (props.source === 'labels') rows = [...new Set(props.labels ?? [])].map(label => ({ value: label, label }));
-  else if (props.source === 'pictures') rows = Array.from({ length: 100 }, (_, index) => ({ value: index + 1, label: `Picture / 图片 ${index + 1}` }));
+  else if (props.source === 'pictures') rows = Array.from({ length: 100 }, (_, index) => ({ value: index + 1, label: `${text('Picture', '图片')} ${index + 1}` }));
   else if (props.source === 'switches' || props.source === 'variables') {
     const names = database.getRow('system', '1')?.[props.source];
     if (Array.isArray(names)) rows = names.map((name, index) => ({ value: index + 1, label: `${String(name || '(unnamed)')} [${index + 1}]` }));
@@ -196,13 +196,13 @@ const options = computed<CommandOption[]>(() => {
       const enemy = database.getRow('enemies', String(id));
       return [{ value: index, label: `${String(enemy?.name ?? 'Enemy')} [${index + 1}]` }];
     });
-    else rows = Array.from({ length: 8 }, (_, index) => ({ value: index, label: `Enemy slot / 敌人位置 ${index + 1}` }));
+    else rows = Array.from({ length: 8 }, (_, index) => ({ value: index, label: `${text('Enemy slot', '敌人位置')} ${index + 1}` }));
   } else rows = Object.entries(database.database[props.source] ?? {}).flatMap(([id, row]) => {
     if (!row || typeof row !== 'object' || Array.isArray(row)) return [];
     return [{ value: Number(id), label: `${String('name' in row ? row.name : id)} [${id}]` }];
   });
   const all = [...special, ...rows.filter(row => !special.some(option => option.value === row.value))];
-  if (props.modelValue !== undefined && !all.some(option => option.value === props.modelValue)) all.unshift({ value: typeof props.modelValue === 'string' ? props.modelValue : Number(props.modelValue), label: `Missing / 未找到 [${String(props.modelValue)}]` });
+  if (props.modelValue !== undefined && !all.some(option => option.value === props.modelValue)) all.unshift({ value: typeof props.modelValue === 'string' ? props.modelValue : Number(props.modelValue), label: `${text('Missing', '未找到')} [${String(props.modelValue)}]` });
   return all;
 });
 const filtered = computed(() => options.value.filter(option => option.value === props.modelValue || option.label.toLowerCase().includes(search.value.toLowerCase())));
@@ -303,8 +303,8 @@ function selectEventMarker(eventId: string): void {
       <input
         v-model="search"
         type="search"
-        aria-label="Search / 搜索"
-        placeholder="Search / 搜索"
+        :aria-label="text('Search', '搜索')"
+        :placeholder="text('Search', '搜索')"
       >
       <select
         :value="String(modelValue ?? '')"

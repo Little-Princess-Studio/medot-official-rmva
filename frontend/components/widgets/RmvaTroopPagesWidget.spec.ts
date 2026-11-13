@@ -58,6 +58,15 @@ describe('RmvaTroopPagesWidget', () => {
 
     expect(emitted).toHaveLength(0);
   });
+  it('keeps the first page and deletes the second with the third page origin retained', async () => {
+    const { root, emitted } = mountWidget([{ span: 0, list: [{ code: 0 }] }, { span: 1, list: [] }, { span: 2, list: [{ code: 230 }] }]);
+    await nextTick();
+    const buttons = root.querySelectorAll<HTMLButtonElement>('.rmva-troop-pages-widget__delete');
+    expect(buttons).toHaveLength(2);
+    buttons[0].click();
+    await nextTick();
+    expect(emitted[0]).toEqual([{ span: 0, list: [{ code: 0 }], __sourcePageIndex: 0 }, { span: 2, list: [{ code: 230 }], __sourcePageIndex: 2 }]);
+  });
 
   it('emits a new array preserving list and unknown fields when a span changes', async () => {
     const preservedList = [{ a: 1 }];
@@ -83,14 +92,21 @@ describe('RmvaTroopPagesWidget', () => {
     expect(last[1]).toEqual({ span: 1, list: [{ b: 2 }] });
   });
 
-  it('keeps list contents read-only', async () => {
-    const { root } = mountWidget([{ span: 0, list: [{ a: 1 }, { b: 2 }] }]);
+  it('edits battle conditions without changing the command list', async () => {
+    const list = [{ a: 1 }, { b: 2 }];
+    const { root, emitted } = mountWidget([{ span: 0, list }]);
     await nextTick();
 
     expect(root.textContent ?? '').toContain('2 commands');
     expect(root.querySelectorAll('select')).toHaveLength(1);
-    expect(root.querySelector('input')).toBeNull();
+    expect(root.querySelectorAll('input')).toHaveLength(12);
     expect(root.querySelector('textarea')).toBeNull();
     expect(root.querySelector('[data-list-index]')).toBeNull();
+    const input = root.querySelector<HTMLInputElement>('input[type="number"]');
+    if (!input) throw new Error('Missing turn condition input');
+    input.value = '3';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+    expect(emitted[0]).toEqual([{ span: 0, list, condition: { turnA: 3 } }]);
   });
 });

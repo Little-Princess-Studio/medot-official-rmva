@@ -14,6 +14,7 @@ import { rmvaAssetLandingProvider } from './assetLanding';
 import { insertWalkingWorkflow } from './templateCanvasWorkflows';
 import { applyRmvaMapOrganization, readRmvaState, registerRmvaProjectWorkflow } from './projectWorkflow';
 import { importMapInfosGraph } from './mapInfos';
+import { rmvaSchemas } from './schemas/schemas';
 
 export { importRmvaFiles, importRmvaProject, RMVA_DATABASE_FILES } from './importer';
 export { mapRmvaDatabase, mapRmvaTable, RMVA_TABLE_IDS } from './mapper';
@@ -34,7 +35,13 @@ export { rmvaAssetLandingProvider } from './assetLanding';
 export { insertWalkingWorkflow } from './templateCanvasWorkflows';
 export { registerRmvaProjectWorkflow };
 
-export const manifest = manifestJson as PluginManifest;
+export const manifest: PluginManifest = {
+  ...manifestJson as PluginManifest,
+  contributes: {
+    ...(manifestJson as PluginManifest).contributes,
+    schemas: [{ id: 'rmva-database', displayName: 'RMVA Database', icon: 'database', tables: rmvaSchemas }]
+  }
+};
 
 export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
   ensureRmvaDatabaseWidgetsRegistered();
@@ -60,6 +67,10 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
   // EventLogicEditor maps `rmva.command` to PluginNodeHost and the palette lists it.
   const runtimeManifest: PluginManifest = {
     ...manifest,
+    contributes: {
+      ...manifest.contributes,
+      schemas: [{ id: 'rmva-database', displayName: 'RMVA Database', icon: 'database', tables: rmvaSchemas }]
+    },
     nodes: rmvaNodeDefinitions()
   };
   return pluginRegistry.register(

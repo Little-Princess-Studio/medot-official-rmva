@@ -21,6 +21,8 @@
  */
 
 import type { RmvaTableId } from '../mapper';
+import { exportEventCommands, type RmvaEventCommand } from '../eventCommands';
+import { resolveCommandReferences } from './commandEditing/graphReferences';
 
 /** A scalar ivar of a complex element: its Ruby ivar, plain field, and kind. */
 interface ElementScalar {
@@ -179,6 +181,7 @@ const COMPLEX_FIELD_DESCRIPTORS: Partial<Record<RmvaTableId, ComplexFieldDescrip
     { field: 'flags', ivar: '@flags', shape: 'table', scalars: [] }
   ],
   system: [
+    ...[['titleBgm','@title_bgm'],['battleBgm','@battle_bgm'],['battleEndMe','@battle_end_me'],['gameoverMe','@gameover_me']].map(([field, ivar]) => ({ field, ivar, shape: 'object' as const, scalars: SOUND_SE_SCALARS })),
     { field: 'elements', ivar: '@elements', shape: 'namedArray', scalars: [] },
     { field: 'skillTypes', ivar: '@skill_types', shape: 'namedArray', scalars: [] },
     { field: 'weaponTypes', ivar: '@weapon_types', shape: 'namedArray', scalars: [] },
@@ -1017,6 +1020,49 @@ function patchTroopPagesField(
   result: ComplexPatchResult
 ): void {
   const items = rawArrayItems(deref(ivars[descriptor.ivar], idMap));
+  if (items && Array.isArray(rowValue) && rowValue.some(row => isRecord(row) && typeof row.__sourcePageIndex === 'number')) {
+    const mapped: unknown[] = [];
+    const rows: Record<string, unknown>[] = [];
+    for (const row of rowValue) {
+      if (!isRecord(row) || typeof row.__sourcePageIndex !== 'number') { result.blockers.push(path); return; }
+      const index = row.__sourcePageIndex;
+      if (index >= 0) {
+        const origin = isRecord(row.__pageOrigin) ? row.__pageOrigin : deref(items[index], idMap);
+        const copy = cloneTemplateElement(resolveCommandReferences(origin, [...idMap.values()]));
+        if (!copy) { result.blockers.push(path); return; }
+        mapped.push(copy);
+      } else {
+        if (!isRecord(row.condition) || !Array.isArray(row.__commands)) { result.blockers.push(path); return; }
+        const condition = Object.fromEntries(Object.entries(row.condition).map(([key, value]) => [`@${key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}`, value]));
+        mapped.push({ __class: 'RPG::Troop::Page', ivars: { '@span': row.span, '@condition': { __class: 'RPG::Troop::Page::Condition', ivars: condition }, '@list': { __class: 'Array', items: [] } } });
+      }
+      const { __sourcePageIndex: _source, ...values } = row;
+      rows.push(values);
+    }
+    const target = { [descriptor.ivar]: { __class: 'Array', items: mapped } };
+    const nested: ComplexPatchResult = { patchedFields: 0, blockers: [] };
+    patchTroopPagesField(descriptor, target, rows, path, idMap, nested);
+    if (nested.blockers.length) { result.blockers.push(...nested.blockers); return; }
+    ivars[descriptor.ivar] = target[descriptor.ivar];
+    result.patchedFields += 1;
+    return;
+  }
+  if (items && Array.isArray(rowValue) && rowValue.length > items.length && rowValue.slice(items.length).every(row => isRecord(row) && Array.isArray(row.__commands) && isRecord(row.condition))) {
+    const nextItems = [...items];
+    for (const row of rowValue.slice(items.length)) {
+      if (!isRecord(row) || !isRecord(row.condition)) return;
+      const condition: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(row.condition)) condition[`@${key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}`] = value;
+      nextItems.push({ __class: 'RPG::Troop::Page', ivars: { '@span': row.span, '@condition': { __class: 'RPG::Troop::Page::Condition', ivars: condition }, '@list': { __class: 'Array', items: [] } } });
+    }
+    const target = { [descriptor.ivar]: { __class: 'Array', items: nextItems } };
+    const nested: ComplexPatchResult = { patchedFields: 0, blockers: [] };
+    patchTroopPagesField(descriptor, target, rowValue, path, idMap, nested);
+    if (nested.blockers.length) { result.blockers.push(...nested.blockers); return; }
+    ivars[descriptor.ivar] = target[descriptor.ivar];
+    result.patchedFields += 1;
+    return;
+  }
   if (items === null || !Array.isArray(rowValue) || items.length !== rowValue.length) {
     result.blockers.push(path);
     return;
@@ -1031,6 +1077,24 @@ function patchTroopPagesField(
       return;
     }
     // `@span` is the only editable field; ignore read-only list/condition edits.
+    const condition = deref(page.ivars['@condition'], idMap);
+    if (isRecord(row.condition) && isRecord(condition) && isRecord(condition.ivars)) {
+      const target = condition.ivars;
+      for (const [key, value] of Object.entries(row.condition)) {
+        const ivar = `@${key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}`;
+        if (ivar in target && (typeof value === 'boolean' || (typeof value === 'number' && Number.isInteger(value))) && target[ivar] !== value) writes.push(() => { target[ivar] = value; });
+      }
+    }
+    if (Array.isArray(row.__commands)) {
+      const commands: RmvaEventCommand[] = [];
+      for (const command of row.__commands) {
+        if (!isRecord(command) || typeof command.code !== 'number' || typeof command.indent !== 'number' || !Array.isArray(command.parameters)) { result.blockers.push(path); return; }
+        commands.push({ ...command, code: command.code, indent: command.indent, parameters: command.parameters });
+      }
+      const list = exportEventCommands(commands);
+      const target = page.ivars;
+      writes.push(() => { target['@list'] = { __class: 'Array', items: list }; });
+    }
     if (!Object.prototype.hasOwnProperty.call(row, 'span')) continue;
     const span = row.span;
     // Byte-identity guard: never synthesize a `@span` ivar the page lacks.
