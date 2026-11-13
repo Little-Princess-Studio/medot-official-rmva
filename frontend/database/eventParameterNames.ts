@@ -72,7 +72,7 @@ const NAMES: Readonly<Record<number, readonly string[]>> = {
   318: ['Actor type|角色指定方式', 'Actor|角色', 'Operation|操作', 'Skill|技能'],
   319: ['Actor|角色', 'Equipment slot|装备部位', 'Equipment|装备'],
   320: ['Actor|角色', 'Name|名字'],
-  321: ['Actor|角色', 'Class|职业', 'Keep EXP|保留经验值'],
+  321: ['Actor|角色', 'Class|职业'],
   322: ['Actor|角色', 'Character file|行走图文件', 'Character index|行走图序号', 'Face file|头像文件', 'Face index|头像序号'],
   323: ['Vehicle|交通工具', 'Character file|行走图文件', 'Character index|行走图序号'],
   324: ['Actor|角色', 'Nickname|昵称'],

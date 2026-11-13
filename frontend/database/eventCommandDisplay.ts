@@ -257,11 +257,6 @@ const BATTLER_TYPE_LABELS: Readonly<Record<number, BilingualLabel>> = {
   1: { en: 'Actor', zh: '角色' }
 };
 
-const PRIORITY_LABELS: Readonly<Record<number, BilingualLabel>> = {
-  0: { en: 'normal', zh: '普通' },
-  1: { en: 'immediate', zh: '立即' }
-};
-
 const BUTTON_LABELS: Readonly<Record<number, BilingualLabel>> = {
   0: { en: 'A', zh: 'A' },
   1: { en: 'B', zh: 'B' },
@@ -564,10 +559,6 @@ function formatBattlerType(value: number, locale: EventCommandLocale): string {
   return label(BATTLER_TYPE_LABELS, value, locale, `#${value}`);
 }
 
-function formatPriority(value: number, locale: EventCommandLocale): string {
-  return label(PRIORITY_LABELS, value, locale, `#${value}`);
-}
-
 function formatSwitchRange(start: number, end: number, locale: EventCommandLocale): string {
   return start === end
     ? `${pick(locale, 'Switch', '开关')} #${start}`
@@ -635,8 +626,8 @@ function formatCondition(command: RmvaEventCommand, locale: EventCommandLocale):
       return `${pick(locale, 'Self switch', '独立开关')} ${ch} ${on ? pick(locale, 'is ON', '为开') : pick(locale, 'is OFF', '为关')}`;
     }
     case 3: {
-      const comparison = formatTimerComparison(asNumber(param(command, 1), 0));
-      const seconds = asNumber(param(command, 2), 0);
+      const comparison = formatTimerComparison(asNumber(param(command, 2), 0));
+      const seconds = asNumber(param(command, 1), 0);
       return `${pick(locale, 'Timer', '计时器')} ${comparison} ${seconds}s`;
     }
     case 4:
@@ -1103,8 +1094,9 @@ function formatCommandDetail(command: RmvaEventCommand, locale: EventCommandLoca
       const battlerType = asNumber(param(command, 0), 0);
       const battlerIndexOrId = asNumber(param(command, 1), 0);
       const skillId = asNumber(param(command, 2), 1);
-      const priority = asNumber(param(command, 3), 0);
-      return `${formatBattlerType(battlerType, locale)} #${battlerIndexOrId}: ${pick(locale, 'force', '强制')} ${pick(locale, 'Skill', '技能')} #${skillId} · ${formatPriority(priority, locale)}`;
+      const target = asNumber(param(command, 3), -1);
+      const targetLabel = target === -2 ? pick(locale, 'last target', '上次目标') : target === -1 ? pick(locale, 'random target', '随机目标') : `${pick(locale, 'target slot', '目标位置')} ${target + 1}`;
+      return `${formatBattlerType(battlerType, locale)} #${battlerIndexOrId}: ${pick(locale, 'force', '强制')} ${pick(locale, 'Skill', '技能')} #${skillId} · ${targetLabel}`;
     }
     case 401:
     case 405:
