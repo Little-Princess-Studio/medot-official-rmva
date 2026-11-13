@@ -10,8 +10,8 @@ import RmvaRefSelect from './RmvaRefSelect.vue';
  * Editor for `RPG::System#@test_battlers` (RPG::System::TestBattler array).
  *
  * The native export (`dbComplexExport` shape `testBattlers`) patches each
- * battler IN PLACE and BLOCKS any array-length change, so this widget exposes
- * NO add/remove/reorder controls: the native count is fixed and shown as such.
+ * battler in place and creates native TestBattler objects when the party grows.
+ * The widget permits one through four members.
  * Per battler it edits only the three supported values — `@actor_id`, `@level`
  * and the nested `@equips` int array — and spreads the original object so every
  * other field survives untouched.
@@ -56,6 +56,12 @@ interface BattlerRow {
 }
 
 const battlers = computed<unknown[]>(() => Array.isArray(props.modelValue) ? props.modelValue : []);
+function addBattler(): void {
+  emit('update:modelValue', [...battlers.value, { actorId: 1, level: 1, equips: [0,0,0,0,0] }]);
+}
+function removeBattler(index: number): void {
+  emit('update:modelValue', battlers.value.filter((_entry, position) => position !== index));
+}
 
 const actorName = (actorId: number): string | undefined => {
   const row = database.getRow('actors', String(actorId));
@@ -148,11 +154,17 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
   >
     <header class="rmva-system-widget__header">
       <span class="rmva-system-widget__title">{{ localized('Test battlers', '战斗测试成员') }}</span>
-      <span class="rmva-system-widget__badge">{{ localized('Fixed count', '固定数量') }} · {{ battlers.length }}</span>
+      <span class="rmva-system-widget__badge">{{ battlers.length }} / 4</span>
     </header>
 
     <p class="rmva-test-battlers-widget__hint">
-      {{ localized('The native export keeps this list at a fixed length; members cannot be added or removed here.', '原生导出要求该列表长度固定，此处不能增删成员。') }}
+      <button
+        type="button"
+        :disabled="battlers.length >= 4"
+        @click="addBattler"
+      >
+        {{ localized('Add member', '添加成员') }}
+      </button>
     </p>
 
     <p
@@ -168,6 +180,13 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
       class="rmva-test-battlers-widget__row"
     >
       <div class="rmva-test-battlers-widget__heading">
+        <button
+          type="button"
+          :disabled="battlers.length <= 1"
+          @click="removeBattler(row.index)"
+        >
+          {{ localized('Remove', '移除') }}
+        </button>
         <span class="rmva-test-battlers-widget__order">{{ row.index + 1 }}</span>
         <span class="rmva-test-battlers-widget__identity">
           <span class="rmva-test-battlers-widget__name">

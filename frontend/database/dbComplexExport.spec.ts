@@ -418,11 +418,10 @@ describe('dbComplexExport — animations timings (nested Color/AudioFile)', () =
     expect(marshalEqual(timingsOf(table), before)).toBe(true);
   });
 
-  it('BLOCKS a timing count change without mutating', () => {
+  it('appends a native timing with SE and Color objects', () => {
     const table = animationsTable([
       animationRow(1, [timingObject(0, seObject('', 80, 100), 1, colorObject(255, 0, 0, 255), 5)])
     ]);
-    const before = clone(timingsOf(table));
     const rows = {
       '1': { id: '1', timings: [
         { frame: 0, se: { name: '', volume: 80, pitch: 100 }, flashScope: 1, flashColor: { red: 255, green: 0, blue: 0, alpha: 255 }, flashDuration: 5 },
@@ -430,8 +429,9 @@ describe('dbComplexExport — animations timings (nested Color/AudioFile)', () =
       ] }
     };
     const result = patchComplexFields('animations', table, rows);
-    expect(result.blockers).toEqual(['animations.1.timings']);
-    expect(marshalEqual(timingsOf(table), before)).toBe(true);
+    expect(result.blockers).toEqual([]);
+    expect(timingsOf(table).items).toHaveLength(2);
+    expect((timingsOf(table).items as JsonGraph[])[1]).toMatchObject({ __class: 'RPG::Animation::Timing', ivars: { '@frame': 5, '@se': { __class: 'RPG::SE' }, '@flash_color': { __class: 'Color' } } });
   });
 
   it('BLOCKS when flash_color is a Tone (not a Color), mutating nothing', () => {
@@ -460,6 +460,17 @@ describe('dbComplexExport — animations timings (nested Color/AudioFile)', () =
 });
 
 describe('dbComplexExport — animations frames (nested cell Table)', () => {
+  it('retains the selected frame unknown ivars when earlier frames are deleted', () => {
+    const data = [0,0,0,100,0,0,255,0];
+    const first = frameObject(1, data);
+    const second = frameObject(1, data);
+    if (first.ivars) first.ivars['@custom'] = 'first';
+    if (second.ivars) second.ivars['@custom'] = 'second';
+    const table = animationsTable([animationRow(1, [first, second])]);
+    const result = patchComplexFields('animations', table, { '1': { id: '1', frames: [{ __animationOrigin: second, cellMax: 1, cellData: { xsize: 1, ysize: 8, zsize: 1, data } }] } });
+    expect(result.blockers).toEqual([]);
+    expect(table.items).toMatchObject([null, { ivars: { '@frames': { items: [{ ivars: { '@custom': 'second', '@cell_data': { ivars: { '@dim': 2 } } } }] } } }]);
+  });
   function cellTable(cellMax: number, data: number[]): JsonGraph {
     const g: JsonGraph = {
       __class: 'Table',
@@ -506,25 +517,23 @@ describe('dbComplexExport — animations frames (nested cell Table)', () => {
     expect(marshalEqual(cellDataOf(table), before)).toBe(true);
   });
 
-  it('BLOCKS a cellMax change (cell add/remove) without mutating', () => {
+  it('resizes a native cell Table when cells are added', () => {
     const table = animationsTable([animationRow(1, [frameObject(1, [0, 0, 0, 100, 0, 0, 255, 0])])]);
-    const before = clone(cellDataOf(table));
     const rows = { '1': { id: '1', frames: [{ cellMax: 2, cellData: { xsize: 2, ysize: 8, zsize: 1, data: new Array<number>(16).fill(0) } }] } };
     const result = patchComplexFields('animations', table, rows);
-    expect(result.blockers).toEqual(['animations.1.frames']);
-    expect(marshalEqual(cellDataOf(table), before)).toBe(true);
+    expect(result.blockers).toEqual([]);
+    expect(cellDataOf(table).items).toEqual(new Array<number>(16).fill(0));
   });
 
-  it('BLOCKS a frame count change without mutating', () => {
+  it('appends a native animation frame with cell data', () => {
     const table = animationsTable([animationRow(1, [frameObject(1, [0, 0, 0, 100, 0, 0, 255, 0])])]);
-    const before = clone(cellDataOf(table));
     const rows = { '1': { id: '1', frames: [
       { cellMax: 1, cellData: { xsize: 1, ysize: 8, zsize: 1, data: [0, 0, 0, 100, 0, 0, 255, 0] } },
       { cellMax: 1, cellData: { xsize: 1, ysize: 8, zsize: 1, data: [0, 0, 0, 100, 0, 0, 255, 0] } }
     ] } };
     const result = patchComplexFields('animations', table, rows);
-    expect(result.blockers).toEqual(['animations.1.frames']);
-    expect(marshalEqual(cellDataOf(table), before)).toBe(true);
+    expect(result.blockers).toEqual([]);
+    expect(cellDataOf(table).items).toEqual([0, 0, 0, 100, 0, 0, 255, 0]);
   });
 
   it('BLOCKS an out-of-int16-range cell value without mutating', () => {
@@ -608,13 +617,12 @@ describe('dbComplexExport — system sounds / partyMembers / testBattlers', () =
     expect((battler.ivars?.['@equips'] as JsonGraph).items).toEqual([3, 0, 0, 0, 0]);
   });
 
-  it('BLOCKS a testBattlers count change without mutating', () => {
+  it('adds a native test battler with its equipment array', () => {
     const system = systemWith({ '@test_battlers': rubyArray([testBattler(1, 5, [1, 0, 0, 0, 0])]) });
-    const before = clone(ivarsOf(system)['@test_battlers']);
     const rows = { '1': { id: '1', testBattlers: [{ actorId: 1, level: 5 }, { actorId: 2, level: 3 }] } };
     const result = patchComplexFields('system', system, rows);
-    expect(result.blockers).toEqual(['system.1.testBattlers']);
-    expect(marshalEqual(ivarsOf(system)['@test_battlers'] as JsonGraph, before as JsonGraph)).toBe(true);
+    expect(result.blockers).toEqual([]);
+    expect(ivarsOf(system)['@test_battlers']).toMatchObject({ items: [{ ivars: { '@actor_id': 1, '@level': 5 } }, { __class: 'RPG::System::TestBattler', ivars: { '@actor_id': 2, '@level': 3, '@equips': { items: [0,0,0,0,0] } } }] });
   });
 
   it('BLOCKS a non-integer equip value without mutating (all-or-nothing)', () => {

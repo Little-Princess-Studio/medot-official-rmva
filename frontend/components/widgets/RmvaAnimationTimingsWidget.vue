@@ -15,10 +15,9 @@ import RmvaCommandObject from '../RmvaCommandObject.vue';
  * blue, alpha }, flashDuration }`.
  *
  * The byte-safe export (`dbComplexExport` → `patchAnimationTimingsField`) patches
- * this array ALL-OR-NOTHING and BLOCKS any length change, so this widget never
- * offers add/remove. It edits existing entries only, preserves every field it
- * does not understand (top-level, `se`, `flashColor`), and never synthesizes a
- * nested object the retained row lacks. Frame numbers are 0-based and bounded by
+ * this array ALL-OR-NOTHING, creating native Timing/SE/Color objects for new
+ * entries. The widget preserves fields it does not understand when editing
+ * existing entries. Frame numbers are 0-based and bounded by
  * the sibling `frames` array read through the row context.
  */
 const props = defineProps<{ field: FieldSchema; modelValue: unknown; currentFrame?: number }>();
@@ -40,6 +39,12 @@ const numberField = (record: Record<string, unknown>, key: string, fallback: num
 };
 
 const timings = computed<unknown[]>(() => Array.isArray(props.modelValue) ? props.modelValue : []);
+function addTiming(): void {
+  emit('update:modelValue', [...timings.value, { frame: props.currentFrame ?? 0, se: { name: '', volume: 80, pitch: 100 }, flashScope: 0, flashColor: { red: 255, green: 255, blue: 255, alpha: 255 }, flashDuration: 5 }]);
+}
+function removeTiming(index: number): void {
+  emit('update:modelValue', timings.value.filter((_entry, position) => position !== index));
+}
 
 /** Animation length from the sibling `frames` field; absent outside SchemaForm. */
 const frameCount = computed<number | undefined>(() => {
@@ -140,10 +145,15 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
   <div
     class="rmva-animation-timings"
     :data-field="field.name"
-    data-length-locked="true"
   >
     <p class="rmva-animation-timings__hint">
-      {{ localized('The byte-safe export only patches existing timings, so this list has a fixed length. Add or remove a timing in RPG Maker VX Ace.', '字节安全导出只修改已有时机，因此列表长度固定。如需新增或删除时机，请在 RPG Maker VX Ace 中操作。') }}
+      <button
+        data-editor-action="add-timing"
+        type="button"
+        @click="addTiming"
+      >
+        {{ localized('Add timing', '新增时机') }}
+      </button>
     </p>
 
     <p
@@ -151,7 +161,7 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
       class="rmva-animation-timings__empty"
       data-empty-state="true"
     >
-      {{ localized('This animation has no timings. The byte-safe export cannot add one.', '此动画没有时机。字节安全导出无法新增。') }}
+      {{ localized('This animation has no timings.', '此动画没有时机。') }}
     </p>
 
     <ol
@@ -167,6 +177,13 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
       >
         <header class="rmva-animation-timings__head">
           <strong>{{ localized('Timing', '时机') }} {{ entry.index + 1 }}</strong>
+          <button
+            data-editor-action="remove-timing"
+            type="button"
+            @click="removeTiming(entry.index)"
+          >
+            {{ localized('Delete', '删除') }}
+          </button>
           <button
             type="button"
             class="rmva-animation-timings__badge"

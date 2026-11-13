@@ -143,6 +143,7 @@ function ivarToFieldName(ivar: string): string {
 function flattenRubyObject(value: RubyObject): Record<string, unknown> {
   const result = createPlainRecord();
   const ivars = value.ivars ?? {};
+  if (value.__class === 'RPG::Animation::Frame' || value.__class === 'RPG::Animation::Timing') result.__animationOrigin = value;
 
   for (const [ivar, ivarValue] of Object.entries(ivars)) {
     const fieldName = ivarToFieldName(ivar);

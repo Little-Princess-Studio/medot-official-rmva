@@ -721,6 +721,64 @@ function patchAnimationTimingsField(
   idMap: Map<number, Record<string, unknown>>,
   result: ComplexPatchResult
 ): void {
+  patchAnimationStructure(descriptor, ivars, rowValue, path, idMap, result, false);
+}
+
+function patchAnimationStructure(
+  descriptor: ComplexFieldDescriptor,
+  ivars: Record<string, unknown>,
+  rowValue: unknown,
+  path: string,
+  idMap: Map<number, Record<string, unknown>>,
+  result: ComplexPatchResult,
+  frames: boolean
+): void {
+  const raw = deref(ivars[descriptor.ivar], idMap);
+  const items = rawArrayItems(raw);
+  if (!isRecord(raw) || items === null || !Array.isArray(rowValue)) { result.blockers.push(path); return; }
+  const changed = items.length !== rowValue.length || rowValue.some((row, index) => {
+    const origin = deref(items[index], idMap);
+    return isRecord(row) && ((isRecord(row.__animationOrigin) && (!isRecord(origin) || row.__animationOrigin.__id !== origin.__id)) || (frames && isRecord(origin) && isRecord(origin.ivars) && origin.ivars['@cell_max'] !== row.cellMax));
+  });
+  const patch = frames ? patchAnimationFramesValues : patchAnimationTimingsValues;
+  if (!changed) { patch(descriptor, ivars, rowValue, path, idMap, result); return; }
+  const fresh = rowValue.map((row, index) => {
+    if (!isRecord(row)) return row;
+    const previous = deref(items[index], idMap);
+    const source = isRecord(row.__animationOrigin) ? row.__animationOrigin : isRecord(previous) ? previous : undefined;
+    const copy = source ? cloneTemplateElement(resolveCommandReferences(source, [...idMap.values()])) : undefined;
+    if (source && !copy) return undefined;
+    const node: Record<string, unknown> = copy ?? { __class: frames ? 'RPG::Animation::Frame' : 'RPG::Animation::Timing', ivars: {} };
+    const values = isRecord(node.ivars) ? node.ivars : {};
+    node.ivars = values;
+    if (frames && isRecord(row.cellData)) {
+      values['@cell_max'] = row.cellMax;
+      const table = values['@cell_data'];
+      const tableValues = isRecord(table) && isRecord(table.ivars) ? table.ivars : {};
+      values['@cell_data'] = { ...(isRecord(table) ? table : {}), __class: 'Table', ivars: { ...tableValues, '@xsize': row.cellData.xsize, '@ysize': row.cellData.ysize, '@zsize': row.cellData.zsize, '@data': { __class: 'Array', items: row.cellData.data } } };
+    } else if (!frames) {
+      values['@frame'] ??= 0; values['@flash_scope'] ??= 0; values['@flash_duration'] ??= 5;
+      values['@se'] ??= { __class: 'RPG::SE', ivars: { '@name': '', '@volume': 80, '@pitch': 100 } };
+      values['@flash_color'] ??= { __class: 'Color', ivars: { '@red': 255, '@green': 255, '@blue': 255, '@alpha': 255 } };
+    }
+    return node;
+  });
+  const staged = { ...ivars, [descriptor.ivar]: { ...raw, items: fresh } };
+  const local: ComplexPatchResult = { patchedFields: 0, blockers: [] };
+  patch(descriptor, staged, rowValue, path, idMap, local);
+  if (local.blockers.length) { result.blockers.push(...local.blockers); return; }
+  raw.items = fresh;
+  result.patchedFields += 1;
+}
+
+function patchAnimationTimingsValues(
+  descriptor: ComplexFieldDescriptor,
+  ivars: Record<string, unknown>,
+  rowValue: unknown,
+  path: string,
+  idMap: Map<number, Record<string, unknown>>,
+  result: ComplexPatchResult
+): void {
   const items = rawArrayItems(deref(ivars[descriptor.ivar], idMap));
   if (items === null || !Array.isArray(rowValue) || items.length !== rowValue.length) {
     result.blockers.push(path);
@@ -787,6 +845,17 @@ function patchAnimationTimingsField(
  * blocks the ENTIRE field and mutates nothing.
  */
 function patchAnimationFramesField(
+  descriptor: ComplexFieldDescriptor,
+  ivars: Record<string, unknown>,
+  rowValue: unknown,
+  path: string,
+  idMap: Map<number, Record<string, unknown>>,
+  result: ComplexPatchResult
+): void {
+  patchAnimationStructure(descriptor, ivars, rowValue, path, idMap, result, true);
+}
+
+function patchAnimationFramesValues(
   descriptor: ComplexFieldDescriptor,
   ivars: Record<string, unknown>,
   rowValue: unknown,
@@ -921,9 +990,8 @@ function patchIntArrayField(
 
 /**
  * Patch system `@test_battlers` (array of `RPG::System::TestBattler`) in place.
- * ALL-OR-NOTHING: the array length must be unchanged (adding/removing a battler
- * needs Ruby-side object synthesis with a fresh nested `@equips` array, so it is
- * blocked). Per battler it patches the `@actor_id`/`@level` int scalars and the
+ * ALL-OR-NOTHING: new members receive a native TestBattler and equipment array.
+ * Per battler it patches the `@actor_id`/`@level` int scalars and the
  * nested `@equips` int array — the latter as a variable-length int array (bare
  * ints carry no Marshal identity, so its own resize is byte-safe). Any shape or
  * kind mismatch blocks the ENTIRE field and mutates nothing (writes are queued,
@@ -937,7 +1005,21 @@ function patchTestBattlersField(
   idMap: Map<number, Record<string, unknown>>,
   result: ComplexPatchResult
 ): void {
-  const items = rawArrayItems(deref(ivars[descriptor.ivar], idMap));
+  const container = deref(ivars[descriptor.ivar], idMap);
+  const items = rawArrayItems(container);
+  if (isRecord(container) && items !== null && Array.isArray(rowValue) && items.length !== rowValue.length) {
+    const fresh = rowValue.map((row, index) => {
+      if (!isRecord(row)) return undefined;
+      const previous = deref(items[index], idMap);
+      return isRecord(previous) ? cloneTemplateElement(resolveCommandReferences(previous, [...idMap.values()])) : { __class: 'RPG::System::TestBattler', ivars: { '@actor_id': 1, '@level': 1, '@equips': { __class: 'Array', items: [0,0,0,0,0] } } };
+    });
+    const local: ComplexPatchResult = { patchedFields: 0, blockers: [] };
+    patchTestBattlersField(descriptor, { ...ivars, [descriptor.ivar]: { ...container, items: fresh } }, rowValue, path, idMap, local);
+    if (local.blockers.length) { result.blockers.push(...local.blockers); return; }
+    container.items = fresh;
+    result.patchedFields++;
+    return;
+  }
   if (items === null || !Array.isArray(rowValue) || items.length !== rowValue.length) {
     result.blockers.push(path);
     return;

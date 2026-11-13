@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
+import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
+import RmvaBattleTestButton from '../RmvaBattleTestButton.vue';
 import { useDatabaseStore } from '@core/store/useDatabaseStore';
 import { useProjectStore } from '@core/store/useProjectStore';
 import { resolveGraphicUrl } from '../../graphicResolver';
@@ -16,6 +18,7 @@ const emit = defineEmits<{
 }>();
 
 const $t = i18n.global.t;
+const rowContext = inject(ROW_CONTEXT_KEY, undefined);
 const resolver = createRmvaResolver();
 
 interface TroopMember {
@@ -118,6 +121,10 @@ const dragMember = (index: number, event: PointerEvent): void => {
 </script>
 
 <template>
+  <RmvaBattleTestButton
+    v-if="rowContext"
+    :troop-id="Number(rowContext.row.value.id)"
+  />
   <div
     class="rmva-troop-members-widget"
     :data-field="field.name"

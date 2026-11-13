@@ -4,6 +4,10 @@ import { i18n } from '@core/i18n';
 import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
 import type { FieldSchema } from '@core/schema/types';
 import { useProjectStore } from '@core/store/useProjectStore';
+import { readDir } from '@tauri-apps/plugin-fs';
+import { getFileUrl } from '@core/services/fsSystem';
+import { joinPaths } from '@core/utils/path';
+import { resolveRmvaProjectRoot } from '../../rmvaProjectRoot';
 import RmvaAnimationTimingsWidget from './RmvaAnimationTimingsWidget.vue';
 import { resolveGraphicUrl, listGraphicNames } from '../../graphicResolver';
 import {
@@ -16,9 +20,12 @@ import {
   encodeCell,
   flashStateAt,
   insertFrame,
+  interpolateFrames,
+  transformFrames,
   normalizeFrames,
   removeCell,
   sheetColumns,
+  subtractPixels,
   type FlashState,
   type RmvaCell,
   type RmvaFrame
@@ -32,7 +39,7 @@ import {
  * blend, hue). A rAF loop plays the sequence; a clickable timeline scrubs frames.
  * Defaults to a read-only player, with an opt-in edit mode for frame/cell
  * changes. Timings are edited by the shared {@link RmvaAnimationTimingsWidget},
- * which owns the fixed-length (byte-safe) timing contract; this player only
+ * which owns timing creation and editing; this player
  * reads them to render flash effects. All frame writes go through commitFrames so
  * row-context updates cannot be clobbered by simultaneous modelValue emits.
  */
@@ -80,10 +87,64 @@ const sheet2 = ref<HTMLImageElement | null>(null);
 const currentFrame = ref(0);
 const isPlaying = ref(false);
 const editMode = ref(false);
+const rangeStart = ref(1);
+const rangeEnd = ref(1);
+const offsetX = ref(0);
+const offsetY = ref(0);
+const scalePercent = ref(100);
+const copiedFrame = ref<RmvaFrame | null>(null);
+function copyCurrentFrame(): void { copiedFrame.value = frames.value[currentFrame.value] ? JSON.parse(JSON.stringify(frames.value[currentFrame.value])) : null; }
+function pasteCurrentFrame(): void {
+  if (!copiedFrame.value || !frames.value[currentFrame.value]) return;
+  commitFrames(replaceFrame(frames.value, currentFrame.value, JSON.parse(JSON.stringify(copiedFrame.value))));
+}
+const animationCopy = (en: string, zh: string): string => i18n.global.locale.value === 'zh-CN' ? zh : en;
+function applyRange(interpolate: boolean): void {
+  const start = Math.max(0, Math.min(frameCount.value - 1, rangeStart.value - 1));
+  const end = Math.max(start, Math.min(frameCount.value - 1, rangeEnd.value - 1));
+  commitFrames(interpolate ? interpolateFrames(frames.value, start, end) : transformFrames(frames.value, start, end, offsetX.value, offsetY.value, scalePercent.value));
+}
 const noGraphic = ref(false);
 const selectedCellIndex = ref<number | undefined>(undefined);
 const dragDraftCell = ref<RmvaCell | undefined>(undefined);
 const timings = ref<RmvaTiming[]>([]);
+const soundFiles = new Map<string, string>();
+const soundPlayers = new Set<HTMLAudioElement>();
+let soundGeneration = 0;
+watch(() => [store.project.projectPath, rtpPath.value, store.resourceVersion], async () => {
+  const generation = ++soundGeneration;
+  const next = new Map<string, string>();
+  const root = store.project.projectPath ? await resolveRmvaProjectRoot(store.project.projectPath) : '';
+  for (const base of [root, rtpPath.value]) {
+    if (!base) continue;
+    const directory = joinPaths(base, 'Audio', 'SE');
+    try {
+      for (const entry of await readDir(directory)) {
+        if (entry.isFile && /\.(ogg|wav|mp3|m4a)$/i.test(entry.name)) {
+          const name = entry.name.replace(/\.[^.]+$/, '').toLowerCase();
+          if (!next.has(name)) next.set(name, joinPaths(directory, entry.name));
+        }
+      }
+    } catch (cause) { console.error('[RmvaAnimationEditor] SE resources:', cause); }
+  }
+  if (generation !== soundGeneration) return;
+  soundFiles.clear();
+  for (const [name, path] of next) soundFiles.set(name, path);
+}, { immediate: true });
+function playFrameSounds(): void {
+  for (const timing of timings.value) {
+    if (timing.frame !== currentFrame.value || !timing.se.name) continue;
+    const path = soundFiles.get(timing.se.name.toLowerCase());
+    if (!path) continue;
+    const audio = new Audio(getFileUrl(path));
+    audio.volume = timing.se.volume / 100;
+    audio.preservesPitch = false;
+    audio.playbackRate = timing.se.pitch / 100;
+    soundPlayers.add(audio);
+    audio.onended = () => soundPlayers.delete(audio);
+    void audio.play().catch(cause => { soundPlayers.delete(audio); console.error('[RmvaAnimationEditor] SE playback:', cause); });
+  }
+}
 /** Raw sibling timings, handed to the shared editor so unknown fields survive. */
 const rawTimings = computed<unknown[]>(() => {
   const value = rowContext?.row.value.timings;
@@ -185,8 +246,8 @@ const commitFrames = (nextFrames: RmvaFrame[]): void => {
 };
 
 /**
- * Timings are a fixed-length sibling field: the shared widget only patches
- * existing entries and preserves unknown nested values, so the emitted array is
+ * Timings are a sibling field: the shared widget preserves unknown nested
+ * values when editing existing entries, so the emitted array is
  * written through verbatim. Local state is refreshed immediately for the canvas
  * flash preview (the row-context watch would otherwise lag a tick).
  */
@@ -228,16 +289,19 @@ const loadSheets = async (): Promise<void> => {
   draw();
 };
 
-const drawSheet = (ctx: CanvasRenderingContext2D, frame: RmvaFrame, img: HTMLImageElement, hue: number): void => {
+const drawSheet = (destination: CanvasRenderingContext2D, frame: RmvaFrame, img: HTMLImageElement, hue: number): void => {
   const cols = sheetColumns(img.naturalWidth || img.width);
-  ctx.filter = hue !== 0 ? `hue-rotate(${hue}deg)` : 'none';
   for (let c = 0; c < frame.cellMax; c += 1) {
     const cell = decodeCell(frame, c);
     if (!cell) continue;
+    const layer = cell.blend === 2 ? document.createElement('canvas') : null;
+    if (layer) { layer.width = destination.canvas.width; layer.height = destination.canvas.height; }
+    const ctx = layer?.getContext('2d') ?? destination;
     const rect = cellSourceRect(cell.pattern, cols);
     const drawSize = rect.size * (cell.scale / 100);
 
     ctx.save();
+    ctx.filter = hue !== 0 ? `hue-rotate(${hue}deg)` : 'none';
     ctx.globalAlpha = Math.max(0, Math.min(1, cell.opacity / 255));
     ctx.globalCompositeOperation = cell.blend === 1 ? 'lighter' : 'source-over';
     // Center of the view + the cell's pixel offset, all in the scaled space.
@@ -251,8 +315,12 @@ const drawSheet = (ctx: CanvasRenderingContext2D, frame: RmvaFrame, img: HTMLIma
       (-drawSize / 2) * scale.value, (-drawSize / 2) * scale.value, drawSize * scale.value, drawSize * scale.value
     );
     ctx.restore();
+    if (layer) {
+      const pixels = destination.getImageData(0, 0, layer.width, layer.height);
+      subtractPixels(pixels.data, ctx.getImageData(0, 0, layer.width, layer.height).data);
+      destination.putImageData(pixels, 0, 0);
+    }
   }
-  ctx.filter = 'none';
 };
 
 const selectedCell = computed<RmvaCell | undefined>(() => {
@@ -360,6 +428,7 @@ const tick = (now: number): void => {
     lastTick = now;
     if (frameCount.value > 0) {
       currentFrame.value = (currentFrame.value + 1) % frameCount.value;
+      playFrameSounds();
       draw();
     }
   }
@@ -370,11 +439,14 @@ const play = (): void => {
   if (editMode.value || isPlaying.value || frameCount.value === 0) return;
   isPlaying.value = true;
   lastTick = 0;
+  playFrameSounds();
   rafId = requestAnimationFrame(tick);
 };
 
 const pause = (): void => {
   isPlaying.value = false;
+  for (const player of soundPlayers) player.pause();
+  soundPlayers.clear();
   if (rafId !== 0) {
     cancelAnimationFrame(rafId);
     rafId = 0;
@@ -552,19 +624,32 @@ const deleteSelectedCell = (): void => {
   draw();
 };
 
+function shiftTimings(index: number, delta: 1 | -1): void {
+  const raw = rowContext?.row.value.timings;
+  if (!Array.isArray(raw)) return;
+  commitTimings(raw.flatMap(entry => {
+    if (!isRecord(entry) || typeof entry.frame !== 'number') return [entry];
+    if (delta === -1 && entry.frame === index) return [];
+    return [{ ...entry, frame: entry.frame >= index ? entry.frame + delta : entry.frame }];
+  }));
+}
+
 const insertCurrentFrame = (): void => {
+  shiftTimings(currentFrame.value + 1, 1);
   const nextFrames = insertFrame(frames.value, currentFrame.value + 1);
   selectedCellIndex.value = undefined;
   commitFrames(nextFrames);
 };
 
 const duplicateCurrentFrame = (): void => {
+  shiftTimings(currentFrame.value + 1, 1);
   const nextFrames = duplicateFrame(frames.value, currentFrame.value);
   selectedCellIndex.value = undefined;
   commitFrames(nextFrames);
 };
 
 const deleteCurrentFrame = (): void => {
+  shiftTimings(currentFrame.value, -1);
   const nextFrames = deleteFrame(frames.value, currentFrame.value);
   currentFrame.value = Math.max(0, Math.min(currentFrame.value, nextFrames.length - 1));
   selectedCellIndex.value = undefined;
@@ -659,6 +744,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  soundGeneration++;
   pause();
   resizeObserver?.disconnect();
   resizeObserver = undefined;
@@ -801,6 +887,22 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="rmva-animation-editor__btn"
+          :disabled="!frameCount"
+          @click="copyCurrentFrame"
+        >
+          {{ animationCopy('Copy frame', '复制帧') }}
+        </button>
+        <button
+          type="button"
+          class="rmva-animation-editor__btn"
+          :disabled="!copiedFrame || !frameCount"
+          @click="pasteCurrentFrame"
+        >
+          {{ animationCopy('Paste frame', '粘贴帧') }}
+        </button>
+        <button
+          type="button"
+          class="rmva-animation-editor__btn"
           data-editor-action="insert-frame"
           @click="insertCurrentFrame"
         >
@@ -826,6 +928,54 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
+      <div class="rmva-animation-editor__cell-actions">
+        <label>{{ animationCopy('From frame', '起始帧') }}<input
+          v-model.number="rangeStart"
+          type="number"
+          min="1"
+          :max="frameCount"
+        ></label>
+        <label>{{ animationCopy('To frame', '结束帧') }}<input
+          v-model.number="rangeEnd"
+          type="number"
+          min="1"
+          :max="frameCount"
+        ></label>
+        <button
+          type="button"
+          class="rmva-animation-editor__btn"
+          :disabled="rangeEnd <= rangeStart + 1 || frameCount < 3"
+          @click="applyRange(true)"
+        >
+          {{ animationCopy('Interpolate frames', '帧间插值') }}
+        </button>
+        <label>X<input
+          v-model.number="offsetX"
+          type="number"
+          min="-1000"
+          max="1000"
+        ></label>
+        <label>Y<input
+          v-model.number="offsetY"
+          type="number"
+          min="-1000"
+          max="1000"
+        ></label>
+        <label>{{ animationCopy('Scale %', '缩放 %') }}<input
+          v-model.number="scalePercent"
+          type="number"
+          min="1"
+          max="1000"
+        ></label>
+        <button
+          type="button"
+          class="rmva-animation-editor__btn"
+          :disabled="!frameCount"
+          @click="applyRange(false)"
+        >
+          {{ animationCopy('Apply to range', '应用到帧区间') }}
+        </button>
+      </div>
       <div class="rmva-animation-editor__cell-actions">
         <button
           type="button"

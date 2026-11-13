@@ -385,7 +385,7 @@ describe('RmvaAnimationEditorWidget', () => {
     expect(patch?.frames).toHaveLength(1);
   });
 
-  it('edits existing timings through the shared fixed-length editor and never adds or removes', async () => {
+  it('edits existing timings through the shared editor', async () => {
     const row = {
       animation1Name: 'Attack1',
       animation1Hue: 0,
@@ -397,9 +397,6 @@ describe('RmvaAnimationEditorWidget', () => {
     await flushAsync();
     await enterEditMode(root);
 
-    // The byte-safe export blocks length changes, so no add/remove affordance exists.
-    expect(root.querySelector('[data-editor-action="add-timing"]')).toBeNull();
-    expect(root.querySelector('[data-editor-action="remove-timing"]')).toBeNull();
 
     const frameInput = root.querySelector<HTMLInputElement>('[data-timing-field="frame"]');
     expect(frameInput).not.toBeNull();

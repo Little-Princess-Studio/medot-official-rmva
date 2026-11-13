@@ -214,7 +214,15 @@ describe('RMVA commercial-delivery coverage matrix', () => {
     expect(databaseFile(result, tableId)?.marshalEqual, `${tableId} marshalEqual`).toBe(true);
     expect(result.droppedFields, `${tableId} blockers`).toEqual([]);
     for (const field of fields) {
-      expect(mappedRow?.[field], `${tableId}.${field} writeback`).toEqual(editedRow[field]);
+      if (tableId === 'animations' && Array.isArray(editedRow[field])) {
+        const actual = mappedRow?.[field];
+        const values = Array.isArray(actual) ? actual.map(entry => {
+          if (!entry || typeof entry !== 'object') return entry;
+          const { __animationOrigin: _origin, ...fields } = entry;
+          return fields;
+        }) : actual;
+        expect(values, `${tableId}.${field} writeback`).toEqual(editedRow[field]);
+      } else expect(mappedRow?.[field], `${tableId}.${field} writeback`).toEqual(editedRow[field]);
     }
   });
 
