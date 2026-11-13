@@ -23,7 +23,8 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 }));
 vi.mock('@core/services/persistence', () => ({ safeWriteFile: mocks.write }));
 vi.mock('@core/plugins/core/projectHooks', () => ({ registerProjectSaveHook: mocks.saveHook }));
-vi.mock('@core/services/projectRun', () => ({ registerProjectRunProvider: mocks.runProvider }));
+vi.mock('@core/services/projectRun', () => ({ registerProjectRunProvider: mocks.runProvider, registerProjectScriptProvider: vi.fn() }));
+vi.mock('./scriptWorkspace', () => ({ prepareRmvaScriptDirectory: vi.fn(), packRmvaScriptDirectory: vi.fn(), rmvaScriptDirectory: () => '/project/GameScripts' }));
 vi.mock('./rmvaProjectRoot', () => ({ resolveRmvaProjectRoot: async (root: string) => `${root}/RMProject` }));
 vi.mock('./templateBridge', () => ({
   createRmvaSeed: mocks.seed,

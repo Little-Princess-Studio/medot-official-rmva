@@ -110,6 +110,21 @@ fn rpc_error(code: &str, cause: impl Into<String>) -> RpcError {
 
 fn dispatch(method: &str, params: serde_json::Value) -> Result<serde_json::Value, RpcError> {
     match method {
+        "export_scripts" => {
+            let params: ParseParams = serde_json::from_value(params)
+                .map_err(|e| rpc_error("invalid_params", e.to_string()))?;
+            medot_template_rmva::export_scripts(&params.path)
+                .map(|sections| serde_json::json!(sections))
+                .map_err(|e| rpc_error("script_export_failed", e))
+        }
+        "pack_scripts" => {
+            let sections: Vec<medot_template_rmva::ScriptSection> =
+                serde_json::from_value(params["sections"].clone())
+                    .map_err(|e| rpc_error("invalid_params", e.to_string()))?;
+            medot_template_rmva::pack_script_bytes(&sections)
+                .map(|bytes| serde_json::json!(bytes))
+                .map_err(|e| rpc_error("script_pack_failed", e))
+        }
         "parse_rvdata2" => {
             let params: ParseParams = serde_json::from_value(params)
                 .map_err(|error| rpc_error("invalid_params", error.to_string()))?;
@@ -185,7 +200,9 @@ fn dispatch(method: &str, params: serde_json::Value) -> Result<serde_json::Value
 /// because the editor refuses calls to unadvertised methods: a method
 /// implemented but missing here is unreachable, and one listed but not
 /// implemented fails only when a user triggers it.
-const SUPPORTED_METHODS: [&str; 8] = [
+const SUPPORTED_METHODS: [&str; 10] = [
+    "export_scripts",
+    "pack_scripts",
     "parse_rvdata2",
     "dump_rvdata2_serialize",
     "serialize_rvdata2_bytes",

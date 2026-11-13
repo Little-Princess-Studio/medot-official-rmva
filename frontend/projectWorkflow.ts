@@ -3,7 +3,8 @@ import type { GameProject, MapEvent, MapEventPageSummary } from '@core/store/use
 import type { EventDefinition } from '@core/types/eventFile';
 import type { DatabaseDocument } from '@core/database/models';
 import { registerProjectSaveHook, type ProjectSaveContext } from '@core/plugins/core/projectHooks';
-import { registerProjectRunProvider, type ProjectRunTarget } from '@core/services/projectRun';
+import { registerProjectRunProvider, registerProjectScriptProvider, type ProjectRunTarget } from '@core/services/projectRun';
+import { prepareRmvaScriptDirectory, packRmvaScriptDirectory, rmvaScriptDirectory, loadRmvaScriptOrder, saveRmvaScriptOrder, insertRmvaScript, includeRmvaScript } from './scriptWorkspace';
 import { safeWriteFile, type SavePlanFile } from '@core/services/persistence';
 import { joinPaths, normalizePath } from '@core/utils/path';
 import { createRmvaSeed, parseRvdata2, serializeRvdata2Bytes } from './templateBridge';
@@ -371,7 +372,7 @@ export async function prepareRmvaProject(context: ProjectSaveContext): Promise<P
     system.ivars['@start_y'] = 0;
   }
   const active = [...RMVA_DATABASE_FILES.map((file) => file.path.slice(5)), 'MapInfos.rvdata2', ...maps.map((map) => map.fileName)];
-  if (state.hashes['Scripts.rvdata2']) active.push('Scripts.rvdata2');
+  if (state.hashes['Scripts.rvdata2'] && !await exists(joinPaths(rmvaScriptDirectory(context.project), 'scripts.config.json'))) active.push('Scripts.rvdata2');
   for (const file of active) {
     const hash = state.hashes[file];
     if (!hash) continue;
@@ -406,13 +407,14 @@ export async function rmvaRunTargets(project: GameProject): Promise<readonly Pro
   // external executable must be staged into RMProject and launched there.
   const runtime = await resolveRmvaNativeRuntime(project, nativeRoot);
   const targets: ProjectRunTarget[] = [{ id: 'rmva-native', label: 'RPG Maker VX Ace', executable: runtime.executable, args: [], workingDirectory: nativeRoot,
-    ...(runtime.sourceExecutable === null ? {} : { prepare: async () => { await stageRmvaNativeRuntime(project, nativeRoot); } }),
+    prepare: async () => { await packRmvaScriptDirectory(project); if (runtime.sourceExecutable !== null) await stageRmvaNativeRuntime(project, nativeRoot); },
     ...(runtime.unavailableReason ? { unavailableReason: runtime.unavailableReason } : {}) }];
   if (project.settings?.backendEngineId === 'godot-rmva') {
     const executable = project.settings.runtimeExecutables?.['rmva-godot'] ?? '';
     const runtimeExists = await exists(joinPaths(project.projectPath, 'project.godot'));
     targets.push({ id: 'rmva-godot', label: 'Godot (.NET / RGSS-Godot)', executable, args: ['--path', normalizePath(project.projectPath)], workingDirectory: project.projectPath,
       prepare: async () => {
+        await packRmvaScriptDirectory(project);
         if (!await exists(joinPaths(project.projectPath, '.godot', 'mono', 'temp', 'bin', 'Debug', 'RGSS-Godot.dll'))) {
           await scaffoldRmvaGodot(project.projectPath, project);
         }
@@ -423,6 +425,9 @@ export async function rmvaRunTargets(project: GameProject): Promise<readonly Pro
 }
 
 export function registerRmvaProjectWorkflow(): void {
+  registerProjectScriptProvider('rmva-support', 'rmva', project => ({ label: project.settings?.backendEngineId === 'godot-rmva' ? 'Godot Ruby' : 'RMVA Ruby', prepareDirectory: () => prepareRmvaScriptDirectory(project), order: {
+    load: () => loadRmvaScriptOrder(project), save: document => saveRmvaScriptOrder(project, document), insert: (document, index, name) => insertRmvaScript(project, document, index, name), include: (document, index, file) => includeRmvaScript(project, document, index, file)
+  } }));
   registerProjectSaveHook('rmva-support', 'rmva', collectRmvaSaveFiles);
   registerProjectRunProvider('rmva-support', 'rmva', rmvaRunTargets);
 }
