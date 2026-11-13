@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties } from 'vue';
 import ZoomablePreview from '@core/components/shared/ZoomablePreview.vue';
+import RmvaMapEventGraphic from './RmvaMapEventGraphic.vue';
+import { readRmvaState } from '../projectWorkflow';
+import { pageGraph } from '../database/eventPage';
+import type { JsonGraph } from '../eventCommands';
 import { useEditorApi, type MapEvent } from '@core/store/editorApi';
 import { useProjectStore, type ToolType } from '@core/store/useProjectStore';
 import {
@@ -104,6 +108,29 @@ const mapHeight = computed(() => currentMap.value?.height ?? 1);
 const canvasWidth = computed(() => mapWidth.value * tileSize.value);
 const canvasHeight = computed(() => mapHeight.value * tileSize.value);
 const mapEvents = computed<MapEvent[]>(() => Object.values(currentMap.value?.events ?? {}));
+const nativeMap = shallowRef<JsonGraph | null>(null);
+let nativeMapGeneration = 0;
+watch(() => [store.project.projectPath, store.currentMapId], async () => {
+  const token = ++nativeMapGeneration;
+  nativeMap.value = null;
+  if (!store.project.projectPath) return;
+  try {
+    const { state } = await readRmvaState(store.project.projectPath);
+    const number = currentMap.value?.formatData?.rmvaMapId ?? store.currentMapId;
+    if (token === nativeMapGeneration) nativeMap.value = pageGraph(state.graphs[`Map${String(number).padStart(3, '0')}.rvdata2`]);
+  } catch (cause: unknown) { if (token === nativeMapGeneration) console.error('[RmvaMapEditor] Event graphics baseline:', cause); }
+}, { immediate: true });
+function nativeEventPage(event: MapEvent): JsonGraph | null {
+  const root = nativeMap.value;
+  const hash = root?.ivars?.['@events'];
+  const entries = hash && typeof hash === 'object' && 'entries' in hash && Array.isArray(hash.entries) ? hash.entries : [];
+  const pair = entries.find(entry => Array.isArray(entry) && Number(entry[0]) === Number(event.eventId));
+  const object = Array.isArray(pair) ? pageGraph(pair[1], root) : null;
+  const pages = object?.ivars?.['@pages'];
+  const items = pages && typeof pages === 'object' && 'items' in pages && Array.isArray(pages.items) ? pages.items : [];
+  const index = isActiveEvent(event) ? parseMapEventPageId(api.activeEventId.value ?? '')?.pageIndex ?? 0 : 0;
+  return pageGraph(items[index], root);
+}
 
 // 'auto' = VX Ace automatic placement (default): the editor picks the z-plane
 // per tile. The numeric values select a single manual layer (advanced/repair).
@@ -932,7 +959,11 @@ function isActiveEvent(event: MapEvent): boolean {
             @click.stop="selectEventMarker(event)"
             @dblclick.stop="openEventMarker(event)"
           >
-            ⚡
+            <RmvaMapEventGraphic
+              :native-page="nativeEventPage(event)"
+              :document-id="isActiveEvent(event) && api.activeEventId.value ? api.activeEventId.value : activeEventDocumentId(event)"
+              :size="tileSize - 4"
+            />
           </button>
         </div>
       </ZoomablePreview>

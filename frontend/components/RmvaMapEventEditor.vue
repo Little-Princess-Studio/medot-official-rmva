@@ -125,6 +125,7 @@ async function deletePage(): Promise<void> {
     :prepare-flow="flow => commandListToFlow(flowToCommandList(flow))"
     :history-data="settings"
     @restore-history-data="settings = pageGraph($event)"
+    @saved="store.bumpResourceVersion()"
     @close="emit('close')"
   >
     <template #page-controls>
