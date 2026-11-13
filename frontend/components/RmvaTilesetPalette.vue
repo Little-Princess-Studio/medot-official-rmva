@@ -23,6 +23,7 @@ const chinese = computed(() => i18n.global.locale.value === 'zh-CN');
 const modes = computed(() => [
   { id: 'auto', label: chinese.value ? '图块' : 'Tiles' },
   { id: '3', label: chinese.value ? '阴影' : 'Shadows' },
+  { id: 'regions', label: chinese.value ? '区域' : 'Regions' },
   { id: 'events', label: chinese.value ? '事件' : 'Events' }
 ]);
 
@@ -234,6 +235,7 @@ function selectTool(tool: 'pen' | 'rectangle' | 'fill'): void {
 
 function setEraser(): void {
   mapTools.placePlayerStart = false;
+  if (store.currentLayer === 'regions') { mapTools.regionId = 0; return; }
   if (store.currentLayer === 'events') store.currentLayer = 'auto';
   store.selectedTileArea = null;
   store.selectedTileId = 0;
@@ -358,8 +360,8 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
       <button
         type="button"
         class="rmva-palette__tool"
-        :class="{ active: store.selectedTileId === 0 }"
-        :aria-pressed="store.selectedTileId === 0"
+        :class="{ active: store.currentLayer === 'regions' ? mapTools.regionId === 0 : store.selectedTileId === 0 }"
+        :aria-pressed="store.currentLayer === 'regions' ? mapTools.regionId === 0 : store.selectedTileId === 0"
         :aria-label="$t('map.tileset.eraserLabel')"
         :title="$t('map.tileset.eraserLabel')"
         @click="setEraser"
@@ -373,11 +375,28 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
       </button>
     </div>
     <div class="rmva-palette__current">
-      {{ $t('map.tileset.selectedId') }} <strong>{{ store.selectedTileId }}</strong>
+      {{ $t('map.tileset.selectedId') }} <strong>{{ store.currentLayer === 'regions' ? mapTools.regionId : store.selectedTileId }}</strong>
+    </div>
+    <div
+      v-if="store.currentLayer === 'regions'"
+      class="rmva-palette__regions"
+      :aria-label="chinese ? '区域编号' : 'Region ID'"
+    >
+      <button
+        v-for="id in 64"
+        :key="id"
+        type="button"
+        :aria-pressed="mapTools.regionId === id - 1"
+        :class="{ active: mapTools.regionId === id - 1 }"
+        :style="{ backgroundColor: id > 1 ? `hsl(${(id - 1) * 47 % 360} 65% 30%)` : 'transparent' }"
+        @click="mapTools.regionId = id - 1"
+      >
+        {{ id - 1 }}
+      </button>
     </div>
 
     <p
-      v-if="availableSheets.length === 0"
+      v-else-if="availableSheets.length === 0"
       class="rmva-palette__empty"
     >
       {{ $t('map.tileset.noTilesets') }}
@@ -447,6 +466,9 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
 </template>
 
 <style scoped>
+.rmva-palette__regions { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; padding: 8px; }
+.rmva-palette__regions button { padding: 0; min-height: 28px; color: #fff; border: 1px solid #484f58; border-radius: 2px; cursor: pointer; }
+.rmva-palette__regions button[aria-pressed='true'] { outline: 2px solid #fff; outline-offset: -3px; }
 .rmva-palette {
   display: flex;
   flex-direction: column;

@@ -10,6 +10,12 @@ import { joinPaths, normalizePath } from '@core/utils/path';
 import { createRmvaSeed, parseRvdata2, serializeRvdata2Bytes } from './templateBridge';
 import { RMVA_DATABASE_FILES, importRmvaMapGraph, toStoreMaps, type ImportedRmvaMap } from './importer';
 import { mapRmvaDatabase, SCALAR_FIELD_DESCRIPTORS } from './mapper';
+import {
+  RMVA_MAP_PROPERTIES_KEY,
+  applyRmvaMapProperties,
+  normalizeRmvaMapProperties,
+  readRmvaMapPropertiesFromGraph
+} from './mapProperties';
 import { buildMapGraph } from './mapExport';
 import { buildMapInfosGraph, importMapInfosGraph, type ImportedMapInfo } from './mapInfos';
 import { patchTableGraph } from './database/dbTableExport';
@@ -22,6 +28,7 @@ import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
 import { resolveRmvaNativeRuntime, stageRmvaNativeRuntime } from './nativeRuntime';
 import { scaffoldRmvaGodot } from './scaffold';
 import { marshalEqual } from './marshalEqual';
+import { allocateEventId } from './eventIdentity';
 
 type Graph = Record<string, unknown>;
 export interface RmvaProjectState {
@@ -39,6 +46,21 @@ const mapFile = (id: number): string => `Map${String(id).padStart(3, '0')}.rvdat
 const record = (value: unknown): value is Graph => typeof value === 'object' && value !== null && !Array.isArray(value);
 const json = (file: SavePlanFile): unknown => JSON.parse(typeof file.contents === 'string' ? file.contents : new TextDecoder().decode(file.contents));
 type WorkflowMap = GameProject['maps'][string] & { formatData?: Record<string, unknown> };
+
+/** Map metadata written by the properties panel, or the retained native values. */
+function workflowMapProperties(map: WorkflowMap, source: Graph): ReturnType<typeof readRmvaMapPropertiesFromGraph> {
+  return normalizeRmvaMapProperties(map.formatData?.[RMVA_MAP_PROPERTIES_KEY]) ?? readRmvaMapPropertiesFromGraph(source);
+}
+
+/** Seed the editor document from native values the map editor does not own. */
+function seedWorkflowMapProperties(map: WorkflowMap, source: Graph): void {
+  map.formatData = { ...map.formatData, [RMVA_MAP_PROPERTIES_KEY]: readRmvaMapPropertiesFromGraph(source) };
+}
+
+/** Keep the editor document in sync with the values written to native data. */
+function storeWorkflowMapProperties(map: WorkflowMap, source: Graph): void {
+  map.formatData = { ...map.formatData, [RMVA_MAP_PROPERTIES_KEY]: readRmvaMapPropertiesFromGraph(source) };
+}
 
 export async function hashRmvaBytes(bytes: Uint8Array): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer);
@@ -111,6 +133,8 @@ export async function initializeRmvaProject(project: GameProject, seed?: Record<
   project.maps = toStoreMaps(maps, 32);
   for (const [id, map] of Object.entries(project.maps)) {
     map.formatData = { rmvaMapId: state.mapIds[id] };
+    const source = state.graphs[mapFile(state.mapIds[id])];
+    if (source) seedWorkflowMapProperties(map as WorkflowMap, source);
   }
   applyRmvaMapOrganization(project, infos.entries, state.mapIds);
   project.lastActiveMapId = Object.keys(project.maps)[0];
@@ -176,9 +200,39 @@ function nativePage(previousPages: readonly unknown[], summary: MapEventPageSumm
   return parsed === null ? previousPages[index] : previousPages[parsed.pageIndex];
 }
 
+/** An editor event with the native identity assigned before the last save. */
+type WorkflowEvent = MapEvent & { nativeEventId?: unknown };
+
+/** A positive integer native identity carried by an editor event, if any. */
+function nativeEventIdentity(event: MapEvent): number | undefined {
+  const value = (event as WorkflowEvent).nativeEventId;
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
+/**
+ * Seed saved allocations from identities assigned before this save, so an id
+ * already referenced in an event document survives an unsaved deletion of the
+ * event that originally owned it. A key pinned to a different native id is a
+ * genuine conflict and must stop the save.
+ */
+function seedEventIdentities(mapping: Record<string, number>, events: Readonly<Record<string, MapEvent>>): void {
+  for (const [key, event] of Object.entries(events)) {
+    const native = nativeEventIdentity(event);
+    if (native === undefined) continue;
+    if (mapping[key] !== undefined && mapping[key] !== native) {
+      throw new Error(`RMVA event ${key} has conflicting native identities ${mapping[key]} and ${native}`);
+    }
+    const owner = Object.keys(mapping).find((candidate) => candidate !== key && mapping[candidate] === native);
+    if (owner !== undefined) {
+      throw new Error(`RMVA event ${key} claims native identity ${native} already used by ${owner}`);
+    }
+    mapping[key] = native;
+  }
+}
+
 function eventGraph(state: RmvaProjectState, old: ImportedRmvaMap | undefined, mapId: string, key: string, event: MapEvent): Graph {
   const mapping = state.eventIds[mapId] ??= {};
-  const id = allocateId(mapping, key);
+  const id = allocateEventId(mapping, key);
   const retained = old?.imported.events.find((entry) => Number(entry.eventId) === id);
   const graph = retained?._rmvaEvent ?? independentGraph(state.eventTemplate);
   if (!record(graph.ivars)) throw new Error(`Invalid native event ${mapId}/${key}`);
@@ -320,9 +374,25 @@ export async function prepareRmvaProject(context: ProjectSaveContext): Promise<P
     base.imported.width = current.width;
     base.imported.height = current.height;
     base.imported.tilesetId = current.tilesetId ?? 1;
+    const nativeSource = source ?? base.source;
+    base.imported._rmvaOpaque = applyRmvaMapProperties(
+      base.imported._rmvaOpaque,
+      workflowMapProperties(current as WorkflowMap, nativeSource),
+      nativeSource
+    );
     base.imported.layers = current.layers;
+    const reserved = current.formatData?.rmvaEventIds;
+    if (record(reserved)) {
+      for (const [eventKey, native] of Object.entries(reserved)) {
+        if (typeof native === 'number' && Number.isInteger(native) && native > 0) {
+          seedEventIdentities(state.eventIds[key] ??= {}, { [eventKey]: { eventId: eventKey, x: 0, y: 0, triggerType: 'Action', nativeEventId: native } } as Record<string, WorkflowEvent>);
+        }
+      }
+    }
+    seedEventIdentities(state.eventIds[key] ??= {}, current.events);
     base.imported.events = Object.entries(current.events).map(([eventKey, event]) => {
       const graph = eventGraph(state, old, key, eventKey, event);
+      Object.assign(event, { nativeEventId: state.eventIds[key][eventKey] });
       if (event.pages && record(graph.ivars)) {
         const nativePages = graph.ivars['@pages'];
         if (record(nativePages) && Array.isArray(nativePages.items)) {
@@ -349,6 +419,7 @@ export async function prepareRmvaProject(context: ProjectSaveContext): Promise<P
       if (!applyEventDocument(base, { ...doc, definition })) throw new Error(`Cannot apply RMVA event document ${stored.metadata.id}`);
     }
     state.graphs[file] = buildMapGraph(base.imported);
+    storeWorkflowMapProperties(current as WorkflowMap, state.graphs[file]);
     base.source = structuredClone(state.graphs[file]);
     maps.push(base);
     const previous = oldInfos.entries[String(id)];

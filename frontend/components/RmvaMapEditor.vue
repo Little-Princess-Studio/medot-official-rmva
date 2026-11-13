@@ -2,9 +2,13 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties } from 'vue';
 import ZoomablePreview from '@core/components/shared/ZoomablePreview.vue';
 import RmvaMapEventGraphic from './RmvaMapEventGraphic.vue';
+import RmvaMapProperties from './RmvaMapProperties.vue';
 import { readRmvaState } from '../projectWorkflow';
 import { pageGraph } from '../database/eventPage';
 import type { JsonGraph } from '../eventCommands';
+import { allocateEventId, eventIdMappingForMap } from '../eventIdentity';
+import { normalizeRmvaMapProperties } from '../mapProperties';
+import { resolveGraphicUrl } from '../graphicResolver';
 import { useEditorApi, type MapEvent } from '@core/store/editorApi';
 import { useProjectStore, type ToolType } from '@core/store/useProjectStore';
 import {
@@ -69,6 +73,10 @@ const store = useProjectStore();
 const databaseStore = useDatabaseStore();
 const mapTools = useRmvaMapTools();
 const chinese = computed(() => i18n.global.locale.value === 'zh-CN');
+const showMapProperties = ref(false);
+const propertiesDialog = ref<HTMLDialogElement | null>(null);
+function openMapProperties(): void { showMapProperties.value = true; propertiesDialog.value?.showModal(); }
+function closeMapProperties(): void { showMapProperties.value = false; propertiesDialog.value?.close(); }
 const playerStart = computed(() => {
   const system = databaseStore.getRow('system', '1');
   const mapId = currentMap.value?.formatData?.rmvaMapId ?? Number(store.currentMapId);
@@ -84,6 +92,7 @@ const { sheetImages, tileSize, generation } = useRmvaSheets();
 const canvasRef = shallowRef<HTMLCanvasElement | null>(null);
 const isPainting = ref(false);
 const eventPlacementMode = computed(() => api.currentLayer.value === 'events');
+const regionMode = computed(() => api.currentLayer.value === 'regions');
 const rectStart = ref<GridCoords | null>(null);
 const rectEnd = ref<GridCoords | null>(null);
 
@@ -109,6 +118,40 @@ const canvasWidth = computed(() => mapWidth.value * tileSize.value);
 const canvasHeight = computed(() => mapHeight.value * tileSize.value);
 const mapEvents = computed<MapEvent[]>(() => Object.values(currentMap.value?.events ?? {}));
 const nativeMap = shallowRef<JsonGraph | null>(null);
+const parallaxImage = shallowRef<HTMLImageElement | null>(null);
+let parallaxGeneration = 0;
+watch(() => [store.currentMapId, currentMap.value?.formatData?.rmvaProperties, store.project.rtpPath, store.resourceVersion], async () => {
+  const token = ++parallaxGeneration;
+  await nextTick();
+  if (token !== parallaxGeneration) return;
+  parallaxImage.value = null;
+  const properties = normalizeRmvaMapProperties(currentMap.value?.formatData?.rmvaProperties);
+  if (properties?.parallaxShow && properties.parallaxName) {
+    const url = await resolveGraphicUrl(properties.parallaxName, 'Parallaxes', store.project.assetConfig.tilesetsDir, store.project.rtpPath);
+    if (url && token === parallaxGeneration) {
+      const image = new Image();
+      image.onload = () => { if (token === parallaxGeneration) { parallaxImage.value = image; scheduleComposite(); } };
+      image.src = url;
+    }
+  }
+  scheduleComposite();
+}, { deep: true, immediate: true });
+function eventReservations(): Record<string, number> {
+  const map = currentMap.value;
+  if (!map) return {};
+  const stored = map.formatData?.rmvaEventIds;
+  const mapping: Record<string, number> = {};
+  if (stored && typeof stored === 'object') {
+    for (const [key, value] of Object.entries(stored)) {
+      if (typeof value === 'number' && Number.isInteger(value) && value > 0) mapping[key] = value;
+    }
+  }
+  for (const [key, event] of Object.entries(map.events ?? {})) {
+    if ('nativeEventId' in event && typeof event.nativeEventId === 'number') mapping[key] = event.nativeEventId;
+  }
+  map.formatData = { ...map.formatData, rmvaEventIds: mapping };
+  return mapping;
+}
 let nativeMapGeneration = 0;
 watch(() => [store.project.projectPath, store.currentMapId], async () => {
   const token = ++nativeMapGeneration;
@@ -117,7 +160,10 @@ watch(() => [store.project.projectPath, store.currentMapId], async () => {
   try {
     const { state } = await readRmvaState(store.project.projectPath);
     const number = currentMap.value?.formatData?.rmvaMapId ?? store.currentMapId;
-    if (token === nativeMapGeneration) nativeMap.value = pageGraph(state.graphs[`Map${String(number).padStart(3, '0')}.rvdata2`]);
+    if (token === nativeMapGeneration) {
+      nativeMap.value = pageGraph(state.graphs[`Map${String(number).padStart(3, '0')}.rvdata2`]);
+      Object.assign(eventReservations(), eventIdMappingForMap(state, store.currentMapId, number));
+    }
   } catch (cause: unknown) { if (token === nativeMapGeneration) console.error('[RmvaMapEditor] Event graphics baseline:', cause); }
 }, { immediate: true });
 function nativeEventPage(event: MapEvent): JsonGraph | null {
@@ -365,6 +411,15 @@ function composite(): void {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#0d1117';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (parallaxImage.value) {
+    const image = parallaxImage.value;
+    const properties = normalizeRmvaMapProperties(currentMap.value?.formatData?.rmvaProperties);
+    const width = properties?.parallaxLoopX ? canvas.width : image.naturalWidth;
+    const height = properties?.parallaxLoopY ? canvas.height : image.naturalHeight;
+    for (let y = 0; y < height; y += image.naturalHeight) {
+      for (let x = 0; x < width; x += image.naturalWidth) ctx.drawImage(image, x, y);
+    }
+  }
 
   for (const layer of rmvaLayers) {
     const lc = layerCanvases[layer.apiLayer];
@@ -375,6 +430,20 @@ function composite(): void {
     ctx.globalAlpha = previousAlpha;
   }
 
+  if (regionMode.value) {
+    const data = layerData(SHADOW_LAYER);
+    const size = tileSize.value;
+    ctx.font = `${Math.max(10, Math.floor(size / 3))}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let y = 0; y < mapHeight.value; y++) for (let x = 0; x < mapWidth.value; x++) {
+      const id = ((data?.[y]?.[x] ?? 0) >> 8) & 63;
+      if (!id) continue;
+      ctx.fillStyle = `hsla(${id * 47 % 360}, 65%, 30%, .75)`;
+      ctx.fillRect(x * size, y * size, size, size);
+      ctx.fillStyle = '#fff'; ctx.fillText(String(id), (x + .5) * size, (y + .5) * size);
+    }
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  }
   drawRectanglePreview(ctx);
   drawGrid(ctx);
 }
@@ -441,6 +510,16 @@ function refreshTouchedLayers(dirty: Map<number, LayerBounds>): void {
  */
 function applyCells(cells: readonly PaintCell[]): void {
   if (cells.length === 0) return;
+  if (regionMode.value) {
+    const dirty = new Map<number, LayerBounds>();
+    for (const cell of cells) {
+      const raw = api.getTile(store.currentMapId, cell.x, cell.y, SHADOW_LAYER);
+      writeTile(store.currentMapId, cell.x, cell.y, SHADOW_LAYER, (raw & ~0x3f00) | (mapTools.regionId << 8));
+      trackBounds(dirty, SHADOW_LAYER, cell.x, cell.y);
+    }
+    refreshTouchedLayers(dirty);
+    return;
+  }
 
   if (isShadowLayer.value) {
     const mapId = store.currentMapId;
@@ -450,7 +529,7 @@ function applyCells(cells: readonly PaintCell[]): void {
       // Shadow stores a 0..15 bitmask; the eraser (id 0) clears it. Any tile
       // selection on the shadow layer is treated as "set full shadow" (15) so a
       // globalId never leaks into the raw shadow table.
-      const value = cell.globalId === 0 ? 0 : 15;
+      const value = (api.getTile(mapId, cell.x, cell.y, layerIndex) & ~15) | (cell.globalId === 0 ? 0 : 15);
       writeTile(mapId, cell.x, cell.y, layerIndex, value);
       trackBounds(dirty, layerIndex, cell.x, cell.y);
     }
@@ -510,10 +589,16 @@ function applyCellsAuto(cells: readonly PaintCell[]): void {
 }
 
 function paintAt(coords: GridCoords): void {
+  if (regionMode.value) { applyCells([{ ...coords, globalId: mapTools.regionId }]); return; }
   applyCells(selectionCells(coords.x, coords.y, api.selectedTileId.value, selectedArea()));
 }
 
 function fillAt(coords: GridCoords): void {
+  if (regionMode.value) {
+    const grid: TileGrid = { width: mapWidth.value, height: mapHeight.value, get: (x, y) => (api.getTile(store.currentMapId, x, y, SHADOW_LAYER) >> 8) & 63, set: () => undefined };
+    applyCells(floodFillRegion(grid, coords.x, coords.y).map(cell => ({ ...cell, globalId: mapTools.regionId })));
+    return;
+  }
   if (isShadowLayer.value) {
     applyCells([{ x: coords.x, y: coords.y, globalId: api.selectedTileId.value }]);
     return;
@@ -530,7 +615,7 @@ function commitRectangle(): void {
   const start = rectStart.value;
   const end = rectEnd.value;
   if (!start || !end) return;
-  applyCells(rectangleCells(start.x, start.y, end.x, end.y, api.selectedTileId.value, selectedArea()));
+  applyCells(rectangleCells(start.x, start.y, end.x, end.y, regionMode.value ? mapTools.regionId : api.selectedTileId.value, regionMode.value ? null : selectedArea()));
 }
 
 function handleCanvasPointerDown(event: PointerEvent): void {
@@ -706,6 +791,10 @@ function placeEvent(coords: GridCoords): MapEvent | null {
     y: coords.y,
     triggerType: 'Action'
   };
+  const reservations = eventReservations();
+  for (const key of Object.keys(currentMap.value?.events ?? {})) allocateEventId(reservations, key);
+  const nativeEventId = allocateEventId(reservations, event.eventId);
+  Object.assign(event, { nativeEventId });
 
   api.upsertEvent(store.currentMapId, event);
   history.record({
@@ -887,10 +976,36 @@ function isActiveEvent(event: MapEvent): boolean {
 </script>
 
 <template>
+  <dialog
+    ref="propertiesDialog"
+    class="rmva-map-properties-dialog"
+    :aria-label="chinese ? '地图属性' : 'Map properties'"
+    @cancel.prevent="closeMapProperties"
+  >
+    <header>
+      <h2>{{ chinese ? '地图属性' : 'Map properties' }}</h2><button
+        type="button"
+        @click="closeMapProperties"
+      >
+        {{ chinese ? '完成' : 'Done' }}
+      </button>
+    </header>
+    <RmvaMapProperties
+      v-if="showMapProperties"
+      :map-key="store.currentMapId"
+    />
+  </dialog>
   <section
     class="rmva-map-editor"
     data-plugin-editor="map"
   >
+    <button
+      type="button"
+      class="rmva-map-editor__button"
+      @click="openMapProperties"
+    >
+      {{ chinese ? '地图属性' : 'Map properties' }}
+    </button>
     <div class="rmva-map-editor__body">
       <ZoomablePreview
         class="rmva-map-editor__preview"
@@ -972,6 +1087,10 @@ function isActiveEvent(event: MapEvent): boolean {
 </template>
 
 <style scoped>
+.rmva-map-properties-dialog { position: fixed; z-index: 1000; inset: 48px auto auto 50%; transform: translateX(-50%); width: min(840px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto; padding: 16px; box-sizing: border-box; background: #161b22; color: #e6edf3; border: 1px solid #484f58; border-radius: 6px; }
+.rmva-map-properties-dialog header { display: flex; justify-content: space-between; align-items: center; }
+.rmva-map-properties-dialog h2 { margin: 0; font-size: 18px; }
+.rmva-map-properties-dialog header button { padding: 6px 12px; background: #21262d; border: 1px solid #484f58; color: inherit; border-radius: 4px; cursor: pointer; }
 .rmva-map-editor {
   --rmva-bg-primary: var(--bg-primary, #0d1117);
   --rmva-bg-secondary: var(--bg-secondary, #161b22);

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameProject } from '@core/store/useProjectStore';
 import type { ProjectSaveContext } from '@core/plugins/core/projectHooks';
 import { buildMapGraph } from './mapExport';
+import { defaultRmvaMapProperties } from './mapProperties';
 import { buildMapInfosGraph } from './mapInfos';
 import { RMVA_DATABASE_FILES } from './importer';
 import { commandListToEventDefinition } from './database/eventConvert';
@@ -148,7 +149,7 @@ describe('persisted RMVA project workflow', () => {
 
   it('creates native data and editable documents with durable graph and hash baselines', async () => {
     const value = await seedProject();
-    expect(value.maps['1'].formatData).toEqual({ rmvaMapId: 1 });
+    expect(value.maps['1'].formatData).toEqual({ rmvaMapId: 1, rmvaProperties: defaultRmvaMapProperties() });
     expect(mocks.disk.has('/project/data/maps/1.map.json')).toBe(true);
     expect(mocks.disk.has('/project/data/database/actors.json')).toBe(true);
     expect(mocks.disk.has('/project/editor_project.json')).toBe(false);
@@ -186,7 +187,7 @@ describe('persisted RMVA project workflow', () => {
     value.maps['folder/map_001'] = { ...structuredClone(value.maps['1']), formatData: undefined };
     delete value.maps['1'];
     const files = await collectRmvaSaveFiles(snapshot(value));
-    expect(value.maps['folder/map_001'].formatData).toEqual({ rmvaMapId: 2 });
+    expect(value.maps['folder/map_001'].formatData).toEqual({ rmvaMapId: 2, rmvaProperties: defaultRmvaMapProperties() });
     expect(files.find((file) => file.path.endsWith('Map002.rvdata2'))?.expectedHash).toBe('missing');
     apply(files);
     expect((state().graphs['MapInfos.rvdata2'].entries as unknown[][]).map((entry) => entry[0])).toEqual([2]);

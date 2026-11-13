@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useDatabaseStore } from '@core/store/useDatabaseStore';
 import { useProjectStore } from '@core/store/useProjectStore';
 import { i18n } from '@core/i18n';
 import type { CommandOption } from '../database/commandEditing/types';
+import { readRmvaState } from '../projectWorkflow';
+import { resolveEventIdentities, type RmvaEventIdentityState } from '../eventIdentity';
 import RmvaCommandMapPreview from './RmvaCommandMapPreview.vue';
 
 const props = defineProps<{ source: string; modelValue: unknown; specials?: readonly CommandOption[]; labels?: readonly string[]; troopId?: number }>();
@@ -23,6 +25,25 @@ const mapDialogOpen = ref(false);
 const eventDialogOpen = ref(false);
 const draftMap = ref<number | undefined>(undefined);
 const draftEvent = ref<number | undefined>(undefined);
+const eventIdState = ref<RmvaEventIdentityState>({ eventIds: {}, mapIds: {} });
+let eventIdentityGeneration = 0;
+
+async function loadEventIdentities(): Promise<void> {
+  const path = project.project.projectPath;
+  if (!path) { eventIdState.value = { eventIds: {}, mapIds: {} }; return; }
+  const generation = ++eventIdentityGeneration;
+  try {
+    const { state } = await readRmvaState(path);
+    if (generation === eventIdentityGeneration) eventIdState.value = { eventIds: state.eventIds, mapIds: state.mapIds };
+  } catch (cause: unknown) {
+    if (generation !== eventIdentityGeneration) return;
+    eventIdState.value = { eventIds: {}, mapIds: {} };
+    console.error('[RmvaCommandReference] Native event identities:', cause);
+  }
+}
+watch(() => [project.project.projectPath, project.currentMapId, props.source], () => {
+  if (props.source === 'events') void loadEventIdentities();
+}, { immediate: true });
 
 const isMapSource = computed(() => props.source === 'maps');
 const isEventSource = computed(() => props.source === 'events');
@@ -54,8 +75,10 @@ interface MapTreeEntry {
   readonly open: boolean;
 }
 interface EventRow {
+  readonly key: string;
   readonly value: number;
   readonly label: string;
+  readonly created: boolean;
 }
 
 function hasParentCycle(row: MapRow, byKey: ReadonlyMap<string, MapRow>): boolean {
@@ -134,17 +157,19 @@ const draftMapLabel = computed(() => {
 });
 
 const eventRows = computed<EventRow[]>(() => {
-  const events = project.project.maps[project.currentMapId]?.events;
+  const map = project.project.maps[project.currentMapId];
+  const events = map?.events;
   if (!events || typeof events !== 'object') return [];
   const specialValues = new Set((props.specials ?? [])
     .map(option => numericValue(option.value))
     .filter((value): value is number => value !== undefined));
-  return Object.entries(events).flatMap(([id, event]) => {
-    const value = Number(id);
-    if (!Number.isFinite(value) || specialValues.has(value) || !event || typeof event !== 'object') return [];
-    const name = 'name' in event ? String(event.name) : text('Event', '事件');
-    return [{ value, label: `${name} [${id}] · (${Number(event.x)}, ${Number(event.y)})` }];
-  }).sort((a, b) => a.value - b.value);
+  return resolveEventIdentities(eventIdState.value, project.currentMapId, map?.formatData?.rmvaMapId, events)
+    .filter(row => !specialValues.has(row.eventId))
+    .map(row => {
+      const name = row.name ?? text('Event', '事件');
+      const editorKey = row.imported ? '' : ` · ${row.key}`;
+      return { key: row.key, value: row.eventId, label: `${name}${editorKey} [${row.eventId}] · (${row.x}, ${row.y})`, created: !row.imported };
+    });
 });
 const visibleEventRows = computed(() => {
   const query = eventSearch.value.trim().toLowerCase();
@@ -177,6 +202,7 @@ const draftEventLabel = computed(() => {
   const row = eventRows.value.find(entry => entry.value === value);
   return row ? row.label : `${text('Missing', '未找到')} [${value}]`;
 });
+const draftEventKey = computed(() => eventRows.value.find(row => row.value === draftEvent.value)?.key ?? null);
 
 const options = computed<CommandOption[]>(() => {
   if (isMapSource.value || isEventSource.value) return [];
@@ -246,6 +272,7 @@ async function openEventDialog(): Promise<void> {
   draftEvent.value = numericValue(props.modelValue);
   eventSearch.value = '';
   eventDialogOpen.value = true;
+  void loadEventIdentities();
   await nextTick();
   showDialog(eventDialog.value);
 }
@@ -270,8 +297,8 @@ function selectSpecial(value: CommandOption['value']): void {
   if (numeric !== undefined) draftEvent.value = numeric;
 }
 function selectEventMarker(eventId: string): void {
-  const numeric = numericValue(eventId);
-  if (numeric !== undefined) draftEvent.value = numeric;
+  const row = eventRows.value.find(candidate => candidate.key === eventId);
+  if (row) draftEvent.value = row.value;
 }
 </script>
 
@@ -476,7 +503,7 @@ function selectEventMarker(eventId: string): void {
             </button>
             <button
               v-for="row in visibleEventRows"
-              :key="`event-${row.value}`"
+              :key="`event-${row.key}`"
               type="button"
               class="event-list__row"
               :class="{ 'event-list__row--selected': draftEvent === row.value }"
@@ -484,6 +511,10 @@ function selectEventMarker(eventId: string): void {
               @click="draftEvent = row.value"
             >
               <span class="event-list__name">{{ row.label }}</span>
+              <span
+                v-if="row.created"
+                class="event-list__meta"
+              >{{ text('New', '新建') }}</span>
             </button>
             <div
               v-if="missingEventValue !== undefined"
@@ -503,7 +534,7 @@ function selectEventMarker(eventId: string): void {
           <RmvaCommandMapPreview
             :map-key="project.currentMapId"
             show-events
-            :selected-event-id="draftEvent === undefined ? null : String(draftEvent)"
+            :selected-event-id="draftEventKey"
             :label="text('Current map events', '当前地图事件')"
             @select-event="selectEventMarker"
           />
