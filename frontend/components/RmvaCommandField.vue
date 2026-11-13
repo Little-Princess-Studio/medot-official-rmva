@@ -5,7 +5,8 @@ import type { CommandField } from '../database/commandEditing/types';
 import RmvaCommandReference from './RmvaCommandReference.vue';
 import RmvaCommandResource from './RmvaCommandResource.vue';
 import RmvaCommandObject from './RmvaCommandObject.vue';
-const props = defineProps<{ field: CommandField; modelValue: unknown; parameters: readonly unknown[]; labels?: readonly string[]; troopId?: number }>();
+import RmvaRubyEditor from './RmvaRubyEditor.vue';
+const props = defineProps<{ field: CommandField; modelValue: unknown; parameters: readonly unknown[]; labels?: readonly string[]; troopId?: number; ruby?: boolean }>();
 const emit = defineEmits<{ (event: 'update:modelValue', value: unknown): void; (event: 'update:parameter', index: number, value: unknown): void }>();
 const selectionValue = (): unknown => props.modelValue && typeof props.modelValue === 'object' && '__symbol' in props.modelValue ? props.modelValue.__symbol : props.modelValue;
 function input(event: Event): void {
@@ -36,6 +37,12 @@ function select(event: Event): void {
         >
         <span v-if="field.unit">{{ field.unit }}</span>
       </template>
+      <RmvaRubyEditor
+        v-else-if="ruby && field.kind === 'text'"
+        :model-value="String(modelValue ?? '')"
+        :label="field.label"
+        @update:model-value="emit('update:modelValue', $event)"
+      />
       <textarea
         v-else-if="field.kind === 'text' && field.multiline"
         :aria-label="field.label"

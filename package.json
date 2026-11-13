@@ -8,5 +8,8 @@
     "runtime:prepare": "node runtime/build-managed-runtime.mjs",
     "template:prepare": "npm run runtime:prepare",
     "runtime:managed": "npm run runtime:prepare"
+  },
+  "dependencies": {
+    "highlight.js": "^11.12.0"
   }
 }

@@ -9,6 +9,7 @@ import { commandListToFlow, flowToCommandProjection } from '../database/eventCon
 import { describeEventCommands } from '../database/eventCommandDisplay';
 import { commandDefinition } from '../database/commandEditing/definition';
 import RmvaCommandEditor from './RmvaCommandEditor.vue';
+import RmvaRubyCode from './RmvaRubyCode.vue';
 
 const props = defineProps<{ editor: MedotEditor; nodeId: string; revision: number }>();
 const locale = computed(() => i18n.global.locale.value === 'zh-CN' ? 'zh-CN' : 'en');
@@ -128,7 +129,7 @@ function apply(commands: RmvaEventCommand[]): void {
     >
       {{ reference.label }}: {{ reference.value }}
     </div>
-    <pre v-if="row?.lines.length">{{ row.lines.join('\n') }}</pre>
+    <pre v-if="row?.lines.length"><RmvaRubyCode :code="row.lines.join('\n')" /></pre>
     <button
       class="nodrag nopan"
       type="button"

@@ -16,6 +16,7 @@
  * commands (only the Start node) surfaces an explicit empty state.
  */
 import { computed, ref, nextTick, watch } from 'vue';
+import RmvaRubyCode from './RmvaRubyCode.vue';
 import type { NodeDefinition } from '@core/plugins/types';
 import { rmvaNodeDefinitions } from '../nodes/registerRmvaNodes';
 import { commandRunForNode } from '../database/commandEditing/insertion';
@@ -366,7 +367,7 @@ function scriptText(row: EventCommandDisplayRow): string {
           v-if="row.lines.length > 0"
           class="rmva-legacy-event-view__script"
           :aria-label="copy.scriptLabel"
-        ><code>{{ scriptText(row) }}</code></pre>
+        ><RmvaRubyCode :code="scriptText(row)" /></pre>
       </li>
     </ol>
     <button

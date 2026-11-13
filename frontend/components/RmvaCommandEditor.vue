@@ -96,6 +96,7 @@ function moveChoice(index: number, direction: number): void { const next = [...c
       v-for="field in fields"
       :key="`${field.index}-${field.kind}`"
       :field="field"
+      :ruby="[355, 655].includes(command.code) && field.index === 0"
       :model-value="parameters[field.index]"
       :parameters="parameters"
       :labels="labels"
