@@ -24,6 +24,7 @@ const save = async (value: LogicFlow): Promise<void> => {
 </script>
 <template>
   <EventLogicEditor
+    class="database-command-editor"
     :event-id="eventId"
     :parent-flow="flow"
     :view="view"
@@ -67,6 +68,7 @@ const save = async (value: LogicFlow): Promise<void> => {
 <style scoped>
 .rmva-page-views { display: flex; gap: 0; }
 .rmva-page-views button { border: 0; border-radius: 0; background: transparent; color: #e6edf3; padding: 10px 18px; border-bottom: 2px solid transparent; min-height: 40px; font: inherit; cursor: pointer; }
-.rmva-page-views button[aria-selected='true'] { background: #21262d; border-bottom-color: #58a6ff; color: #79c0ff; }
+.rmva-page-views button[aria-selected='true'] { background: #21262d; border-bottom-color: #21262d; color: #79c0ff; }
+.database-command-editor :deep(.editor-ribbon) { border-bottom: 6px solid #21262d; }
 .rmva-page-views button:focus-visible { outline: 2px solid #58a6ff; outline-offset: -2px; }
 </style>
