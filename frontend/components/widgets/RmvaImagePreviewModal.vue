@@ -77,9 +77,9 @@ watch(
   max-width: 90vw;
   max-height: 90vh;
   border: 1px solid #30363d;
-  border-radius: 12px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
-  box-shadow: 0 24px 72px rgba(1, 4, 9, 0.7);
+  box-shadow: none;
   padding: 14px;
 }
 
@@ -93,7 +93,7 @@ watch(
   width: 32px;
   height: 32px;
   border: 1px solid #30363d;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #e6edf3;
   font-size: 22px;

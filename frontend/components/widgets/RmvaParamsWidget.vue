@@ -99,7 +99,7 @@ const handleInput = (index: number, event: Event): void => {
   align-items: center;
   gap: 8px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 8px 10px;
 }
@@ -120,7 +120,7 @@ const handleInput = (index: number, event: Event): void => {
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;

@@ -154,8 +154,8 @@ const updateNote = (index: number, event: Event): void => {
   --rmva-learnings-font-xs: 11px;
   --rmva-learnings-font-sm: 12px;
   --rmva-learnings-font-md: 13px;
-  --rmva-learnings-radius-md: 8px;
-  --rmva-learnings-radius-pill: 999px;
+  --rmva-learnings-radius-md: var(--ui-radius, 0px);
+  --rmva-learnings-radius-pill: var(--ui-radius, 0px);
   --rmva-learnings-bg-control: #0d1117;
   --rmva-learnings-bg-row: #161b22;
   --rmva-learnings-bg-button: #21262d;
@@ -291,6 +291,6 @@ const updateNote = (index: number, event: Event): void => {
   }
 }
 .rmva-learnings-widget__row { position: relative; padding-right: 38px; }
-.rmva-learnings-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-learnings-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
 .rmva-learnings-widget__button--danger:hover, .rmva-learnings-widget__button--danger:focus-visible { background: #21262d; color: #f85149; outline: 1px solid #f85149; }
 </style>

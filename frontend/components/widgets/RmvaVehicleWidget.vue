@@ -267,7 +267,7 @@ const handlePositionSelect = (x: number, y: number): void => {
 }
 
 .rmva-system-widget__badge {
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 9px;
@@ -294,7 +294,7 @@ const handlePositionSelect = (x: number, y: number): void => {
   gap: 6px;
   min-width: 0;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 10px;
 }

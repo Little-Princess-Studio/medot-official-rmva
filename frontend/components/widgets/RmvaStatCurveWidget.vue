@@ -325,7 +325,7 @@ const summary = computed<string>(() =>
 
 .rmva-stat-curve__edit {
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #58a6ff;
   padding: 6px 12px;
@@ -360,9 +360,9 @@ const summary = computed<string>(() =>
   width: min(620px, 94vw);
   max-height: 90vh;
   border: 1px solid #30363d;
-  border-radius: 12px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
-  box-shadow: 0 24px 72px rgba(1, 4, 9, 0.7);
+  box-shadow: none;
   padding: 16px;
   gap: 12px;
 }
@@ -387,7 +387,7 @@ const summary = computed<string>(() =>
   width: 30px;
   height: 30px;
   border: 1px solid #30363d;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #e6edf3;
   font-size: 20px;
@@ -410,7 +410,7 @@ const summary = computed<string>(() =>
 
 .rmva-stat-curve__tab {
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   color: #8b949e;
   padding: 5px 10px;
@@ -435,7 +435,7 @@ const summary = computed<string>(() =>
 .rmva-stat-curve__graph {
   margin: 0;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 10px;
 }
@@ -458,7 +458,7 @@ const summary = computed<string>(() =>
   align-items: end;
   gap: 10px;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 10px;
 }
@@ -481,7 +481,7 @@ const summary = computed<string>(() =>
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
@@ -500,7 +500,7 @@ const summary = computed<string>(() =>
 
 .rmva-stat-curve__generate-btn {
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.14);
   color: #58a6ff;
   padding: 8px 14px;
@@ -522,7 +522,7 @@ const summary = computed<string>(() =>
   min-height: 0;
   overflow: auto;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
 }
 
 .rmva-stat-curve__table {
@@ -553,7 +553,7 @@ const summary = computed<string>(() =>
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   padding: 4px 8px;
   font-size: 12px;
   outline: none;

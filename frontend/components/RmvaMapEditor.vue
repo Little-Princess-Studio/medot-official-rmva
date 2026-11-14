@@ -1087,10 +1087,10 @@ function isActiveEvent(event: MapEvent): boolean {
 </template>
 
 <style scoped>
-.rmva-map-properties-dialog { position: fixed; z-index: 1000; inset: 48px auto auto 50%; transform: translateX(-50%); width: min(840px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto; padding: 16px; box-sizing: border-box; background: #161b22; color: #e6edf3; border: 1px solid #484f58; border-radius: 6px; }
+.rmva-map-properties-dialog { position: fixed; z-index: 1000; inset: 48px auto auto 50%; transform: translateX(-50%); width: min(840px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto; padding: 16px; box-sizing: border-box; background: #161b22; color: #e6edf3; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); }
 .rmva-map-properties-dialog header { display: flex; justify-content: space-between; align-items: center; }
 .rmva-map-properties-dialog h2 { margin: 0; font-size: 18px; }
-.rmva-map-properties-dialog header button { padding: 6px 12px; background: #21262d; border: 1px solid #484f58; color: inherit; border-radius: 4px; cursor: pointer; }
+.rmva-map-properties-dialog header button { padding: 6px 12px; background: #21262d; border: 1px solid #484f58; color: inherit; border-radius: var(--ui-radius, 0px); cursor: pointer; }
 .rmva-map-editor {
   --rmva-bg-primary: var(--bg-primary, #0d1117);
   --rmva-bg-secondary: var(--bg-secondary, #161b22);
@@ -1105,7 +1105,7 @@ function isActiveEvent(event: MapEvent): boolean {
   --rmva-space-sm: var(--space-sm, 8px);
   --rmva-space-md: var(--space-md, 12px);
   --rmva-space-lg: var(--space-lg, 16px);
-  --rmva-radius-sm: var(--radius-sm, 6px);
+  --rmva-radius-sm: var(--ui-radius, 0px);
 
   display: flex;
   width: 100%;
@@ -1114,9 +1114,7 @@ function isActiveEvent(event: MapEvent): boolean {
   min-height: 0;
   flex-direction: column;
   color: var(--rmva-text-primary);
-  background:
-    radial-gradient(circle at top left, rgba(88, 166, 255, 0.12), transparent 32%),
-    var(--rmva-bg-primary);
+  background: var(--rmva-bg-primary);
 }
 
 .rmva-map-editor__toolbar {
@@ -1134,7 +1132,7 @@ function isActiveEvent(event: MapEvent): boolean {
   gap: var(--rmva-space-sm);
 }
 
-.rmva-map-editor__modes { gap: 2px; padding: 3px; border: 1px solid var(--rmva-border); border-radius: 5px; background: var(--rmva-bg-primary); }
+.rmva-map-editor__modes { gap: 2px; padding: 3px; border: 1px solid var(--rmva-border); border-radius: var(--ui-radius, 0px); background: var(--rmva-bg-primary); }
 .rmva-map-editor__player-start { position: absolute; z-index: 2; box-sizing: border-box; display: flex; align-items: center; justify-content: center; pointer-events: none; color: #fff; border: 2px solid #60a5fa; background: rgba(37, 99, 235, 0.65); box-shadow: 0 0 0 1px #0d1117; }
 .rmva-map-editor__player-start svg { width: 75%; height: 75%; fill: none; stroke: currentColor; stroke-width: 1.8; }
 
@@ -1145,7 +1143,7 @@ function isActiveEvent(event: MapEvent): boolean {
   border: 1px solid transparent;
   color: var(--rmva-text-secondary);
   background: transparent;
-  border-radius: 3px;
+  border-radius: var(--ui-radius, 0px);
   cursor: pointer;
   transition: background-color 0.1s, color 0.1s;
 }
@@ -1160,7 +1158,7 @@ function isActiveEvent(event: MapEvent): boolean {
   color: #ffffff;
   background: var(--rmva-bg-hover);
   border-color: var(--rmva-border);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: none;
 }
 .rmva-map-editor__button:focus-visible { outline: 2px solid var(--rmva-accent); outline-offset: 1px; }
 
@@ -1224,7 +1222,7 @@ function isActiveEvent(event: MapEvent): boolean {
   background: rgba(248, 81, 73, 0.52);
   border: 2px solid #f85149;
   border-radius: var(--rmva-radius-sm);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 0 12px rgba(248, 81, 73, 0.4);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
   cursor: pointer;
   /* Let the brush paint the tiles beneath a marker; only intercept pointer input
      while placing/selecting events (see --interactive). */
@@ -1238,6 +1236,6 @@ function isActiveEvent(event: MapEvent): boolean {
 .rmva-map-editor__event-marker--active {
   background: rgba(255, 200, 87, 0.48);
   border-color: #f2cc60;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 0 16px rgba(242, 204, 96, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
 }
 </style>

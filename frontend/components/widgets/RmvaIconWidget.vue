@@ -366,7 +366,7 @@ watch(selectedIndex, () => {
   align-items: center;
   gap: 8px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   color: #e6edf3;
   padding: 6px 10px 6px 6px;
@@ -393,7 +393,7 @@ watch(selectedIndex, () => {
   width: 40px;
   height: 40px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
 }
 
@@ -425,7 +425,7 @@ watch(selectedIndex, () => {
   width: 112px;
   box-sizing: border-box;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   color: #e6edf3;
   padding: 8px 10px;
@@ -448,9 +448,9 @@ watch(selectedIndex, () => {
   width: min(430px, 88vw);
   max-height: var(--rmva-icon-popover-max-height, 360px);
   border: 1px solid #30363d;
-  border-radius: 12px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
-  box-shadow: 0 18px 48px rgba(1, 4, 9, 0.5);
+  box-shadow: none;
   overflow: hidden;
 }
 
@@ -499,7 +499,7 @@ watch(selectedIndex, () => {
   gap: 3px;
   min-width: 0;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   color: #8b949e;
   padding: 5px 3px;

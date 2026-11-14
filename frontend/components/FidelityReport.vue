@@ -172,7 +172,7 @@ const hasWarningReasons = computed(() =>
   position: relative;
   background: #161b22;
   border: 1px solid #30363d;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   padding: 12px 16px;
   color: #c9d1d9;
   font-size: 13px;

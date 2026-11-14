@@ -384,7 +384,7 @@ watch([graphicsDir, rtpPath], () => {
   gap: 8px 10px;
   align-items: center;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   color: #e6edf3;
   padding: 8px;
@@ -408,7 +408,7 @@ watch([graphicsDir, rtpPath], () => {
   width: 80px;
   height: 80px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
 }
 
@@ -459,7 +459,7 @@ watch([graphicsDir, rtpPath], () => {
 .rmva-graphic-pair__meta,
 .rmva-graphic-pair__change {
   justify-self: start;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   padding: 3px 8px;
   font-size: 11px;
   font-weight: 700;
@@ -488,9 +488,9 @@ watch([graphicsDir, rtpPath], () => {
   width: min(560px, 90vw);
   max-height: 360px;
   border: 1px solid #30363d;
-  border-radius: 12px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
-  box-shadow: 0 18px 48px rgba(1, 4, 9, 0.5);
+  box-shadow: none;
   overflow: hidden;
 }
 
@@ -507,7 +507,7 @@ watch([graphicsDir, rtpPath], () => {
 .rmva-graphic-pair__sheet-option {
   width: 100%;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: transparent;
   color: #e6edf3;
   padding: 8px 10px;
@@ -572,7 +572,7 @@ watch([graphicsDir, rtpPath], () => {
   justify-items: center;
   gap: 4px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   color: #8b949e;
   padding: 6px 4px;

@@ -213,7 +213,7 @@ const priorityNames = computed(() => chinese.value ? ['在人物下方','与人�
 fieldset { border: 0; padding: 0 0 16px; margin: 0 0 16px; border-bottom: 1px solid #30363d; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 legend { font-weight: 600; font-size: 15px; padding: 0 0 12px; }
 label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-select, input[type='number'] { flex: 1; min-width: 0; padding: 6px 8px; background: #0d1117; border: 1px solid #484f58; color: #e6edf3; border-radius: 3px; font: inherit; }
+select, input[type='number'] { flex: 1; min-width: 0; padding: 6px 8px; background: #0d1117; border: 1px solid #484f58; color: #e6edf3; border-radius: var(--ui-radius, 0px); font: inherit; }
 input[type='checkbox'] { accent-color: #58a6ff; }
 .page-condition { display: flex; flex-direction: column; gap: 6px; }
 :focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }

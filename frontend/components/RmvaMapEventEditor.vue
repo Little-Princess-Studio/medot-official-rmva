@@ -236,7 +236,7 @@ async function deletePage(): Promise<void> {
 .rmva-page-views { gap: 0; }
 .rmva-page-views button { border: 0; border-radius: 0; background: transparent; padding: 10px 18px; border-bottom: 2px solid transparent; min-height: 40px; }
 .rmva-page-views button[aria-selected='true'] { background: #21262d; border-bottom-color: #58a6ff; color: #79c0ff; }
-button { min-height: 30px; padding: 5px 10px; border: 1px solid #484f58; border-radius: 4px; background: #0d1117; color: #e6edf3; font: inherit; cursor: pointer; }
+button { min-height: 30px; padding: 5px 10px; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); background: #0d1117; color: #e6edf3; font: inherit; cursor: pointer; }
 button[aria-pressed='true'] { border-color: #58a6ff; background: #21262d; }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }

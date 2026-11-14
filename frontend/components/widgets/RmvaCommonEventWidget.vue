@@ -98,7 +98,7 @@ watch(rowId, () => { editing.value = null; void openFlowchart(); }, { immediate:
   background: #238636;
   border: 1px solid #2ea043;
   color: #ffffff;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 16px;
   font-size: 13px;
   font-weight: 600;

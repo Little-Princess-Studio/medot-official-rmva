@@ -196,7 +196,7 @@ watch([graphicsDir, rtpPath], () => {
   box-sizing: border-box;
   gap: 8px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   color: #e6edf3;
   padding: 8px;
@@ -224,7 +224,7 @@ watch([graphicsDir, rtpPath], () => {
   justify-content: center;
   min-height: 220px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   overflow: hidden;
 }
@@ -265,7 +265,7 @@ watch([graphicsDir, rtpPath], () => {
 .rmva-battler-widget__change {
   justify-self: start;
   border: 1px solid rgba(88, 166, 255, 0.45);
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 8px;
@@ -284,16 +284,16 @@ watch([graphicsDir, rtpPath], () => {
   max-height: 280px;
   overflow: auto;
   border: 1px solid #30363d;
-  border-radius: 12px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
-  box-shadow: 0 18px 48px rgba(1, 4, 9, 0.5);
+  box-shadow: none;
   padding: 6px;
 }
 
 .rmva-battler-widget__picker-option {
   width: 100%;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: transparent;
   color: #e6edf3;
   padding: 8px 10px;

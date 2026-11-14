@@ -147,14 +147,14 @@ const handleInput = (channel: keyof ToneValue, event: Event): void => {
   width: 24px;
   height: 24px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   box-shadow: inset 0 0 0 1px rgba(230, 237, 243, 0.08);
 }
 
 .rmva-tone-widget__chip {
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 8px;
@@ -192,7 +192,7 @@ const handleInput = (channel: keyof ToneValue, event: Event): void => {
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;

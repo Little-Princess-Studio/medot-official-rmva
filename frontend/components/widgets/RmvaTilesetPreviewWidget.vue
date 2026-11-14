@@ -202,7 +202,7 @@ watch([graphicsDir, rtpPath], () => {
   min-width: 0;
   gap: 6px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   color: #e6edf3;
   padding: 8px;
@@ -239,7 +239,7 @@ watch([graphicsDir, rtpPath], () => {
   justify-content: center;
   min-height: 72px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   overflow: hidden;
 }
@@ -277,7 +277,7 @@ watch([graphicsDir, rtpPath], () => {
 .rmva-tileset-preview__change {
   justify-self: start;
   border: 1px solid rgba(88, 166, 255, 0.45);
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 8px;
@@ -296,16 +296,16 @@ watch([graphicsDir, rtpPath], () => {
   max-height: 260px;
   overflow: auto;
   border: 1px solid #30363d;
-  border-radius: 12px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
-  box-shadow: 0 18px 48px rgba(1, 4, 9, 0.5);
+  box-shadow: none;
   padding: 6px;
 }
 
 .rmva-tileset-preview__picker-option {
   width: 100%;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: transparent;
   color: #e6edf3;
   padding: 8px 10px;

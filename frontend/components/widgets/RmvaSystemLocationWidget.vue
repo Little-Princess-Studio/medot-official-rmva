@@ -218,7 +218,7 @@ const handlePositionSelect = (x: number, y: number): void => {
 }
 
 .rmva-system-widget__badge {
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 9px;
@@ -239,7 +239,7 @@ const handlePositionSelect = (x: number, y: number): void => {
   align-items: baseline;
   gap: 8px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 8px 10px;
   margin-bottom: 10px;
@@ -285,7 +285,7 @@ const handlePositionSelect = (x: number, y: number): void => {
 .rmva-location-widget__preview {
   margin-top: 10px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   padding: 8px;
 }

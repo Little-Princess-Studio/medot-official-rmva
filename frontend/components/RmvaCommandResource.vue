@@ -261,7 +261,7 @@ function imageClick(event: MouseEvent): void {
 .command-resource { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .resource-trigger { display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;padding:12px; }
 .resource-thumbnail { max-width:180px;max-height:110px;object-fit:contain; }
-.resource-dialog { width:min(1000px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;background:#161b22;color:#e6edf3;border:1px solid #484f58;border-radius:8px; }
+.resource-dialog { width:min(1000px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;background:#161b22;color:#e6edf3;border:1px solid #484f58;border-radius: var(--ui-radius, 0px); }
 .resource-dialog[open] { display:flex;flex-direction:column; }
 .resource-dialog::backdrop { background:rgba(0,0,0,.7); }
 header,footer { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;flex:none; }
@@ -271,11 +271,11 @@ footer { justify-content:flex-end; }
 .resource-grid button { display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0; }
 .resource-grid img { height:80px;object-fit:contain; }
 .resource-grid span { overflow-wrap:anywhere; }
-button,input { font:inherit;padding:8px;background:#0d1117;color:#e6edf3;border:1px solid #484f58;border-radius:4px;cursor:pointer; }
+button,input { font:inherit;padding:8px;background:#0d1117;color:#e6edf3;border:1px solid #484f58;border-radius: var(--ui-radius, 0px);cursor:pointer; }
 button[aria-pressed='true'] { border-color:#58a6ff;box-shadow:inset 0 0 0 1px #58a6ff; }
 .character-front { image-rendering: pixelated; align-self: center; background-repeat: no-repeat; }
 img[hidden] { display: none; }
-select { min-height: 30px; padding: 5px 8px; background: #0d1117; border: 1px solid #484f58; color: #e6edf3; border-radius: 3px; font: inherit; }
+select { min-height: 30px; padding: 5px 8px; background: #0d1117; border: 1px solid #484f58; color: #e6edf3; border-radius: var(--ui-radius, 0px); font: inherit; }
 .command-resource__image { position: relative; width: 100%; }
 img, video { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .command-resource__cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }

@@ -382,7 +382,7 @@ function scriptText(row: EventCommandDisplayRow): string {
 </template>
 
 <style scoped>
-.legacy-command-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid #30363d; border-radius: 4px; background: #161b22; color: #e6edf3; font: inherit; }
+.legacy-command-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid #30363d; border-radius: var(--ui-radius, 0px); background: #161b22; color: #e6edf3; font: inherit; }
 .legacy-command-dialog[open] { display: flex; flex-direction: column; }
 .legacy-command-dialog::backdrop { background: rgba(1,4,9,.72); }
 .legacy-command-dialog__header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #30363d; flex: none; }
@@ -390,12 +390,12 @@ function scriptText(row: EventCommandDisplayRow): string {
 .legacy-command-dialog__body :deep(.command-editor) { margin: 0; border: 0; }
 .legacy-command-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px,100%),1fr)); gap: 8px; padding: 16px; }
 .legacy-command-picker input { grid-column: 1 / -1; }
-.legacy-command-dialog button, .legacy-command-dialog input, .legacy-add { min-height: 28px; padding: 5px 8px; background: #0d1117; color: #e6edf3; border: 1px solid #484f58; border-radius: 3px; font: inherit; cursor: pointer; }
+.legacy-command-dialog button, .legacy-command-dialog input, .legacy-add { min-height: 28px; padding: 5px 8px; background: #0d1117; color: #e6edf3; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); font: inherit; cursor: pointer; }
 .legacy-command-picker button { text-align: left; font-size: 15px; min-height: 42px; padding: 8px 12px; }
 .legacy-command-picker__empty { grid-column: 1 / -1; color: #8b949e; }
 .legacy-command-pages { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid #30363d; flex: none; font-size: 14px; }
 .legacy-command-pages button:disabled { opacity: .45; cursor: default; }
-.legacy-context-menu { position: fixed; inset: auto; margin: 0; padding: 4px; min-width: 160px; border: 1px solid #30363d; border-radius: 4px; background: #161b22; color: #e6edf3; font: inherit; }
+.legacy-context-menu { position: fixed; inset: auto; margin: 0; padding: 4px; min-width: 160px; border: 1px solid #30363d; border-radius: var(--ui-radius, 0px); background: #161b22; color: #e6edf3; font: inherit; }
 .legacy-context-menu:popover-open { display: flex; flex-direction: column; }
 .legacy-context-menu button { display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; padding: 8px 12px; min-height: 32px; cursor: pointer; }
 .legacy-context-menu svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -425,7 +425,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #58a6ff; outline-
   margin: 16px;
   padding: 12px 14px;
   border: 1px dashed #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   color: #8b949e;
   line-height: 1.5;
 }
@@ -444,7 +444,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #58a6ff; outline-
 .rmva-legacy-event-view__state-detail {
   display: block;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(1, 4, 9, 0.55);
   color: #ffdcd7;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -521,7 +521,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #58a6ff; outline-
   color: #b9dcff;
   background: #161f2a;
   padding: 3px 8px;
-  border-radius: 3px;
+  border-radius: var(--ui-radius, 0px);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   white-space: pre-wrap;
@@ -530,11 +530,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid #58a6ff; outline-
 
 .rmva-legacy-event-view__row { cursor: pointer; }
 .rmva-legacy-event-view__row:focus-visible { outline: 2px solid #58a6ff; outline-offset: -2px; }
-.rmva-legacy-event-view__editor { flex: none; margin: 12px; padding: 12px; background: #161b22; border: 1px solid #30363d; border-radius: 4px; display: flex; flex-direction: column; gap: 10px; }
+.rmva-legacy-event-view__editor { flex: none; margin: 12px; padding: 12px; background: #161b22; border: 1px solid #30363d; border-radius: var(--ui-radius, 0px); display: flex; flex-direction: column; gap: 10px; }
 .rmva-legacy-event-view__editor label { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: start; gap: 8px; }
-.rmva-legacy-event-view__editor input, .rmva-legacy-event-view__editor textarea, .rmva-legacy-event-view__editor select { width: 100%; box-sizing: border-box; padding: 7px; border: 1px solid #484f58; background: #0d1117; color: #e6edf3; border-radius: 3px; font: inherit; }
+.rmva-legacy-event-view__editor input, .rmva-legacy-event-view__editor textarea, .rmva-legacy-event-view__editor select { width: 100%; box-sizing: border-box; padding: 7px; border: 1px solid #484f58; background: #0d1117; color: #e6edf3; border-radius: var(--ui-radius, 0px); font: inherit; }
 .rmva-legacy-event-view__editor-actions { display: flex; gap: 8px; }
-.rmva-legacy-event-view__editor button { min-height: 28px; padding: 4px 12px; border: 1px solid #484f58; background: #21262d; color: #e6edf3; border-radius: 3px; cursor: pointer; }
+.rmva-legacy-event-view__editor button { min-height: 28px; padding: 4px 12px; border: 1px solid #484f58; background: #21262d; color: #e6edf3; border-radius: var(--ui-radius, 0px); cursor: pointer; }
 .rmva-legacy-event-view__editor :focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
 
 .rmva-legacy-event-view__row--branch .rmva-legacy-event-view__detail {
@@ -546,7 +546,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #58a6ff; outline-
   margin: 2px 0 2px 18px;
   padding: 6px 8px;
   border: 1px solid #30363d;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   background: #010409;
   color: #c9d1d9;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

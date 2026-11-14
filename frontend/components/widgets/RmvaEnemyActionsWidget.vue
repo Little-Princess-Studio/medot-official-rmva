@@ -247,7 +247,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
   align-items: center;
   gap: 10px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 8px 10px;
 }
@@ -263,7 +263,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 8px;
@@ -293,7 +293,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
@@ -307,7 +307,7 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
 
 .rmva-enemy-actions-widget__button {
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #e6edf3;
   padding: 8px 10px;
@@ -351,6 +351,6 @@ const updateNumberInput = (index: number, key: 'conditionParam1' | 'conditionPar
   }
 }
 .rmva-enemy-actions-widget__row { position: relative; padding-right: 38px; }
-.rmva-enemy-actions-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-enemy-actions-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
 .rmva-enemy-actions-widget__button--danger:hover, .rmva-enemy-actions-widget__button--danger:focus-visible { background: #21262d; color: #f85149; outline: 1px solid #f85149; }
 </style>

@@ -345,7 +345,7 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
 .rmva-animation-timings__hint {
   padding: 8px 10px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
 }
 
@@ -371,7 +371,7 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
   gap: 10px;
   padding: 10px;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
 }
 
@@ -385,7 +385,7 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
 .rmva-animation-timings__badge {
   padding: 2px 8px;
   border: 1px solid #30363d;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   color: #58a6ff;
   font-size: 11px;
@@ -422,7 +422,7 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;

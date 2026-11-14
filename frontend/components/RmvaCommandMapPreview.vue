@@ -99,7 +99,7 @@ function markerStyle(event: MapEvent): Record<string, string> {
 .map-preview__marker:hover { background: rgba(240, 180, 41, .18); }
 .map-preview__marker--selected { background: rgba(88, 166, 255, .28); outline: 2px solid #58a6ff; outline-offset: -2px; z-index: 2; }
 .map-preview__dot { width: 45%; aspect-ratio: 1; min-width: 6px; max-width: 14px; border-radius: 50%; background: #f0b429; border: 1px solid #0d1117; box-shadow: 0 0 0 1px rgba(240, 180, 41, .6); }
-.map-preview__marker--selected .map-preview__dot { background: #58a6ff; box-shadow: 0 0 0 2px #0d1117, 0 0 8px #58a6ff; }
+.map-preview__marker--selected .map-preview__dot { background: #58a6ff; box-shadow: 0 0 0 2px #0d1117; }
 .map-preview__empty { margin: 0; color: #8b949e; }
 :focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
 </style>

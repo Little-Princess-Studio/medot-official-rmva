@@ -62,7 +62,7 @@ async function run(): Promise<void> {
   </div>
 </template>
 <style scoped>
-.battle-test-control button { padding: 6px 12px; background: #21262d; color: #e6edf3; border: 1px solid #484f58; border-radius: 4px; cursor: pointer; }
+.battle-test-control button { padding: 6px 12px; background: #21262d; color: #e6edf3; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); cursor: pointer; }
 .battle-test-control button:disabled { opacity: .5; cursor: default; }
 .battle-test-control button:focus-visible { outline: 2px solid #58a6ff; }
 .battle-test-control p { color: #ff7b72; overflow-wrap: anywhere; }

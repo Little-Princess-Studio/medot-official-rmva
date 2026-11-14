@@ -218,7 +218,7 @@ const handleSpanChange = (index: number, event: Event): void => {
 </template>
 
 <style scoped>
-.rmva-troop-pages-widget__delete { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #8b949e; font-size: 18px; cursor: pointer; }
+.rmva-troop-pages-widget__delete { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: #8b949e; font-size: 18px; cursor: pointer; }
 .rmva-troop-pages-widget__delete:hover, .rmva-troop-pages-widget__delete:focus-visible { color: #f85149; background: #21262d; outline: 1px solid #f85149; }
 .rmva-troop-pages-widget__conditions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .rmva-troop-pages-widget__conditions label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -238,7 +238,7 @@ const handleSpanChange = (index: number, event: Event): void => {
   align-items: center;
   gap: 8px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 7px 38px 7px 10px;
 }
@@ -266,7 +266,7 @@ const handleSpanChange = (index: number, event: Event): void => {
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   padding: 6px 10px;
   font-size: 13px;
   cursor: pointer;
@@ -284,7 +284,7 @@ const handleSpanChange = (index: number, event: Event): void => {
 }
 
 .rmva-troop-pages-widget__chip {
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 8px;

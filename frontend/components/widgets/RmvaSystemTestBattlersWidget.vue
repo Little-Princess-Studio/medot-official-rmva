@@ -255,7 +255,7 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
 }
 
 .rmva-system-widget__badge {
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 9px;
@@ -282,7 +282,7 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
   flex-direction: column;
   gap: 10px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 10px;
   margin-bottom: 8px;
@@ -302,7 +302,7 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
   width: 24px;
   height: 24px;
   flex: none;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #8b949e;
   font-size: 11px;
@@ -352,7 +352,7 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   color: #e6edf3;
   padding: 8px 10px;

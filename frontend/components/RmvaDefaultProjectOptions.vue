@@ -374,7 +374,7 @@ onMounted(() => {
   --rmva-inst-selection: rgba(88, 166, 255, 0.28);
   --rmva-inst-success: var(--success-color, #3fb950);
   --rmva-inst-error: var(--error-color, #f85149);
-  --rmva-inst-radius-sm: var(--radius-sm, 6px);
+  --rmva-inst-radius-sm: var(--ui-radius, 0px);
   --rmva-inst-space-xs: var(--space-xs, 4px);
   --rmva-inst-space-sm: var(--space-sm, 8px);
   --rmva-inst-space-md: var(--space-md, 12px);

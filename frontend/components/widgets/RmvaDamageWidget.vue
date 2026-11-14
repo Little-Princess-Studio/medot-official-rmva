@@ -179,7 +179,7 @@ const updateCritical = (event: Event): void => {
   align-items: center;
   max-width: 100%;
   border: 1px solid #30363d;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   color: #3fb950;
   padding: 3px 8px;
@@ -210,7 +210,7 @@ const updateCritical = (event: Event): void => {
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;

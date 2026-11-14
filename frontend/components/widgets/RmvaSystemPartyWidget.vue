@@ -277,7 +277,7 @@ const addMember = (): void => {
 }
 
 .rmva-system-widget__badge {
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 9px;
@@ -307,7 +307,7 @@ const addMember = (): void => {
   align-items: center;
   gap: 10px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 8px 10px;
 }
@@ -318,7 +318,7 @@ const addMember = (): void => {
   justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #8b949e;
   font-size: 11px;
@@ -332,7 +332,7 @@ const addMember = (): void => {
   width: 28px;
   height: 28px;
   border: 1px solid #30363d;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
 }
 
@@ -380,7 +380,7 @@ const addMember = (): void => {
 
 .rmva-party-widget__button {
   border: 1px solid #30363d;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #e6edf3;
   min-width: 30px;
@@ -436,7 +436,7 @@ const addMember = (): void => {
   min-height: 34px;
   box-sizing: border-box;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   color: #e6edf3;
   padding: 7px 10px;
@@ -464,6 +464,6 @@ const addMember = (): void => {
   }
 }
 .rmva-party-widget__row { position: relative; padding-right: 38px; }
-.rmva-party-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-party-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
 .rmva-party-widget__button--danger:hover, .rmva-party-widget__button--danger:focus-visible { background: #21262d; color: #f85149; outline: 1px solid #f85149; }
 </style>

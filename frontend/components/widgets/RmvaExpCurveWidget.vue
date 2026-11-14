@@ -242,7 +242,7 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 .rmva-exp-curve__chip {
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 10px;
@@ -252,7 +252,7 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 
 .rmva-exp-curve__edit {
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #58a6ff;
   padding: 6px 12px;
@@ -287,9 +287,9 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
   width: min(600px, 92vw);
   max-height: 88vh;
   border: 1px solid #30363d;
-  border-radius: 12px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
-  box-shadow: 0 24px 72px rgba(1, 4, 9, 0.7);
+  box-shadow: none;
   padding: 16px;
   gap: 14px;
 }
@@ -314,7 +314,7 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
   width: 30px;
   height: 30px;
   border: 1px solid #30363d;
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #e6edf3;
   font-size: 20px;
@@ -349,7 +349,7 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
@@ -364,7 +364,7 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 .rmva-exp-curve__graph {
   margin: 0;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 10px;
 }
@@ -386,7 +386,7 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
   min-height: 0;
   overflow: auto;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
 }
 
 .rmva-exp-curve__table {

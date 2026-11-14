@@ -196,10 +196,10 @@ function moveChoice(index: number, direction: number): void { const next = [...c
 </template>
 
 <style scoped>
-.command-editor { display: flex; flex-direction: column; gap: 12px; padding: 16px; margin: 12px; border: 1px solid #30363d; background: #161b22; border-radius: 4px; flex: none; }
+.command-editor { display: flex; flex-direction: column; gap: 12px; padding: 16px; margin: 12px; border: 1px solid #30363d; background: #161b22; border-radius: var(--ui-radius, 0px); flex: none; }
 .command-editor__choice, .command-editor__actions { display: flex; gap: 8px; }
 .command-editor__choices { display: flex; flex-direction: column; gap: 8px; }
-input, textarea, button { min-height: 30px; padding: 5px 8px; background: #0d1117; color: #e6edf3; border: 1px solid #484f58; border-radius: 3px; font: inherit; }
+input, textarea, button { min-height: 30px; padding: 5px 8px; background: #0d1117; color: #e6edf3; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); font: inherit; }
 input, textarea { width: 100%; box-sizing: border-box; }
 button:disabled { opacity: 0.4; }
 :focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }

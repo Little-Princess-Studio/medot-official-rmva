@@ -60,7 +60,7 @@ const directory = computed<string>(() => {
   width: 100%;
   justify-content: space-between;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   color: #e6edf3;
   padding: 8px 10px;

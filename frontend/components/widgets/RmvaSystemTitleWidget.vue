@@ -207,7 +207,7 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
   align-items: center;
   gap: 10px;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   color: #e6edf3;
   padding: 8px;
@@ -230,7 +230,7 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
   aspect-ratio: 544 / 416;
   overflow: hidden;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
 }
 
@@ -293,7 +293,7 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
   grid-column: 1 / -1;
   justify-self: start;
   border: 1px solid rgba(88, 166, 255, 0.45);
-  border-radius: 999px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(88, 166, 255, 0.12);
   color: #58a6ff;
   padding: 3px 8px;
@@ -319,9 +319,9 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
   width: min(680px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   border: 1px solid #30363d;
-  border-radius: 12px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
-  box-shadow: 0 24px 72px rgba(1, 4, 9, 0.7);
+  box-shadow: none;
   overflow: hidden;
 }
 
@@ -367,7 +367,7 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   padding: 6px 8px;
   font: inherit;
   outline: none;
@@ -398,7 +398,7 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
 
 .rmva-system-title__dialog button {
   border: 1px solid #30363d;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #e6edf3;
   padding: 6px 12px;

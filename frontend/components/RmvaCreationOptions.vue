@@ -429,7 +429,7 @@ watch(
   --rmva-rtp-success: var(--success-color, #3fb950);
   --rmva-rtp-warning: var(--warning-color, #d29922);
   --rmva-rtp-error: var(--error-color, #f85149);
-  --rmva-rtp-radius-sm: var(--radius-sm, 6px);
+  --rmva-rtp-radius-sm: var(--ui-radius, 0px);
   --rmva-rtp-space-xs: var(--space-xs, 4px);
   --rmva-rtp-space-sm: var(--space-sm, 8px);
   --rmva-rtp-space-md: var(--space-md, 12px);

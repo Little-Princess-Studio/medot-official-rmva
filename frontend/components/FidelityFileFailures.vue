@@ -98,7 +98,7 @@ function hiddenDiffCount(file: FidelityFileResult): number {
 }
 .fidelity-file-failure {
   border: 1px solid rgba(242, 173, 72, 0.28);
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(242, 173, 72, 0.08);
 }
 .fidelity-file-failure summary {
@@ -148,7 +148,7 @@ function hiddenDiffCount(file: FidelityFileResult): number {
   padding: 8px 10px;
   overflow: auto;
   border: 1px solid #30363d;
-  border-radius: 4px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   color: #c9d1d9;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;

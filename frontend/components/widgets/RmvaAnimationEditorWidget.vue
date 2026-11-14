@@ -1134,7 +1134,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
   background:
     repeating-conic-gradient(#0d1117 0% 25%, #161b22 0% 50%) 50% / 24px 24px;
   padding: 12px;
@@ -1197,7 +1197,7 @@ onBeforeUnmount(() => {
   min-width: 36px;
   height: 32px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   color: #e6edf3;
   font-size: 14px;
@@ -1251,7 +1251,7 @@ onBeforeUnmount(() => {
   overflow: auto;
   padding: 6px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
 }
 
@@ -1259,7 +1259,7 @@ onBeforeUnmount(() => {
   min-width: 26px;
   height: 26px;
   border: 1px solid #30363d;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   color: #8b949e;
   font-size: 11px;
@@ -1287,7 +1287,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 10px;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
   background: rgba(13, 17, 23, 0.76);
 }
 
@@ -1295,7 +1295,7 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 8px;
   border: 1px solid #30363d;
-  border-radius: 10px;
+  border-radius: var(--ui-radius, 0px);
   background: #0d1117;
   padding: 10px;
 }
@@ -1324,7 +1324,7 @@ onBeforeUnmount(() => {
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   padding: 10px 12px;
   font-size: 13px;
   outline: none;

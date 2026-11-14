@@ -264,7 +264,7 @@ onBeforeUnmount(stop);
   align-items: center;
   gap: 8px;
   border: 1px solid #30363d;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: #161b22;
   padding: 6px 8px;
 }
@@ -285,7 +285,7 @@ onBeforeUnmount(stop);
   background: #0d1117;
   border: 1px solid #30363d;
   color: #e6edf3;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   padding: 6px 8px;
   font: inherit;
   outline: none;
@@ -314,7 +314,7 @@ onBeforeUnmount(stop);
 
 .rmva-system-sounds__preview {
   border: 1px solid #30363d;
-  border-radius: 6px;
+  border-radius: var(--ui-radius, 0px);
   background: #21262d;
   color: #e6edf3;
   padding: 6px 10px;
