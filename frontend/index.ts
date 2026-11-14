@@ -2,6 +2,7 @@ import manifestJson from './manifest.json';
 import { pluginRegistry } from '@core/plugins/core/PluginRegistry';
 import { registerProjectOpenHook } from '@core/plugins/core/projectHooks';
 import { useProjectStore } from '@core/store/useProjectStore';
+import { joinPaths } from '@core/utils/path';
 import { readRmConf } from './readRmConf';
 import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
 import { resolveProjectRtpPath } from './rtpResolver';
@@ -58,6 +59,14 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
     const store = useProjectStore();
     const root = await resolveRmvaProjectRoot(projectPath);
     store.setRtpPath(await resolveProjectRtpPath(root, rmConf?.rtpPath ?? store.project.rtpPath ?? ''));
+    store.setAssetConfig('materialRoots', [
+      { path: joinPaths(root, 'Graphics'), name: 'Graphics' },
+      { path: joinPaths(root, 'Audio'), name: 'Audio' },
+      ...(store.project.rtpPath ? [
+        { path: joinPaths(store.project.rtpPath, 'Graphics'), name: 'RTP Graphics', readOnly: true },
+        { path: joinPaths(store.project.rtpPath, 'Audio'), name: 'RTP Audio', readOnly: true }
+      ] : [])
+    ]);
     const { state } = await readRmvaState(projectPath);
     applyRmvaMapOrganization(store.project, importMapInfosGraph(state.graphs['MapInfos.rvdata2']).entries, state.mapIds);
     store.bumpResourceVersion();

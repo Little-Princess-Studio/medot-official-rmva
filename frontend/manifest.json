@@ -297,7 +297,7 @@
       { "id": "rmva-tileset-palette", "target": "palette", "component": "RmvaTilesetPalette" }
     ],
     "commands": [
-      { "id": "export-rmva-project", "label": "app.menu.exportRmvaProject", "menu": "data", "handler": "exportRmvaProjectCommand", "requiresTemplate": "rmva" }
+      { "id": "export-rmva-project", "label": "app.menu.exportRmvaProject", "menu": "data", "menuLabel": "app.menu.data", "handler": "exportRmvaProjectCommand", "requiresTemplate": "rmva" }
     ],
       "projectTemplates": [
         {
