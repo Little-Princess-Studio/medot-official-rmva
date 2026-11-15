@@ -98,6 +98,13 @@ async function readExpectedAssemblies() {
 
 /** Read the gitlink commit the template repo pins for its source submodule. */
 async function readPinnedCommit(sourceDir) {
+  if (resolve(sourceDir) === resolve(defaultSourceDir)) {
+    const lock = JSON.parse(await readFile(join(scriptDir, 'source-lock.json'), 'utf8'));
+    if (lock.formatVersion !== 1 || lock.relativeRoot !== 'vendor/rgss-godot' || typeof lock.commit !== 'string' || !/^[a-f0-9]{40}$/.test(lock.commit)) {
+      throw new RuntimePrepareError('runtime/source-lock.json must declare the fixed RGSS-Godot revision');
+    }
+    return lock.commit;
+  }
   const gitPath = relative(packageRoot, sourceDir).split(sep).join('/');
   const listing = await run('git', ['-C', packageRoot, 'ls-files', '-s', '--', gitPath], packageRoot, {
     capture: true,
