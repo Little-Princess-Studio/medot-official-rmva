@@ -32,7 +32,8 @@ export const RMVA_MANAGED_ASSEMBLIES = [
   'GodotSharp.dll',
   'GodotSharpEditor.dll',
   'MRuby.Library.dll',
-  'ICSharpCode.SharpZipLib.dll'
+  'ICSharpCode.SharpZipLib.dll',
+  'MeltySynth.dll'
 ] as const;
 
 /**
@@ -46,7 +47,7 @@ export const RMVA_COPY_MANIFEST: Omit<RmvaCopyManifest, 'sourceRoot'> = {
     'Scripts/**',
     'RGSS/**',
     'Shaders/**',
-    'Plugins/windows/*.dll',
+    'Plugins/**',
     'project.godot',
     '*.csproj',
     'icon.svg',

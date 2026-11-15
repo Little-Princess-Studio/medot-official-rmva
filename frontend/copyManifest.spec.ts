@@ -25,8 +25,8 @@ import {
 } from './copyManifest';
 
 describe('RMVA_COPY_MANIFEST', () => {
-  it('includes the runtime-essential Windows DLL glob', () => {
-    expect(RMVA_COPY_MANIFEST.includeGlobs).toContain('Plugins/windows/*.dll');
+  it('includes the prepared native and audio resources', () => {
+    expect(RMVA_COPY_MANIFEST.includeGlobs).toContain('Plugins/**');
   });
 
   it('excludes template cache and game content paths', () => {

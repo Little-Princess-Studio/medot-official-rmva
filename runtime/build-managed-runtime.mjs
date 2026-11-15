@@ -25,7 +25,7 @@
 import { spawn } from 'node:child_process';
 import { Buffer } from 'node:buffer';
 import console from 'node:console';
-import { cp, copyFile, mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, cp, copyFile, mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
@@ -45,7 +45,16 @@ export const OPTIONAL_ROOT_FILES = ['icon.svg'];
 export const REQUIRED_RUNTIME_DIRECTORIES = ['Scenes', 'Scripts', 'RGSS'];
 /** Path segments that never ship, even nested inside an allowlisted directory. */
 const FORBIDDEN_SEGMENTS = new Set(['.godot', 'tests', 'test', 'cache', 'gameData', 'docs', 'bin', 'obj', '.git']);
-/** Plugins ships native libraries only, never arbitrary tracked files. */
+/** Additional upstream runtime resources and their redistribution notices. */
+const RUNTIME_PLUGIN_RESOURCES = new Set([
+  'Plugins/midi/TimGM6mb.sf2', 'Plugins/midi/timgm6mb-soundfont_1.3.orig.tar.gz',
+  'Plugins/midi/GPL-2.0.txt', 'Plugins/midi/MeltySynth-LICENSE.txt',
+  'Plugins/midi/TimGM6mb-COPYRIGHT.txt', 'Plugins/midi/NOTICE.txt',
+  ...['windows', 'linux', 'macos'].flatMap((platform) => [
+    `Plugins/${platform}/audio/${platform === 'windows' ? 'ffmpeg.exe' : 'ffmpeg'}`,
+    ...['ffmpeg-8.1.3.tar.xz', 'BUILD.txt', 'LICENSE.txt', 'NOTICE.txt'].map((file) => `Plugins/${platform}/audio/${file}`)
+  ])
+]);
 const NATIVE_EXTENSIONS = ['.dll', '.so', '.dylib'];
 const PROVENANCE_FILE = 'provenance.json';
 
@@ -153,7 +162,7 @@ export function isAllowlistedRuntimeFile(path) {
   if (RUNTIME_ROOT_FILES.includes(path) || OPTIONAL_ROOT_FILES.includes(path)) return true;
   const [top] = segments;
   if (!RUNTIME_DIRECTORIES.includes(top)) return false;
-  if (top === 'Plugins') return NATIVE_EXTENSIONS.some((extension) => path.toLowerCase().endsWith(extension));
+  if (top === 'Plugins') return RUNTIME_PLUGIN_RESOURCES.has(path) || NATIVE_EXTENSIONS.some((extension) => path.toLowerCase().endsWith(extension));
   return true;
 }
 
@@ -229,6 +238,7 @@ async function stageSource(sourceDir, stageDir, trackedFiles) {
       await writeFile(targetPath, stripGodotSharpDir(bytes.toString('utf8')));
     } else {
       await writeFile(targetPath, bytes);
+      if (/^Plugins\/(linux|macos)\/audio\/ffmpeg$/.test(relativePath)) await chmod(targetPath, 0o755);
     }
     copied.push(relativePath);
   }
