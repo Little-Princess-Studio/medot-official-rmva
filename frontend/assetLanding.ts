@@ -34,7 +34,7 @@ import type {
   AssetLandingWrite
 } from '@core/plugins/types';
 import { readRmConf } from './readRmConf';
-import { commitLandingFiles, sha256Hex } from './landingCommit';
+import { commitLandingFiles, sha256Hex } from '@core/assetLanding/commit';
 import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
 import { resolveProjectRtpPath } from './rtpResolver';
 import {
