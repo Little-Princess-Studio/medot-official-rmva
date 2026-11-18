@@ -258,7 +258,7 @@ const addMember = (): void => {
   grid-column: 1 / -1;
   width: 100%;
   box-sizing: border-box;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -271,15 +271,15 @@ const addMember = (): void => {
 }
 
 .rmva-system-widget__title {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
   font-weight: 700;
 }
 
 .rmva-system-widget__badge {
   border-radius: var(--ui-radius, 0px);
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 9px;
   font-size: 11px;
   font-weight: 700;
@@ -287,7 +287,7 @@ const addMember = (): void => {
 
 .rmva-system-widget__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
@@ -306,9 +306,9 @@ const addMember = (): void => {
   grid-template-columns: 26px 28px minmax(140px, 1.2fr) minmax(160px, 1fr) auto;
   align-items: center;
   gap: 10px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
   padding: 8px 10px;
 }
 
@@ -319,8 +319,8 @@ const addMember = (): void => {
   width: 24px;
   height: 24px;
   border-radius: var(--ui-radius, 0px);
-  background: #21262d;
-  color: #8b949e;
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 700;
 }
@@ -331,9 +331,9 @@ const addMember = (): void => {
   justify-content: center;
   width: 28px;
   height: 28px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
+  background: var(--medot-canvas, #0d1117);
 }
 
 .rmva-party-widget__identity {
@@ -344,7 +344,7 @@ const addMember = (): void => {
 
 .rmva-party-widget__name {
   overflow: hidden;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -352,7 +352,7 @@ const addMember = (): void => {
 
 .rmva-party-widget__meta {
   overflow: hidden;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -365,7 +365,7 @@ const addMember = (): void => {
 }
 
 .rmva-party-widget__label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -379,10 +379,10 @@ const addMember = (): void => {
 }
 
 .rmva-party-widget__button {
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #21262d;
-  color: #e6edf3;
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-text-strong, #e6edf3);
   min-width: 30px;
   min-height: 30px;
   padding: 4px 8px;
@@ -394,8 +394,8 @@ const addMember = (): void => {
 
 .rmva-party-widget__button:hover:not(:disabled),
 .rmva-party-widget__button:focus-visible {
-  border-color: #58a6ff;
-  color: #58a6ff;
+  border-color: var(--medot-accent, #58a6ff);
+  color: var(--medot-accent, #58a6ff);
   outline: none;
 }
 
@@ -406,20 +406,20 @@ const addMember = (): void => {
 
 .rmva-party-widget__button--danger:hover:not(:disabled),
 .rmva-party-widget__button--danger:focus-visible {
-  border-color: #f85149;
-  color: #f85149;
+  border-color: var(--medot-danger, #f85149);
+  color: var(--medot-danger, #f85149);
 }
 
 .rmva-party-widget__button--add {
-  background: #238636;
-  border-color: #2ea043;
+  background: var(--medot-success-solid, #238636);
+  border-color: var(--medot-success-hover, #2ea043);
   color: #ffffff;
 }
 
 .rmva-party-widget__button--add:hover:not(:disabled),
 .rmva-party-widget__button--add:focus-visible {
-  background: #2ea043;
-  border-color: #2ea043;
+  background: var(--medot-success-hover, #2ea043);
+  border-color: var(--medot-success-hover, #2ea043);
   color: #ffffff;
 }
 
@@ -435,22 +435,22 @@ const addMember = (): void => {
   min-width: 0;
   min-height: 34px;
   box-sizing: border-box;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
-  color: #e6edf3;
+  background: var(--medot-canvas, #0d1117);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 7px 10px;
   font-size: 13px;
   outline: none;
 }
 
 .rmva-party-widget__add-select:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-party-widget__add-select:disabled {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   cursor: not-allowed;
 }
 
@@ -464,6 +464,6 @@ const addMember = (): void => {
   }
 }
 .rmva-party-widget__row { position: relative; padding-right: 38px; }
-.rmva-party-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
-.rmva-party-widget__button--danger:hover, .rmva-party-widget__button--danger:focus-visible { background: #21262d; color: #f85149; outline: 1px solid #f85149; }
+.rmva-party-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: var(--medot-muted, #8b949e); font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-party-widget__button--danger:hover, .rmva-party-widget__button--danger:focus-visible { background: var(--medot-raised, #21262d); color: var(--medot-danger, #f85149); outline: 1px solid var(--medot-danger, #f85149); }
 </style>

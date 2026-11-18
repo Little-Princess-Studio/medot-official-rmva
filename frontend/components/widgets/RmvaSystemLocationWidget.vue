@@ -199,7 +199,7 @@ const handlePositionSelect = (x: number, y: number): void => {
   grid-column: 1 / -1;
   width: 100%;
   box-sizing: border-box;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -212,15 +212,15 @@ const handlePositionSelect = (x: number, y: number): void => {
 }
 
 .rmva-system-widget__title {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
   font-weight: 700;
 }
 
 .rmva-system-widget__badge {
   border-radius: var(--ui-radius, 0px);
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 9px;
   font-size: 11px;
   font-weight: 700;
@@ -228,7 +228,7 @@ const handlePositionSelect = (x: number, y: number): void => {
 
 .rmva-system-widget__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
@@ -238,20 +238,20 @@ const handlePositionSelect = (x: number, y: number): void => {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
   padding: 8px 10px;
   margin-bottom: 10px;
 }
 
 .rmva-location-widget__map {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-weight: 700;
 }
 
 .rmva-location-widget__dims {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
 }
 
@@ -268,7 +268,7 @@ const handlePositionSelect = (x: number, y: number): void => {
 }
 
 .rmva-location-widget__label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -277,16 +277,16 @@ const handlePositionSelect = (x: number, y: number): void => {
 
 .rmva-location-widget__hint {
   margin: 8px 0 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   line-height: 1.4;
 }
 
 .rmva-location-widget__preview {
   margin-top: 10px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
+  background: var(--medot-canvas, #0d1117);
   padding: 8px;
 }
 

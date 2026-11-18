@@ -156,16 +156,16 @@ const updateNote = (index: number, event: Event): void => {
   --rmva-learnings-font-md: 13px;
   --rmva-learnings-radius-md: var(--ui-radius, 0px);
   --rmva-learnings-radius-pill: var(--ui-radius, 0px);
-  --rmva-learnings-bg-control: #0d1117;
-  --rmva-learnings-bg-row: #161b22;
-  --rmva-learnings-bg-button: #21262d;
-  --rmva-learnings-border: #30363d;
-  --rmva-learnings-text: #e6edf3;
-  --rmva-learnings-muted: #8b949e;
-  --rmva-learnings-accent: #58a6ff;
-  --rmva-learnings-accent-soft: rgba(88, 166, 255, 0.12);
-  --rmva-learnings-focus-ring: rgba(88, 166, 255, 0.18);
-  --rmva-learnings-danger: #f85149;
+  --rmva-learnings-bg-control: var(--medot-canvas, #0d1117);
+  --rmva-learnings-bg-row: var(--medot-surface, #161b22);
+  --rmva-learnings-bg-button: var(--medot-raised, #21262d);
+  --rmva-learnings-border: var(--medot-border, #30363d);
+  --rmva-learnings-text: var(--medot-text-strong, #e6edf3);
+  --rmva-learnings-muted: var(--medot-muted, #8b949e);
+  --rmva-learnings-accent: var(--medot-accent, #58a6ff);
+  --rmva-learnings-accent-soft: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  --rmva-learnings-focus-ring: rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
+  --rmva-learnings-danger: var(--medot-danger, #f85149);
   display: flex;
   flex-direction: column;
   gap: var(--rmva-learnings-space-md);
@@ -291,6 +291,6 @@ const updateNote = (index: number, event: Event): void => {
   }
 }
 .rmva-learnings-widget__row { position: relative; padding-right: 38px; }
-.rmva-learnings-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
-.rmva-learnings-widget__button--danger:hover, .rmva-learnings-widget__button--danger:focus-visible { background: #21262d; color: #f85149; outline: 1px solid #f85149; }
+.rmva-learnings-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: var(--medot-muted, #8b949e); font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-learnings-widget__button--danger:hover, .rmva-learnings-widget__button--danger:focus-visible { background: var(--medot-raised, #21262d); color: var(--medot-danger, #f85149); outline: 1px solid var(--medot-danger, #f85149); }
 </style>

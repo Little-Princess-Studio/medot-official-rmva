@@ -43,7 +43,7 @@ watch(()=>[props.first,props.second,store.project.rtpPath],async()=>{
 </template>
 <style scoped>
 figure { margin:0 auto; width:min(100%,544px); }
-figure div { position:relative;aspect-ratio:544/416;background:#0d1117;overflow:hidden;border:1px solid #484f58; }
+figure div { position:relative;aspect-ratio:544/416;background:var(--medot-canvas, #0d1117);overflow:hidden;border:1px solid var(--medot-border-strong, #484f58); }
 img { position:absolute;width:100%;height:100%;object-fit:cover;inset:0;image-rendering:pixelated; }
-figcaption { padding:8px;color:#8b949e;font-size:12px; }
+figcaption { padding:8px;color:var(--medot-muted, #8b949e);font-size:12px; }
 </style>

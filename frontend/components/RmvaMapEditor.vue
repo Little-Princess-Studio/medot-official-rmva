@@ -1087,20 +1087,20 @@ function isActiveEvent(event: MapEvent): boolean {
 </template>
 
 <style scoped>
-.rmva-map-properties-dialog { position: fixed; z-index: 1000; inset: 48px auto auto 50%; transform: translateX(-50%); width: min(840px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto; padding: 16px; box-sizing: border-box; background: #161b22; color: #e6edf3; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); }
+.rmva-map-properties-dialog { position: fixed; z-index: 1000; inset: 48px auto auto 50%; transform: translateX(-50%); width: min(840px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto; padding: 16px; box-sizing: border-box; background: var(--medot-surface, #161b22); color: var(--medot-text-strong, #e6edf3); border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); }
 .rmva-map-properties-dialog header { display: flex; justify-content: space-between; align-items: center; }
 .rmva-map-properties-dialog h2 { margin: 0; font-size: 18px; }
-.rmva-map-properties-dialog header button { padding: 6px 12px; background: #21262d; border: 1px solid #484f58; color: inherit; border-radius: var(--ui-radius, 0px); cursor: pointer; }
+.rmva-map-properties-dialog header button { padding: 6px 12px; background: var(--medot-raised, #21262d); border: 1px solid var(--medot-border-strong, #484f58); color: inherit; border-radius: var(--ui-radius, 0px); cursor: pointer; }
 .rmva-map-editor {
-  --rmva-bg-primary: var(--bg-primary, #0d1117);
-  --rmva-bg-secondary: var(--bg-secondary, #161b22);
-  --rmva-bg-hover: var(--bg-hover, #30363d);
-  --rmva-border: var(--border-color, #30363d);
-  --rmva-text-primary: var(--text-primary, #e6edf3);
-  --rmva-text-secondary: var(--text-secondary, #c9d1d9);
-  --rmva-text-muted: var(--text-muted, #8b949e);
-  --rmva-accent: var(--accent-primary, var(--accent-color, #58a6ff));
-  --rmva-accent-strong: var(--accent-strong, #1f6feb);
+  --rmva-bg-primary: var(--bg-primary, var(--medot-canvas, #0d1117));
+  --rmva-bg-secondary: var(--bg-secondary, var(--medot-surface, #161b22));
+  --rmva-bg-hover: var(--bg-hover, var(--medot-border, #30363d));
+  --rmva-border: var(--border-color, var(--medot-border, #30363d));
+  --rmva-text-primary: var(--text-primary, var(--medot-text-strong, #e6edf3));
+  --rmva-text-secondary: var(--text-secondary, var(--medot-text, #c9d1d9));
+  --rmva-text-muted: var(--text-muted, var(--medot-muted, #8b949e));
+  --rmva-accent: var(--accent-primary, var(--accent-color, var(--medot-accent, #58a6ff)));
+  --rmva-accent-strong: var(--accent-strong, var(--medot-accent-solid, #1f6feb));
   --rmva-space-xs: var(--space-xs, 4px);
   --rmva-space-sm: var(--space-sm, 8px);
   --rmva-space-md: var(--space-md, 12px);
@@ -1133,7 +1133,7 @@ function isActiveEvent(event: MapEvent): boolean {
 }
 
 .rmva-map-editor__modes { gap: 2px; padding: 3px; border: 1px solid var(--rmva-border); border-radius: var(--ui-radius, 0px); background: var(--rmva-bg-primary); }
-.rmva-map-editor__player-start { position: absolute; z-index: 2; box-sizing: border-box; display: flex; align-items: center; justify-content: center; pointer-events: none; color: #fff; border: 2px solid #60a5fa; background: rgba(37, 99, 235, 0.65); box-shadow: 0 0 0 1px #0d1117; }
+.rmva-map-editor__player-start { position: absolute; z-index: 2; box-sizing: border-box; display: flex; align-items: center; justify-content: center; pointer-events: none; color: #fff; border: 2px solid #60a5fa; background: rgba(37, 99, 235, 0.65); box-shadow: 0 0 0 1px var(--medot-canvas, #0d1117); }
 .rmva-map-editor__player-start svg { width: 75%; height: 75%; fill: none; stroke: currentColor; stroke-width: 1.8; }
 
 .rmva-map-editor__button {
@@ -1173,7 +1173,7 @@ function isActiveEvent(event: MapEvent): boolean {
   min-width: 48px;
   padding: var(--rmva-space-xs) var(--rmva-space-sm);
   color: var(--rmva-accent);
-  background: rgba(48, 54, 61, 0.45);
+  background: rgb(var(--medot-border-rgb, 48 54 61) / 0.45);
   border: 1px dashed var(--rmva-border);
   border-radius: var(--rmva-radius-sm);
   font-variant-numeric: tabular-nums;
@@ -1219,8 +1219,8 @@ function isActiveEvent(event: MapEvent): boolean {
   justify-content: center;
   padding: 0;
   color: #ffffff;
-  background: rgba(248, 81, 73, 0.52);
-  border: 2px solid #f85149;
+  background: rgb(var(--medot-danger-rgb, 248 81 73) / 0.52);
+  border: 2px solid var(--medot-danger, #f85149);
   border-radius: var(--rmva-radius-sm);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
   cursor: pointer;

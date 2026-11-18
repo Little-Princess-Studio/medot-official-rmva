@@ -170,18 +170,18 @@ const hasWarningReasons = computed(() =>
 <style scoped>
 .fidelity-report {
   position: relative;
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--medot-surface, #161b22);
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
   padding: 12px 16px;
-  color: #c9d1d9;
+  color: var(--medot-text, #c9d1d9);
   font-size: 13px;
 }
 .fidelity-title {
   font-size: 14px;
   font-weight: 600;
   margin: 0 0 8px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
 }
 .fidelity-report__close {
   position: absolute;
@@ -189,7 +189,7 @@ const hasWarningReasons = computed(() =>
   top: 6px;
   border: 0;
   background: transparent;
-  color: #c9d1d9;
+  color: var(--medot-text, #c9d1d9);
   cursor: pointer;
 }
 .fidelity-row {
@@ -199,22 +199,22 @@ const hasWarningReasons = computed(() =>
   line-height: 1.45;
 }
 .fidelity-dropped {
-  color: #f85149;
+  color: var(--medot-danger, #f85149);
 }
 .fidelity-ok {
-  color: #3fb950;
+  color: var(--medot-success, #3fb950);
 }
 .fidelity-warn {
-  color: #f2ad48;
+  color: var(--medot-warning-bright, #f2ad48);
 }
 .fidelity-warning-reasons {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid #30363d;
+  border-top: 1px solid var(--medot-border, #30363d);
 }
 .fidelity-section-title {
   margin: 0 0 6px;
-  color: #f2ad48;
+  color: var(--medot-warning-bright, #f2ad48);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -223,16 +223,16 @@ const hasWarningReasons = computed(() =>
 .fidelity-reason-list {
   margin: 4px 0 8px;
   padding-left: 18px;
-  color: #c9d1d9;
+  color: var(--medot-text, #c9d1d9);
 }
 .fidelity-dropped-list {
   margin: 4px 0 8px;
   padding-left: 18px;
 }
 .is-ok {
-  color: #3fb950;
+  color: var(--medot-success, #3fb950);
 }
 .is-warn {
-  color: #f85149;
+  color: var(--medot-danger, #f85149);
 }
 </style>

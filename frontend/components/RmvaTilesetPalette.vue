@@ -467,7 +467,7 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
 
 <style scoped>
 .rmva-palette__regions { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; padding: 8px; }
-.rmva-palette__regions button { padding: 0; min-height: 28px; color: #fff; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); cursor: pointer; }
+.rmva-palette__regions button { padding: 0; min-height: 28px; color: #fff; border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); cursor: pointer; }
 .rmva-palette__regions button[aria-pressed='true'] { outline: 2px solid #fff; outline-offset: -3px; }
 .rmva-palette {
   display: flex;
@@ -486,7 +486,7 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
   letter-spacing: 0.5px;
   text-transform: uppercase;
   color: #f8fafc;
-  border-bottom: 1px solid #30363d;
+  border-bottom: 1px solid var(--medot-border, #30363d);
 }
 
 .rmva-palette__tools {
@@ -495,15 +495,15 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
   gap: 3px;
   padding: 4px;
   margin-bottom: 8px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
 }
-.rmva-palette__modes { display: flex; gap: 2px; padding: 3px; margin-bottom: 10px; background: #0d1117; border: 1px solid #30363d; border-radius: var(--ui-radius, 0px); }
-.rmva-palette__modes button { flex: 1; padding: 7px 10px; background: transparent; color: #8b949e; border: 1px solid transparent; border-radius: var(--ui-radius, 0px); cursor: pointer; }
-.rmva-palette__modes button.active { color: #e6edf3; background: #30363d; border-color: #484f58; }
-.rmva-palette__modes button:hover { color: #e6edf3; }
-.rmva-palette__modes button:focus-visible { outline: 2px solid #58a6ff; }
+.rmva-palette__modes { display: flex; gap: 2px; padding: 3px; margin-bottom: 10px; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border, #30363d); border-radius: var(--ui-radius, 0px); }
+.rmva-palette__modes button { flex: 1; padding: 7px 10px; background: transparent; color: var(--medot-muted, #8b949e); border: 1px solid transparent; border-radius: var(--ui-radius, 0px); cursor: pointer; }
+.rmva-palette__modes button.active { color: var(--medot-text-strong, #e6edf3); background: var(--medot-border, #30363d); border-color: var(--medot-border-strong, #484f58); }
+.rmva-palette__modes button:hover { color: var(--medot-text-strong, #e6edf3); }
+.rmva-palette__modes button:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); }
 
 .rmva-palette__tool {
   display: flex;
@@ -512,7 +512,7 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
   width: 36px;
   height: 36px;
   padding: 8px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--ui-radius, 0px);
@@ -521,40 +521,40 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
 }
 
 .rmva-palette__tool svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.rmva-palette__tool-divider { width: 1px; height: 22px; margin: 0 4px; background: #30363d; }
-.rmva-palette__tool:focus-visible { outline: 2px solid #58a6ff; outline-offset: 1px; }
-.rmva-palette__tool:active { background: #30363d; }
+.rmva-palette__tool-divider { width: 1px; height: 22px; margin: 0 4px; background: var(--medot-border, #30363d); }
+.rmva-palette__tool:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 1px; }
+.rmva-palette__tool:active { background: var(--medot-border, #30363d); }
 
 .rmva-palette__tool:hover {
-  color: #c9d1d9;
-  background-color: #21262d;
-  border-color: #8b949e;
+  color: var(--medot-text, #c9d1d9);
+  background-color: var(--medot-raised, #21262d);
+  border-color: var(--medot-muted, #8b949e);
 }
 
 .rmva-palette__tool.active {
   color: #fff;
-  background: #30363d;
-  border-color: #6e7681;
-  box-shadow: inset 0 1px 2px #0d1117;
+  background: var(--medot-border, #30363d);
+  border-color: var(--medot-subtle, #6e7681);
+  box-shadow: inset 0 1px 2px var(--medot-canvas, #0d1117);
 }
 
 .rmva-palette__current {
   padding: 0 2px;
   margin-bottom: 12px;
   font-size: 11px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
 }
 
 .rmva-palette__current strong {
-  color: #58a6ff;
+  color: var(--medot-accent, #58a6ff);
 }
 
 .rmva-palette__empty {
   padding: 20px;
   font-size: 0.9rem;
   text-align: center;
-  color: #8b949e;
-  border: 1px dashed #30363d;
+  color: var(--medot-muted, #8b949e);
+  border: 1px dashed var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
 }
 
@@ -563,8 +563,8 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  background-color: #0d1117;
-  border: 1px solid #30363d;
+  background-color: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
   overflow: hidden;
 }
@@ -572,8 +572,8 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
 .rmva-palette__tabs {
   display: flex;
   overflow-x: auto;
-  background-color: #161b22;
-  border-bottom: 1px solid #30363d;
+  background-color: var(--medot-surface, #161b22);
+  border-bottom: 1px solid var(--medot-border, #30363d);
 }
 
 .rmva-palette__tab {
@@ -582,24 +582,24 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
   font-size: 0.85rem;
   font-weight: 500;
   white-space: nowrap;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   background: transparent;
   border: none;
-  border-right: 1px solid #30363d;
+  border-right: 1px solid var(--medot-border, #30363d);
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .rmva-palette__tab:hover {
-  color: #c9d1d9;
-  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--medot-text, #c9d1d9);
+  background-color: rgb(var(--medot-neutral-wash-rgb, 255 255 255) / 0.05);
 }
 
 .rmva-palette__tab.active {
-  color: #58a6ff;
+  color: var(--medot-accent, #58a6ff);
   font-weight: 600;
-  background-color: #0d1117;
-  box-shadow: inset 0 2px 0 #58a6ff;
+  background-color: var(--medot-canvas, #0d1117);
+  box-shadow: inset 0 2px 0 var(--medot-accent, #58a6ff);
 }
 
 .rmva-palette__scroll {
@@ -624,9 +624,9 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
 .rmva-palette__selection {
   position: absolute;
   box-sizing: border-box;
-  border: 2px solid #58a6ff;
+  border: 2px solid var(--medot-accent, #58a6ff);
   border-radius: var(--ui-radius, 0px);
-  box-shadow: 0 0 8px rgba(88, 166, 255, 0.6), inset 0 0 4px rgba(88, 166, 255, 0.4);
+  box-shadow: 0 0 8px rgb(var(--medot-accent-rgb, 88 166 255) / 0.6), inset 0 0 4px rgb(var(--medot-accent-rgb, 88 166 255) / 0.4);
   pointer-events: none;
 }
 </style>

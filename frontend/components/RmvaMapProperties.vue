@@ -415,20 +415,20 @@ const battleback2Field = computed<Extract<CommandField, { kind: 'resource' }>>((
 </template>
 
 <style scoped>
-.map-properties { display: flex; flex-direction: column; gap: 12px; padding: 12px; color: #e6edf3; }
-fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid #30363d; border-radius: var(--ui-radius, 0px); }
-legend { padding: 0 4px; color: #8b949e; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.map-properties { display: flex; flex-direction: column; gap: 12px; padding: 12px; color: var(--medot-text-strong, #e6edf3); }
+fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--medot-border, #30363d); border-radius: var(--ui-radius, 0px); }
+legend { padding: 0 4px; color: var(--medot-muted, #8b949e); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 label { display: grid; grid-template-columns: minmax(110px, 170px) minmax(0, 1fr); gap: 8px; align-items: center; }
 label.map-properties__check { display: flex; align-items: center; gap: 8px; }
-input, select { min-height: 30px; min-width: 0; padding: 5px 8px; background: #0d1117; border: 1px solid #484f58; color: #e6edf3; border-radius: var(--ui-radius, 0px); font: inherit; }
-button { min-height: 30px; padding: 5px 12px; background: #0d1117; color: #e6edf3; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); font: inherit; cursor: pointer; }
-button:hover { border-color: #58a6ff; }
+input, select { min-height: 30px; min-width: 0; padding: 5px 8px; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border-strong, #484f58); color: var(--medot-text-strong, #e6edf3); border-radius: var(--ui-radius, 0px); font: inherit; }
+button { min-height: 30px; padding: 5px 12px; background: var(--medot-canvas, #0d1117); color: var(--medot-text-strong, #e6edf3); border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); font: inherit; cursor: pointer; }
+button:hover { border-color: var(--medot-accent, #58a6ff); }
 .map-properties__table { display: flex; flex-direction: column; gap: 6px; }
 .map-properties__table header, .map-properties__row { display: grid; grid-template-columns: minmax(160px, 2fr) minmax(70px, 1fr) minmax(80px, 1fr) auto; gap: 8px; align-items: start; }
-.map-properties__table header { color: #8b949e; font-size: 12px; }
+.map-properties__table header { color: var(--medot-muted, #8b949e); font-size: 12px; }
 .map-properties__row select { min-height: 84px; }
-.map-properties__empty { margin: 0; color: #8b949e; }
-:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+.map-properties__empty { margin: 0; color: var(--medot-muted, #8b949e); }
+:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
 @media (max-width: 700px) {
   label { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .map-properties__table header { display: none; }

@@ -27,11 +27,11 @@ const tokens = computed(() => {
 </template>
 
 <style scoped>
-.rmva-ruby-code { color: #e6edf3; font-family: ui-monospace, Consolas, monospace; }
-.rmva-ruby-code :deep(.hljs-keyword), .rmva-ruby-code :deep(.hljs-literal) { color: #ff7b72; }
-.rmva-ruby-code :deep(.hljs-string), .rmva-ruby-code :deep(.hljs-regexp) { color: #a5d6ff; }
-.rmva-ruby-code :deep(.hljs-comment) { color: #8b949e; }
-.rmva-ruby-code :deep(.hljs-number), .rmva-ruby-code :deep(.hljs-symbol), .rmva-ruby-code :deep(.hljs-variable) { color: #79c0ff; }
-.rmva-ruby-code :deep(.hljs-title), .rmva-ruby-code :deep(.hljs-built_in) { color: #d2a8ff; }
-.rmva-ruby-code :deep(.hljs-type) { color: #ffa657; }
+.rmva-ruby-code { color: var(--medot-text-strong, #e6edf3); font-family: ui-monospace, Consolas, monospace; }
+.rmva-ruby-code :deep(.hljs-keyword), .rmva-ruby-code :deep(.hljs-literal) { color: var(--medot-danger-text, #ff7b72); }
+.rmva-ruby-code :deep(.hljs-string), .rmva-ruby-code :deep(.hljs-regexp) { color: var(--medot-code-string, #a5d6ff); }
+.rmva-ruby-code :deep(.hljs-comment) { color: var(--medot-muted, #8b949e); }
+.rmva-ruby-code :deep(.hljs-number), .rmva-ruby-code :deep(.hljs-symbol), .rmva-ruby-code :deep(.hljs-variable) { color: var(--medot-accent-bright, #79c0ff); }
+.rmva-ruby-code :deep(.hljs-title), .rmva-ruby-code :deep(.hljs-built_in) { color: var(--medot-code-title, #d2a8ff); }
+.rmva-ruby-code :deep(.hljs-type) { color: var(--medot-code-type, #ffa657); }
 </style>

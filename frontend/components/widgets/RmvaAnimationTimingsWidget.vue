@@ -315,13 +315,13 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
 </template>
 
 <style scoped>
-.rmva-animation-timings__card--current { background: #21262d; }
-.rmva-animation-timings__badge { color: #79c0ff; background: transparent; border: 1px solid #30363d; cursor: pointer; padding: 4px 8px; }
-.rmva-animation-timings__badge:focus-visible { outline: 2px solid #58a6ff; }
+.rmva-animation-timings__card--current { background: var(--medot-raised, #21262d); }
+.rmva-animation-timings__badge { color: var(--medot-accent-bright, #79c0ff); background: transparent; border: 1px solid var(--medot-border, #30363d); cursor: pointer; padding: 4px 8px; }
+.rmva-animation-timings__badge:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); }
 .rmva-animation-timings {
   display: grid;
   gap: 10px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -339,14 +339,14 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
 .rmva-animation-timings__empty,
 .rmva-animation-timings__missing,
 .rmva-animation-timings__note {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
 }
 
 .rmva-animation-timings__hint {
   padding: 8px 10px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
 }
 
 .rmva-animation-timings__empty,
@@ -355,7 +355,7 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
 }
 
 .rmva-animation-timings__warning {
-  color: #d29922;
+  color: var(--medot-warning, #d29922);
 }
 
 .rmva-animation-timings__list {
@@ -370,9 +370,9 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
   display: grid;
   gap: 10px;
   padding: 10px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
+  background: var(--medot-canvas, #0d1117);
 }
 
 .rmva-animation-timings__head {
@@ -384,10 +384,10 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
 
 .rmva-animation-timings__badge {
   padding: 2px 8px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
-  color: #58a6ff;
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-accent, #58a6ff);
   font-size: 11px;
   font-weight: 700;
 }
@@ -405,13 +405,13 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
 }
 
 .rmva-animation-timings__field {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
 
 .rmva-animation-timings__section-title {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 700;
 }
@@ -419,9 +419,9 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
 .schema-widget__control {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
   border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
@@ -430,8 +430,8 @@ const setTimingNumber = (index: number, field: 'frame' | 'flashScope' | 'flashDu
 }
 
 .schema-widget__control:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .schema-widget__control:disabled {

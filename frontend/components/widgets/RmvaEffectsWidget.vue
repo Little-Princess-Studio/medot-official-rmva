@@ -277,7 +277,7 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -286,9 +286,9 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 10px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
   padding: 8px 10px;
 }
 
@@ -304,8 +304,8 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
   align-items: center;
   max-width: 100%;
   border-radius: var(--ui-radius, 0px);
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 8px;
   font-size: 12px;
   font-weight: 600;
@@ -320,14 +320,14 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
 }
 
 .rmva-effects-widget__field small {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 10px;
   font-weight: 600;
   text-transform: none;
 }
 
 .rmva-effects-widget__label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -337,9 +337,9 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
 .rmva-effects-widget__control {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
   border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
@@ -348,8 +348,8 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
 }
 
 .rmva-effects-widget__control:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-effects-widget__spacer {
@@ -357,10 +357,10 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
 }
 
 .rmva-effects-widget__button {
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #21262d;
-  color: #e6edf3;
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px 10px;
   font-size: 12px;
   font-weight: 600;
@@ -370,15 +370,15 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
 
 .rmva-effects-widget__button:hover,
 .rmva-effects-widget__button:focus-visible {
-  border-color: #58a6ff;
-  color: #58a6ff;
+  border-color: var(--medot-accent, #58a6ff);
+  color: var(--medot-accent, #58a6ff);
   outline: none;
 }
 
 .rmva-effects-widget__button--danger:hover,
 .rmva-effects-widget__button--danger:focus-visible {
-  border-color: #f85149;
-  color: #f85149;
+  border-color: var(--medot-danger, #f85149);
+  color: var(--medot-danger, #f85149);
 }
 
 .rmva-effects-widget__button--add {
@@ -387,7 +387,7 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
 
 .rmva-effects-widget__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
@@ -402,6 +402,6 @@ const sourceHasOptions = (source: DataIdSource): boolean => source.kind === 'tab
   }
 }
 .rmva-effects-widget__row { position: relative; padding-right: 38px; }
-.rmva-effects-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
-.rmva-effects-widget__button--danger:hover, .rmva-effects-widget__button--danger:focus-visible { background: #21262d; color: #f85149; outline: 1px solid #f85149; }
+.rmva-effects-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: var(--medot-muted, #8b949e); font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-effects-widget__button--danger:hover, .rmva-effects-widget__button--danger:focus-visible { background: var(--medot-raised, #21262d); color: var(--medot-danger, #f85149); outline: 1px solid var(--medot-danger, #f85149); }
 </style>

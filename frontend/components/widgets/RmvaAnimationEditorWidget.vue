@@ -1121,7 +1121,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -1133,10 +1133,10 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
   background:
-    repeating-conic-gradient(#0d1117 0% 25%, #161b22 0% 50%) 50% / 24px 24px;
+    repeating-conic-gradient(var(--medot-canvas, #0d1117) 0% 25%, var(--medot-surface, #161b22) 0% 50%) 50% / 24px 24px;
   padding: 12px;
   min-width: 0;
   aspect-ratio: 1 / 1;
@@ -1154,18 +1154,18 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 5px;
   max-width: 240px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
 
 .rmva-animation-editor__canvas:focus-visible {
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.28);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.28);
 }
 
 .rmva-animation-editor__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
@@ -1196,10 +1196,10 @@ onBeforeUnmount(() => {
   justify-content: center;
   min-width: 36px;
   height: 32px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
-  color: #e6edf3;
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 14px;
   cursor: pointer;
   outline: none;
@@ -1208,9 +1208,9 @@ onBeforeUnmount(() => {
 
 .rmva-animation-editor__btn:hover:not(:disabled),
 .rmva-animation-editor__btn:focus-visible {
-  border-color: #58a6ff;
-  background: #21262d;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-raised, #21262d);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-animation-editor__btn:disabled {
@@ -1220,25 +1220,25 @@ onBeforeUnmount(() => {
 
 .rmva-animation-editor__btn--danger:hover:not(:disabled),
 .rmva-animation-editor__btn--danger:focus-visible {
-  border-color: #f85149;
-  color: #f85149;
+  border-color: var(--medot-danger, #f85149);
+  color: var(--medot-danger, #f85149);
 }
 
 .rmva-animation-editor__btn--play {
-  color: #58a6ff;
+  color: var(--medot-accent, #58a6ff);
   font-weight: 700;
 }
 
 .rmva-animation-editor__mode--active {
-  border-color: #58a6ff;
-  background: rgba(88, 166, 255, 0.16);
-  color: #58a6ff;
-  box-shadow: inset 0 0 0 1px rgba(88, 166, 255, 0.45);
+  border-color: var(--medot-accent, #58a6ff);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.16);
+  color: var(--medot-accent, #58a6ff);
+  box-shadow: inset 0 0 0 1px rgb(var(--medot-accent-rgb, 88 166 255) / 0.45);
 }
 
 .rmva-animation-editor__counter {
   margin-left: 4px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1250,18 +1250,18 @@ onBeforeUnmount(() => {
   max-height: 96px;
   overflow: auto;
   padding: 6px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
+  background: var(--medot-canvas, #0d1117);
 }
 
 .rmva-animation-editor__frame {
   min-width: 26px;
   height: 26px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
-  color: #8b949e;
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -1271,32 +1271,32 @@ onBeforeUnmount(() => {
 
 .rmva-animation-editor__frame:hover,
 .rmva-animation-editor__frame:focus-visible {
-  border-color: #58a6ff;
-  color: #e6edf3;
+  border-color: var(--medot-accent, #58a6ff);
+  color: var(--medot-text-strong, #e6edf3);
 }
 
 .rmva-animation-editor__frame--active {
-  border-color: #58a6ff;
-  background: rgba(88, 166, 255, 0.16);
-  color: #58a6ff;
-  box-shadow: inset 0 0 0 1px rgba(88, 166, 255, 0.45);
+  border-color: var(--medot-accent, #58a6ff);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.16);
+  color: var(--medot-accent, #58a6ff);
+  box-shadow: inset 0 0 0 1px rgb(var(--medot-accent-rgb, 88 166 255) / 0.45);
 }
 
 .rmva-animation-editor__edit {
   display: grid;
   gap: 10px;
   padding: 10px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: rgba(13, 17, 23, 0.76);
+  background: rgb(var(--medot-canvas-rgb, 13 17 23) / 0.76);
 }
 
 .rmva-animation-editor__cell-panel {
   display: grid;
   gap: 8px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
+  background: var(--medot-canvas, #0d1117);
   padding: 10px;
 }
 
@@ -1307,7 +1307,7 @@ onBeforeUnmount(() => {
 .rmva-animation-editor__field {
   display: grid;
   gap: 5px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1321,9 +1321,9 @@ onBeforeUnmount(() => {
 .schema-widget__control {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
   border-radius: var(--ui-radius, 0px);
   padding: 10px 12px;
   font-size: 13px;
@@ -1332,31 +1332,31 @@ onBeforeUnmount(() => {
 }
 
 .schema-widget__control::placeholder {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
 }
 
 .schema-widget__control:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .schema-widget__checkbox {
   width: 16px;
   height: 16px;
-  accent-color: #58a6ff;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
+  accent-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
 }
 
 .schema-widget__checkbox:focus-visible {
-  outline: 2px solid rgba(88, 166, 255, 0.6);
+  outline: 2px solid rgb(var(--medot-accent-rgb, 88 166 255) / 0.6);
   outline-offset: 2px;
 }
 
 .rmva-animation-editor__hint {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-style: italic;
 }
@@ -1367,7 +1367,7 @@ onBeforeUnmount(() => {
 }
 
 .rmva-animation-editor__timings summary {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   cursor: pointer;
   font-weight: 700;
 }

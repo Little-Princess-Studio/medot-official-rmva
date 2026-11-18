@@ -236,7 +236,7 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
   grid-column: 1 / -1;
   width: 100%;
   box-sizing: border-box;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -249,15 +249,15 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
 }
 
 .rmva-system-widget__title {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
   font-weight: 700;
 }
 
 .rmva-system-widget__badge {
   border-radius: var(--ui-radius, 0px);
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 9px;
   font-size: 11px;
   font-weight: 700;
@@ -265,14 +265,14 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
 
 .rmva-system-widget__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
 
 .rmva-test-battlers-widget__hint {
   margin: 0 0 10px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -281,9 +281,9 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
   padding: 10px;
   margin-bottom: 8px;
 }
@@ -303,8 +303,8 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
   height: 24px;
   flex: none;
   border-radius: var(--ui-radius, 0px);
-  background: #21262d;
-  color: #8b949e;
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 700;
 }
@@ -317,14 +317,14 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
 
 .rmva-test-battlers-widget__name {
   overflow: hidden;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .rmva-test-battlers-widget__meta {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
 }
 
@@ -341,7 +341,7 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
 }
 
 .rmva-test-battlers-widget__label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -351,10 +351,10 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
 .rmva-test-battlers-widget__input {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
-  color: #e6edf3;
+  background: var(--medot-canvas, #0d1117);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
@@ -362,16 +362,16 @@ const asEquipSlots = (equips: readonly number[]): unknown[] => {
 }
 
 .rmva-test-battlers-widget__input:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-test-battlers-widget__equips {
   padding-top: 8px;
-  border-top: 1px solid #30363d;
+  border-top: 1px solid var(--medot-border, #30363d);
   display: grid;
   gap: 5px;
-  border-top: 1px solid #30363d;
+  border-top: 1px solid var(--medot-border, #30363d);
   padding-top: 8px;
 }
 

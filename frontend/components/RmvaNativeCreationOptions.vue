@@ -104,12 +104,12 @@ watch(enabled, () => { void detect(); });
 </template>
 
 <style scoped>
-.native-creation { display: grid; gap: 8px; color: var(--text-secondary, #c9d1d9); font-size: 13px; }
+.native-creation { display: grid; gap: 8px; color: var(--text-secondary, var(--medot-text, #c9d1d9)); font-size: 13px; }
 .native-creation__toggle, .native-creation__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .native-creation__actions { justify-content: space-between; }
-.native-creation input:not([type="checkbox"]) { width: 100%; min-width: 0; box-sizing: border-box; padding: 10px; color: inherit; background: var(--bg-primary, #0d1117); border: 1px solid var(--border-color, #30363d); border-radius: var(--ui-radius, 0px); }
-.native-creation button { padding: 8px 12px; color: inherit; background: var(--bg-tertiary, #21262d); border: 1px solid var(--border-color, #30363d); border-radius: var(--ui-radius, 0px); cursor: pointer; }
+.native-creation input:not([type="checkbox"]) { width: 100%; min-width: 0; box-sizing: border-box; padding: 10px; color: inherit; background: var(--bg-primary, var(--medot-canvas, #0d1117)); border: 1px solid var(--border-color, var(--medot-border, #30363d)); border-radius: var(--ui-radius, 0px); }
+.native-creation button { padding: 8px 12px; color: inherit; background: var(--bg-tertiary, var(--medot-raised, #21262d)); border: 1px solid var(--border-color, var(--medot-border, #30363d)); border-radius: var(--ui-radius, 0px); cursor: pointer; }
 .native-creation button:disabled { opacity: 0.5; cursor: default; }
 .native-creation p { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
-.native-creation input:focus-visible, .native-creation button:focus-visible { outline: 2px solid var(--accent-color, #58a6ff); outline-offset: 2px; }
+.native-creation input:focus-visible, .native-creation button:focus-visible { outline: 2px solid var(--accent-color, var(--medot-accent, #58a6ff)); outline-offset: 2px; }
 </style>

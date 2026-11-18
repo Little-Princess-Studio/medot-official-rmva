@@ -197,7 +197,7 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -206,10 +206,10 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
   grid-template-columns: minmax(160px, 272px) minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
-  color: #e6edf3;
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px;
   text-align: left;
   cursor: pointer;
@@ -219,8 +219,8 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
 
 .rmva-system-title__trigger:hover,
 .rmva-system-title__trigger:focus-visible {
-  border-color: #58a6ff;
-  background: #21262d;
+  border-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-raised, #21262d);
 }
 
 .rmva-system-title__stage,
@@ -229,9 +229,9 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
   display: block;
   aspect-ratio: 544 / 416;
   overflow: hidden;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
+  background: var(--medot-canvas, #0d1117);
 }
 
 .rmva-system-title__layer {
@@ -263,7 +263,7 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-style: italic;
 }
@@ -283,7 +283,7 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
 
 .rmva-system-title__meta {
   overflow: hidden;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -292,10 +292,10 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
 .rmva-system-title__change {
   grid-column: 1 / -1;
   justify-self: start;
-  border: 1px solid rgba(88, 166, 255, 0.45);
+  border: 1px solid rgb(var(--medot-accent-rgb, 88 166 255) / 0.45);
   border-radius: var(--ui-radius, 0px);
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 8px;
   font-size: 11px;
   font-weight: 700;
@@ -318,9 +318,9 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
   flex-direction: column;
   width: min(680px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
   box-shadow: none;
   overflow: hidden;
 }
@@ -355,7 +355,7 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
 }
 
 .rmva-system-title__label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -364,9 +364,9 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
 
 .rmva-system-title__control {
   min-height: 32px;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
   border-radius: var(--ui-radius, 0px);
   padding: 6px 8px;
   font: inherit;
@@ -374,8 +374,8 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
 }
 
 .rmva-system-title__control:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-system-title__check {
@@ -387,20 +387,20 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
 .rmva-system-title__check input {
   width: 16px;
   height: 16px;
-  accent-color: #58a6ff;
+  accent-color: var(--medot-accent, #58a6ff);
 }
 
 .rmva-system-title__hint {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
 }
 
 .rmva-system-title__dialog button {
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #21262d;
-  color: #e6edf3;
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 6px 12px;
   font: inherit;
   font-size: 12px;
@@ -410,15 +410,15 @@ watch([title1Name, title2Name, optDrawTitle], () => { draftTitle1.value = title1
 
 .rmva-system-title__dialog button:hover,
 .rmva-system-title__dialog button:focus-visible {
-  border-color: #58a6ff;
-  color: #58a6ff;
+  border-color: var(--medot-accent, #58a6ff);
+  color: var(--medot-accent, #58a6ff);
   outline: none;
 }
 
 .rmva-system-title__apply {
-  border-color: rgba(88, 166, 255, 0.45) !important;
-  background: rgba(88, 166, 255, 0.12) !important;
-  color: #58a6ff !important;
+  border-color: rgb(var(--medot-accent-rgb, 88 166 255) / 0.45) !important;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12) !important;
+  color: var(--medot-accent, #58a6ff) !important;
 }
 
 @media (max-width: 760px) {
