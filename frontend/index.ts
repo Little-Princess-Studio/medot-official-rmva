@@ -17,6 +17,12 @@ import { insertWalkingWorkflow } from './templateCanvasWorkflows';
 import { applyRmvaMapOrganization, readRmvaState, registerRmvaProjectWorkflow } from './projectWorkflow';
 import { importMapInfosGraph } from './mapInfos';
 import { rmvaSchemas } from './schemas/schemas';
+import { registerRmvaAgentTools } from './agentTools';
+
+export function registerRmvaRuntime(): void {
+  registerRmvaProjectWorkflow();
+  registerRmvaAgentTools();
+}
 
 export { importRmvaFiles, importRmvaProject, RMVA_DATABASE_FILES } from './importer';
 export { mapRmvaDatabase, mapRmvaTable, RMVA_TABLE_IDS } from './mapper';
@@ -48,7 +54,7 @@ export const manifest: PluginManifest = {
 export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
   ensureRmvaDatabaseWidgetsRegistered();
   ensureRmvaEventNodesRegistered('rmva-support');
-  registerRmvaProjectWorkflow();
+  registerRmvaRuntime();
   // RMVA projects reference read-only RTP graphics stored OUTSIDE the project,
   // so resolve that path on open for the tileset/material loaders to scan.
   registerProjectOpenHook('rmva-support', async ({ projectPath, templateId }) => {
