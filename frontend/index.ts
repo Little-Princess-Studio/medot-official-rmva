@@ -14,6 +14,8 @@ import type { PluginManifest } from '@core/plugins/types';
 import { scaffoldRmva, scaffoldRmvaGodot } from './scaffold';
 import { rmvaAssetLandingProvider } from './assetLanding';
 import { insertWalkingWorkflow } from './templateCanvasWorkflows';
+import { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
+import { insertDesertTownWorkflow } from '@medot/asset-workflows/desert-town';
 import { applyRmvaMapOrganization, readRmvaState, registerRmvaProjectWorkflow } from './projectWorkflow';
 import { importMapInfosGraph } from './mapInfos';
 import { rmvaSchemas } from './schemas/schemas';
@@ -35,6 +37,8 @@ export { RmvaMapEditor, RmvaMapEventEditor, RmvaCreationOptions, RmvaGodotCreati
 export { scaffoldRmva, scaffoldRmvaGodot };
 export { rmvaAssetLandingProvider } from './assetLanding';
 export { insertWalkingWorkflow } from './templateCanvasWorkflows';
+export { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
+export { insertDesertTownWorkflow };
 export { registerRmvaProjectWorkflow };
 
 export const manifest: PluginManifest = {
@@ -90,7 +94,7 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
     createRmvaCommandHandlers(),
     new Map([['scaffoldRmva', scaffoldRmva]]),
     new Map([['rmvaAssetLandingProvider', rmvaAssetLandingProvider]]),
-    new Map([['insertWalkingWorkflow', insertWalkingWorkflow]]),
+    new Map([['insertWalkingWorkflow', insertWalkingWorkflow], ['insertTilemapWorkflow', insertTilemapWorkflow], ['insertDesertTownWorkflow', insertDesertTownWorkflow]]),
     new Map([['scaffoldRmvaGodot', scaffoldRmvaGodot]])
   );
 }
