@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameProject } from '@core/store/useProjectStore';
-import { packRmvaScriptDirectory, prepareRmvaScriptDirectory, rmvaScriptDirectory, loadRmvaScriptOrder, saveRmvaScriptOrder, insertRmvaScript, includeRmvaScript } from './scriptWorkspace';
+import { packRmvaScriptDirectory, prepareRmvaScriptDirectory, rmvaScriptDirectory, loadRmvaScriptOrder, listUnregisteredRmvaScripts, saveRmvaScriptOrder, insertRmvaScript, includeRmvaScript } from './scriptWorkspace';
 
 const state = vi.hoisted(() => ({ files: new Map<string, string>(), dump: vi.fn(), pack: vi.fn(), export: vi.fn() }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -17,6 +17,17 @@ const project: GameProject = { projectPath: '/game', templateId: 'rmva', maps: {
 beforeEach(() => { state.files.clear(); vi.clearAllMocks(); state.export.mockResolvedValue([{ id: 7, name: 'Main', file: '0001.rb', source: 'puts 1' }]); state.pack.mockResolvedValue(new Uint8Array([4, 8])); });
 
 describe('external game scripts', () => {
+  it('checks for unregistered files without exporting or modifying native scripts', async () => {
+    expect(await listUnregisteredRmvaScripts(project)).toEqual([]);
+    expect(state.export).not.toHaveBeenCalled();
+    expect(state.files.size).toBe(0);
+
+    state.files.set('/game/GameScripts/scripts.config.json', JSON.stringify({ version: 1, scripts: [{ id: 7, name: 'Main', file: 'Main.rb' }] }));
+    state.files.set('/game/GameScripts/Main.rb', 'puts 1');
+    state.files.set('/game/GameScripts/External.rb', 'puts 2');
+    expect(await listUnregisteredRmvaScripts(project)).toEqual(['External.rb']);
+    expect(state.dump).not.toHaveBeenCalled();
+  });
   it('discovers external Ruby files without executing them until included at a chosen position', async () => {
     await prepareRmvaScriptDirectory(project);
     state.files.set('/game/GameScripts/External.rb', 'puts "external edit"');

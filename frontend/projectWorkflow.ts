@@ -4,7 +4,7 @@ import type { EventDefinition } from '@core/types/eventFile';
 import type { DatabaseDocument } from '@core/database/models';
 import { registerProjectSaveHook, type ProjectSaveContext } from '@core/plugins/core/projectHooks';
 import { registerProjectRunProvider, registerProjectScriptProvider, type ProjectRunTarget } from '@core/services/projectRun';
-import { prepareRmvaScriptDirectory, packRmvaScriptDirectory, rmvaScriptDirectory, loadRmvaScriptOrder, saveRmvaScriptOrder, insertRmvaScript, includeRmvaScript } from './scriptWorkspace';
+import { prepareRmvaScriptDirectory, packRmvaScriptDirectory, rmvaScriptDirectory, loadRmvaScriptOrder, listUnregisteredRmvaScripts, saveRmvaScriptOrder, insertRmvaScript, includeRmvaScript } from './scriptWorkspace';
 import { safeWriteFile, type SavePlanFile } from '@core/services/persistence';
 import { joinPaths, normalizePath } from '@core/utils/path';
 import { createRmvaSeed, parseRvdata2, serializeRvdata2Bytes } from './templateBridge';
@@ -478,7 +478,13 @@ export async function rmvaRunTargets(project: GameProject): Promise<readonly Pro
   // external executable must be staged into RMProject and launched there.
   const runtime = await resolveRmvaNativeRuntime(project, nativeRoot);
   const targets: ProjectRunTarget[] = [{ id: 'rmva-native', label: 'RPG Maker VX Ace', executable: runtime.executable, args: [], workingDirectory: nativeRoot,
-    prepare: async () => { await packRmvaScriptDirectory(project); if (runtime.sourceExecutable !== null) await stageRmvaNativeRuntime(project, nativeRoot); },
+    prepare: async () => {
+      // Only an initialized script workspace takes ownership of the native archive.
+      if (await exists(joinPaths(rmvaScriptDirectory(project), 'scripts.config.json'))) {
+        await packRmvaScriptDirectory(project);
+      }
+      if (runtime.sourceExecutable !== null) await stageRmvaNativeRuntime(project, nativeRoot);
+    },
     ...(runtime.unavailableReason ? { unavailableReason: runtime.unavailableReason } : {}) }];
   if (project.settings?.backendEngineId === 'godot-rmva') {
     const executable = project.settings.runtimeExecutables?.['rmva-godot'] ?? '';
@@ -497,7 +503,7 @@ export async function rmvaRunTargets(project: GameProject): Promise<readonly Pro
 
 export function registerRmvaProjectWorkflow(): void {
   registerProjectScriptProvider('rmva-support', 'rmva', project => ({ label: project.settings?.backendEngineId === 'godot-rmva' ? 'Godot Ruby' : 'RMVA Ruby', prepareDirectory: () => prepareRmvaScriptDirectory(project), order: {
-    load: () => loadRmvaScriptOrder(project), save: document => saveRmvaScriptOrder(project, document), insert: (document, index, name) => insertRmvaScript(project, document, index, name), include: (document, index, file) => includeRmvaScript(project, document, index, file)
+    load: () => loadRmvaScriptOrder(project), listUnregistered: () => listUnregisteredRmvaScripts(project), save: document => saveRmvaScriptOrder(project, document), insert: (document, index, name) => insertRmvaScript(project, document, index, name), include: (document, index, file) => includeRmvaScript(project, document, index, file)
   } }));
   registerProjectSaveHook('rmva-support', 'rmva', collectRmvaSaveFiles);
   registerProjectRunProvider('rmva-support', 'rmva', rmvaRunTargets);

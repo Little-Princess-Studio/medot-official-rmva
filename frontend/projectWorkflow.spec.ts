@@ -9,7 +9,7 @@ import { commandListToEventDefinition } from './database/eventConvert';
 
 const mocks = vi.hoisted(() => ({
   disk: new Map<string, Uint8Array>(), graphs: new Map<string, unknown>(), serialize: vi.fn(), seed: vi.fn(), write: vi.fn(),
-  saveHook: vi.fn(), runProvider: vi.fn()
+  saveHook: vi.fn(), runProvider: vi.fn(), packScripts: vi.fn()
 }));
 const pathKey = (path: string): string => path.replace(/\\/g, '/');
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -25,7 +25,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 vi.mock('@core/services/persistence', () => ({ safeWriteFile: mocks.write }));
 vi.mock('@core/plugins/core/projectHooks', () => ({ registerProjectSaveHook: mocks.saveHook }));
 vi.mock('@core/services/projectRun', () => ({ registerProjectRunProvider: mocks.runProvider, registerProjectScriptProvider: vi.fn() }));
-vi.mock('./scriptWorkspace', () => ({ prepareRmvaScriptDirectory: vi.fn(), packRmvaScriptDirectory: vi.fn(), rmvaScriptDirectory: () => '/project/GameScripts' }));
+vi.mock('./scriptWorkspace', () => ({ prepareRmvaScriptDirectory: vi.fn(), packRmvaScriptDirectory: mocks.packScripts, rmvaScriptDirectory: (project: GameProject) => project.settings?.backendEngineId === 'godot-rmva' ? '/project/RGSS/GameScripts' : '/project/GameScripts' }));
 vi.mock('./rmvaProjectRoot', () => ({ resolveRmvaProjectRoot: async (root: string) => `${root}/RMProject` }));
 vi.mock('./templateBridge', () => ({
   createRmvaSeed: mocks.seed,
@@ -281,6 +281,18 @@ describe('persisted RMVA project workflow', () => {
     registerRmvaProjectWorkflow();
     expect(mocks.saveHook).toHaveBeenCalledWith('rmva-support', 'rmva', collectRmvaSaveFiles);
     expect(mocks.runProvider).toHaveBeenCalledWith('rmva-support', 'rmva', rmvaRunTargets);
+  });
+
+  it('only repacks scripts for VX Ace after the external script workspace is initialized', async () => {
+    const value = await seedProject();
+    mocks.disk.set('/project/RMProject/Game.exe', new Uint8Array([1]));
+    const [target] = await rmvaRunTargets(value);
+    await target.prepare?.();
+    expect(mocks.packScripts).not.toHaveBeenCalled();
+
+    mocks.disk.set('/project/GameScripts/scripts.config.json', encode({ version: 1, scripts: [] }));
+    await target.prepare?.();
+    expect(mocks.packScripts).toHaveBeenCalledExactlyOnceWith(value);
   });
 
   it('keeps each native page settings when the first page is deleted and documents lack page graphs', async () => {

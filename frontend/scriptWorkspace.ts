@@ -108,6 +108,13 @@ export async function loadRmvaScriptOrder(project: GameProject): Promise<Project
   const entries = parseConfig(JSON.parse(revision)).scripts;
   return { directory, revision, entries, unregistered: await findUnregisteredScripts(directory, entries) };
 }
+export async function listUnregisteredRmvaScripts(project: GameProject): Promise<readonly string[]> {
+  const directory = rmvaScriptDirectory(project);
+  const configPath = joinPaths(directory, 'scripts.config.json');
+  if (!await exists(configPath)) return [];
+  const { scripts } = parseConfig(JSON.parse(await readTextFile(configPath)));
+  return findUnregisteredScripts(directory, scripts);
+}
 async function findUnregisteredScripts(directory: string, entries: readonly ScriptEntry[]): Promise<readonly string[]> {
   const registered = new Set(entries.map(entry => entry.file));
   return (await readDir(directory)).filter(entry => entry.isFile && !entry.isSymlink && entry.name.endsWith('.rb') && !registered.has(entry.name)).map(entry => entry.name).sort((a, b) => a.localeCompare(b));

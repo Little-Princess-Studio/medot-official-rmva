@@ -51,6 +51,14 @@ the copied runtime at the Medot project root and requires a configured Godot
 does not require another import in the same session. Event conversion errors stop
 both save and export.
 
+With RMVA package `0.1.2` and a host that supports read-only script preflight,
+launching native VX Ace before initializing external script editing leaves the
+original `Scripts.rvdata2` untouched, including archives with non-UTF-8 source.
+Opening the script folder or execution order explicitly initializes the script
+workspace. Once `scripts.config.json` exists, launch checks for unregistered
+files and repacks the configured scripts in order. The Godot target still
+prepares its external script workspace before launch.
+
 ## Why one repo with two directories
 
 A template is two halves that must ship together:
