@@ -17,5 +17,5 @@ export function commandRunForNode(node: NodeDefinition): RmvaEventCommand[] {
     nodes: [{ id: 'start_node', type: 'start', position: { x: 0, y: 0 }, data: { type: 'start', params: {} } },
       { id: 'new-command', type: node.type, position: { x: 0, y: 90 }, data: { type: node.type, params } }],
     edges: [{ id: 'entry', source: 'start_node', sourceHandle: 'out', target: 'new-command', targetHandle: 'in' }]
-  });
+  }).filter(command => command.code !== 0 || command.indent !== 0);
 }

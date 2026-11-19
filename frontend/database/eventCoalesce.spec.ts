@@ -441,9 +441,9 @@ describe('eventCoalesce — Wave G (battle/map-change)', () => {
   it('coalesces Force Action (339) and regenerates an edited actor action', () => {
     const command = leaf(339, 1, [0, 2, 5, 0]);
     const match = forceActionCoalescer.match([command], 0);
-    expect(match?.params).toMatchObject({ battlerType: 0, battlerIndexOrId: 2, skillId: 5, priority: 0 });
+    expect(match?.params).toMatchObject({ battlerType: 0, battlerIndexOrId: 2, skillId: 5, targetIndex: 0 });
     expect(forceActionCoalescer.expand(match?.params ?? {})[0]).toBe(command.command);
-    expect(forceActionCoalescer.expand({ ...(match?.params ?? {}), battlerType: 1, battlerIndexOrId: 4, skillId: 9, priority: 1, __rmvaDirty: true })).toEqual([{ code: 339, indent: 1, parameters: [1, 4, 9, 1] }]);
+    expect(forceActionCoalescer.expand({ ...(match?.params ?? {}), battlerType: 1, battlerIndexOrId: 4, skillId: 9, targetIndex: -2, __rmvaDirty: true })).toEqual([{ code: 339, indent: 1, parameters: [1, 4, 9, -2] }]);
   });
 
   it('coalesces Change Map Name Display (281) and regenerates an edited flag', () => {

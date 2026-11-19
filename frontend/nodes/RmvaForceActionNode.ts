@@ -9,6 +9,6 @@ export default createWaveGNode({
     { kind: 'select', key: 'battlerType', label: 'Battler:', fallback: 0, options: [{ label: 'Enemy', value: 0 }, { label: 'Actor', value: 1 }] },
     { kind: 'number', key: 'battlerIndexOrId', label: 'Enemy index or actor id:', fallback: 0 },
     { kind: 'db-reference', key: 'skillId', label: 'Skill:', fallback: 1, tableId: 'skills' },
-    { kind: 'select', key: 'priority', label: 'Priority:', fallback: 0, options: [{ label: 'After current action', value: 0 }, { label: 'Immediately', value: 1 }] }
+    { kind: 'number', key: 'targetIndex', label: 'Target (-2 last / -1 random / 0+ slot):', fallback: -1 }
   ]
 });

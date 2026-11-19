@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
+import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
+import RmvaBattleTestButton from '../RmvaBattleTestButton.vue';
+import { useDatabaseStore } from '@core/store/useDatabaseStore';
+import { useProjectStore } from '@core/store/useProjectStore';
+import { resolveGraphicUrl } from '../../graphicResolver';
 import { i18n } from '@core/i18n';
 import type { FieldSchema } from '@core/schema/types';
 import { defaultTroopMember } from '../../database/rmvaEditDescriptors';
@@ -13,6 +18,7 @@ const emit = defineEmits<{
 }>();
 
 const $t = i18n.global.t;
+const rowContext = inject(ROW_CONTEXT_KEY, undefined);
 const resolver = createRmvaResolver();
 
 interface TroopMember {
@@ -77,13 +83,74 @@ const updateHidden = (index: number, event: Event): void => {
   if (!(target instanceof HTMLInputElement)) return;
   updateRow(index, { hidden: target.checked });
 };
+const database = useDatabaseStore();
+const project = useProjectStore();
+const battlers = ref<Record<number, { name: string; url: string; hue: number }>>({});
+const drag = ref<{ index: number; x: number; y: number } | null>(null);
+let clearDrag: (() => void) | undefined;
+onBeforeUnmount(() => { clearDrag?.(); });
+watch(() => rows.value.map(row => row.item.enemyId), async ids => {
+  const result: Record<number, { name: string; url: string; hue: number }> = {};
+  for (const id of new Set(ids)) {
+    const enemy = database.getRow('enemies', String(id));
+    const name = typeof enemy?.battlerName === 'string' ? enemy.battlerName : '';
+    result[id] = { name: String(enemy?.name ?? id), url: name ? await resolveGraphicUrl(name, 'Battlers', project.project.assetConfig.tilesetsDir, project.project.rtpPath) ?? '' : '', hue: Number(enemy?.battlerHue ?? 0) };
+  }
+  battlers.value = result;
+}, { immediate: true });
+const dragMember = (index: number, event: PointerEvent): void => {
+  clearDrag?.();
+  if (!(event.currentTarget instanceof HTMLElement) || !event.currentTarget.parentElement) return;
+  const stage = event.currentTarget.parentElement;
+  const rect = stage.getBoundingClientRect();
+  const x = event.clientX, y = event.clientY, member = rows.value[index].item;
+  const move = (next: PointerEvent): void => {
+    drag.value = { index, x: Math.round(Math.max(0, Math.min(544, member.x + (next.clientX - x) * 544 / rect.width))), y: Math.round(Math.max(0, Math.min(416, member.y + (next.clientY - y) * 416 / rect.height))) };
+  };
+  const stop = (end: PointerEvent): void => {
+    move(end);
+    if (drag.value) updateRow(index, { x: drag.value.x, y: drag.value.y });
+    drag.value = null;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', stop);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', stop);
+  clearDrag = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); drag.value = null; };
+};
 </script>
 
 <template>
+  <RmvaBattleTestButton
+    v-if="rowContext"
+    :troop-id="Number(rowContext.row.value.id)"
+  />
   <div
     class="rmva-troop-members-widget"
     :data-field="field.name"
   >
+    <div
+      class="rmva-troop-members-widget__stage"
+      :aria-label="i18n.global.locale.value === 'zh-CN' ? '敌人编队' : 'Enemy formation'"
+    >
+      <button
+        v-for="(row, index) in rows"
+        :key="index"
+        type="button"
+        class="rmva-troop-members-widget__sprite"
+        :style="{ left: `${(drag?.index === index ? drag.x : row.item.x) / 544 * 100}%`, top: `${(drag?.index === index ? drag.y : row.item.y) / 416 * 100}%`, opacity: row.item.hidden ? 0.45 : 1 }"
+        :title="row.line"
+        @pointerdown.prevent="dragMember(index, $event)"
+      >
+        <img
+          v-if="battlers[row.item.enemyId]?.url"
+          :src="battlers[row.item.enemyId].url"
+          :alt="battlers[row.item.enemyId].name"
+          :style="{ filter: `hue-rotate(${battlers[row.item.enemyId].hue}deg)` }"
+        >
+        <span v-else>{{ resolver.name('enemies', row.item.enemyId) }}</span>
+      </button>
+    </div>
     <div
       v-for="(row, index) in rows"
       :key="index"
@@ -136,9 +203,11 @@ const updateHidden = (index: number, event: Event): void => {
       <button
         type="button"
         class="rmva-troop-members-widget__button rmva-troop-members-widget__button--danger"
+        :aria-label="$t('common.remove')"
+        :title="$t('common.remove')"
         @click="removeRow(index)"
       >
-        Remove
+        ×
       </button>
     </div>
     <p
@@ -158,23 +227,26 @@ const updateHidden = (index: number, event: Event): void => {
 </template>
 
 <style scoped>
+.rmva-troop-members-widget__stage { position: relative; width: 100%; max-width: 544px; aspect-ratio: 544 / 416; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border, #30363d); overflow: hidden; }
+.rmva-troop-members-widget__sprite { position: absolute; transform: translate(-50%, -100%); cursor: move; touch-action: none; background: transparent; border: 0; color: var(--medot-text-strong, #e6edf3); padding: 0; }
+.rmva-troop-members-widget__sprite img { display: block; max-width: 120px; max-height: 160px; }
 .rmva-troop-members-widget {
   --rmva-troop-members-space-xs: 3px;
   --rmva-troop-members-space-md: 8px;
   --rmva-troop-members-space-lg: 10px;
   --rmva-troop-members-font-sm: 12px;
   --rmva-troop-members-font-md: 13px;
-  --rmva-troop-members-radius-md: 8px;
-  --rmva-troop-members-radius-pill: 999px;
-  --rmva-troop-members-bg-control: #0d1117;
-  --rmva-troop-members-bg-row: #161b22;
-  --rmva-troop-members-bg-button: #21262d;
-  --rmva-troop-members-border: #30363d;
-  --rmva-troop-members-text: #e6edf3;
-  --rmva-troop-members-muted: #8b949e;
-  --rmva-troop-members-accent: #58a6ff;
-  --rmva-troop-members-focus-ring: rgba(88, 166, 255, 0.18);
-  --rmva-troop-members-danger: #f85149;
+  --rmva-troop-members-radius-md: var(--ui-radius, 0px);
+  --rmva-troop-members-radius-pill: var(--ui-radius, 0px);
+  --rmva-troop-members-bg-control: var(--medot-canvas, #0d1117);
+  --rmva-troop-members-bg-row: var(--medot-surface, #161b22);
+  --rmva-troop-members-bg-button: var(--medot-raised, #21262d);
+  --rmva-troop-members-border: var(--medot-border, #30363d);
+  --rmva-troop-members-text: var(--medot-text-strong, #e6edf3);
+  --rmva-troop-members-muted: var(--medot-muted, #8b949e);
+  --rmva-troop-members-accent: var(--medot-accent, #58a6ff);
+  --rmva-troop-members-focus-ring: rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
+  --rmva-troop-members-danger: var(--medot-danger, #f85149);
   display: flex;
   flex-direction: column;
   gap: var(--rmva-troop-members-space-md);
@@ -184,7 +256,7 @@ const updateHidden = (index: number, event: Event): void => {
 
 .rmva-troop-members-widget__row {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(150px, 1fr) 80px 80px auto auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: var(--rmva-troop-members-space-lg);
   border: 1px solid var(--rmva-troop-members-border);
@@ -307,4 +379,7 @@ const updateHidden = (index: number, event: Event): void => {
     justify-self: flex-start;
   }
 }
+.rmva-troop-members-widget__row { position: relative; padding-right: 38px; }
+.rmva-troop-members-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: var(--medot-muted, #8b949e); font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-troop-members-widget__button--danger:hover, .rmva-troop-members-widget__button--danger:focus-visible { background: var(--medot-raised, #21262d); color: var(--medot-danger, #f85149); outline: 1px solid var(--medot-danger, #f85149); }
 </style>

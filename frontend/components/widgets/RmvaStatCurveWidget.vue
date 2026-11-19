@@ -112,6 +112,39 @@ const summary = computed<string>(() =>
     class="rmva-stat-curve"
     :data-field="field.name"
   >
+    <nav
+      class="rmva-stat-curve__tabs"
+      :aria-label="$t('schemaWidgets.animation.statCurveTitle')"
+    >
+      <button
+        v-for="(label, paramId) in PARAM_LABEL"
+        :key="paramId"
+        type="button"
+        :aria-pressed="selectedParam === paramId"
+        @click="selectParam(paramId)"
+      >
+        {{ label }}
+      </button>
+    </nav>
+    <figure
+      class="rmva-stat-curve__graph"
+      data-growth-preview
+    >
+      <svg
+        :viewBox="`0 0 ${GRAPH_W} ${GRAPH_H}`"
+        class="rmva-stat-curve__svg"
+        role="img"
+        :aria-label="$t('schemaWidgets.animation.statCurveGraph')"
+      >
+        <polyline
+          :points="curvePoints"
+          fill="none"
+          stroke="#58a6ff"
+          stroke-width="2"
+        />
+      </svg>
+      <figcaption>{{ statLabel(selectedParam) }} · Lv1 {{ statValue(table, selectedParam, 1) }} → Lv99 {{ statValue(table, selectedParam, STAT_MAX_LEVEL) }}</figcaption>
+    </figure>
     <div class="rmva-stat-curve__summary">
       <span class="rmva-stat-curve__summary-text">{{ summary }}</span>
       <button
@@ -274,7 +307,7 @@ const summary = computed<string>(() =>
 
 <style scoped>
 .rmva-stat-curve {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -286,15 +319,15 @@ const summary = computed<string>(() =>
 }
 
 .rmva-stat-curve__summary-text {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
 }
 
 .rmva-stat-curve__edit {
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #21262d;
-  color: #58a6ff;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-accent, #58a6ff);
   padding: 6px 12px;
   font: inherit;
   font-weight: 700;
@@ -304,8 +337,8 @@ const summary = computed<string>(() =>
 
 .rmva-stat-curve__edit:hover,
 .rmva-stat-curve__edit:focus-visible {
-  border-color: #58a6ff;
-  background: #2d333b;
+  border-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-hover-alt, #2d333b);
   outline: none;
 }
 
@@ -326,10 +359,10 @@ const summary = computed<string>(() =>
   flex-direction: column;
   width: min(620px, 94vw);
   max-height: 90vh;
-  border: 1px solid #30363d;
-  border-radius: 12px;
-  background: #0d1117;
-  box-shadow: 0 24px 72px rgba(1, 4, 9, 0.7);
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-canvas, #0d1117);
+  box-shadow: none;
   padding: 16px;
   gap: 12px;
 }
@@ -353,10 +386,10 @@ const summary = computed<string>(() =>
   justify-content: center;
   width: 30px;
   height: 30px;
-  border: 1px solid #30363d;
-  border-radius: 999px;
-  background: #21262d;
-  color: #e6edf3;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
@@ -365,8 +398,8 @@ const summary = computed<string>(() =>
 
 .rmva-stat-curve__close:hover,
 .rmva-stat-curve__close:focus-visible {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-stat-curve__tabs {
@@ -376,10 +409,10 @@ const summary = computed<string>(() =>
 }
 
 .rmva-stat-curve__tab {
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #161b22;
-  color: #8b949e;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-muted, #8b949e);
   padding: 5px 10px;
   font: inherit;
   font-size: 12px;
@@ -389,21 +422,21 @@ const summary = computed<string>(() =>
 }
 
 .rmva-stat-curve__tab:hover {
-  border-color: #58a6ff;
-  color: #e6edf3;
+  border-color: var(--medot-accent, #58a6ff);
+  color: var(--medot-text-strong, #e6edf3);
 }
 
 .rmva-stat-curve__tab.active {
-  border-color: #58a6ff;
-  background: rgba(88, 166, 255, 0.16);
-  color: #58a6ff;
+  border-color: var(--medot-accent, #58a6ff);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.16);
+  color: var(--medot-accent, #58a6ff);
 }
 
 .rmva-stat-curve__graph {
   margin: 0;
-  border: 1px solid #30363d;
-  border-radius: 10px;
-  background: #161b22;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
   padding: 10px;
 }
 
@@ -415,7 +448,7 @@ const summary = computed<string>(() =>
 
 .rmva-stat-curve__graph-caption {
   margin-top: 6px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
 }
 
@@ -424,16 +457,16 @@ const summary = computed<string>(() =>
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   align-items: end;
   gap: 10px;
-  border: 1px solid #30363d;
-  border-radius: 10px;
-  background: #161b22;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
   padding: 10px;
 }
 
 .rmva-stat-curve__field {
   display: grid;
   gap: 5px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
@@ -445,10 +478,10 @@ const summary = computed<string>(() =>
 .schema-widget__control {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
-  border-radius: 8px;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
@@ -456,20 +489,20 @@ const summary = computed<string>(() =>
 }
 
 .schema-widget__control:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-stat-curve__slider {
   width: 100%;
-  accent-color: #58a6ff;
+  accent-color: var(--medot-accent, #58a6ff);
 }
 
 .rmva-stat-curve__generate-btn {
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: rgba(88, 166, 255, 0.14);
-  color: #58a6ff;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.14);
+  color: var(--medot-accent, #58a6ff);
   padding: 8px 14px;
   font: inherit;
   font-weight: 700;
@@ -479,8 +512,8 @@ const summary = computed<string>(() =>
 
 .rmva-stat-curve__generate-btn:hover,
 .rmva-stat-curve__generate-btn:focus-visible {
-  border-color: #58a6ff;
-  background: rgba(88, 166, 255, 0.24);
+  border-color: var(--medot-accent, #58a6ff);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.24);
   outline: none;
 }
 
@@ -488,8 +521,8 @@ const summary = computed<string>(() =>
   flex: 1;
   min-height: 0;
   overflow: auto;
-  border: 1px solid #30363d;
-  border-radius: 10px;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
 }
 
 .rmva-stat-curve__table {
@@ -502,14 +535,14 @@ const summary = computed<string>(() =>
 .rmva-stat-curve__table td {
   padding: 4px 12px;
   text-align: left;
-  border-bottom: 1px solid #21262d;
+  border-bottom: 1px solid var(--medot-raised, #21262d);
 }
 
 .rmva-stat-curve__table thead th {
   position: sticky;
   top: 0;
-  background: #21262d;
-  color: #8b949e;
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-muted, #8b949e);
   font-weight: 700;
 }
 
@@ -517,17 +550,17 @@ const summary = computed<string>(() =>
   width: 100%;
   max-width: 120px;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
-  border-radius: 6px;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
+  border-radius: var(--ui-radius, 0px);
   padding: 4px 8px;
   font-size: 12px;
   outline: none;
 }
 
 .rmva-stat-curve__cell-input:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 </style>

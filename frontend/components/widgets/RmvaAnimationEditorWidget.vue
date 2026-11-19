@@ -3,8 +3,12 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { i18n } from '@core/i18n';
 import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
 import type { FieldSchema } from '@core/schema/types';
-import { readAssetDirectory } from '@core/services/fsSystem';
 import { useProjectStore } from '@core/store/useProjectStore';
+import { readDir } from '@tauri-apps/plugin-fs';
+import { getFileUrl } from '@core/services/fsSystem';
+import { joinPaths } from '@core/utils/path';
+import { resolveRmvaProjectRoot } from '../../rmvaProjectRoot';
+import RmvaAnimationTimingsWidget from './RmvaAnimationTimingsWidget.vue';
 import { resolveGraphicUrl, listGraphicNames } from '../../graphicResolver';
 import {
   CELL_SIZE,
@@ -16,9 +20,12 @@ import {
   encodeCell,
   flashStateAt,
   insertFrame,
+  interpolateFrames,
+  transformFrames,
   normalizeFrames,
   removeCell,
   sheetColumns,
+  subtractPixels,
   type FlashState,
   type RmvaCell,
   type RmvaFrame
@@ -30,9 +37,11 @@ import {
  * via the row context, loads both sprite sheets, and composites every cell of
  * the current frame onto a canvas (offset, scale, rotation, flip, opacity,
  * blend, hue). A rAF loop plays the sequence; a clickable timeline scrubs frames.
- * Defaults to a read-only player, with an opt-in edit mode for frame/cell/timing
- * changes. All frame writes go through commitFrames so row-context updates cannot
- * be clobbered by simultaneous modelValue emits.
+ * Defaults to a read-only player, with an opt-in edit mode for frame/cell
+ * changes. Timings are edited by the shared {@link RmvaAnimationTimingsWidget},
+ * which owns timing creation and editing; this player
+ * reads them to render flash effects. All frame writes go through commitFrames so
+ * row-context updates cannot be clobbered by simultaneous modelValue emits.
  */
 const props = defineProps<{ field: FieldSchema; modelValue: unknown }>();
 
@@ -78,11 +87,69 @@ const sheet2 = ref<HTMLImageElement | null>(null);
 const currentFrame = ref(0);
 const isPlaying = ref(false);
 const editMode = ref(false);
+const rangeStart = ref(1);
+const rangeEnd = ref(1);
+const offsetX = ref(0);
+const offsetY = ref(0);
+const scalePercent = ref(100);
+const copiedFrame = ref<RmvaFrame | null>(null);
+function copyCurrentFrame(): void { copiedFrame.value = frames.value[currentFrame.value] ? JSON.parse(JSON.stringify(frames.value[currentFrame.value])) : null; }
+function pasteCurrentFrame(): void {
+  if (!copiedFrame.value || !frames.value[currentFrame.value]) return;
+  commitFrames(replaceFrame(frames.value, currentFrame.value, JSON.parse(JSON.stringify(copiedFrame.value))));
+}
+const animationCopy = (en: string, zh: string): string => i18n.global.locale.value === 'zh-CN' ? zh : en;
+function applyRange(interpolate: boolean): void {
+  const start = Math.max(0, Math.min(frameCount.value - 1, rangeStart.value - 1));
+  const end = Math.max(start, Math.min(frameCount.value - 1, rangeEnd.value - 1));
+  commitFrames(interpolate ? interpolateFrames(frames.value, start, end) : transformFrames(frames.value, start, end, offsetX.value, offsetY.value, scalePercent.value));
+}
 const noGraphic = ref(false);
 const selectedCellIndex = ref<number | undefined>(undefined);
 const dragDraftCell = ref<RmvaCell | undefined>(undefined);
 const timings = ref<RmvaTiming[]>([]);
-const seNames = ref<string[]>([]);
+const soundFiles = new Map<string, string>();
+const soundPlayers = new Set<HTMLAudioElement>();
+let soundGeneration = 0;
+watch(() => [store.project.projectPath, rtpPath.value, store.resourceVersion], async () => {
+  const generation = ++soundGeneration;
+  const next = new Map<string, string>();
+  const root = store.project.projectPath ? await resolveRmvaProjectRoot(store.project.projectPath) : '';
+  for (const base of [root, rtpPath.value]) {
+    if (!base) continue;
+    const directory = joinPaths(base, 'Audio', 'SE');
+    try {
+      for (const entry of await readDir(directory)) {
+        if (entry.isFile && /\.(ogg|wav|mp3|m4a)$/i.test(entry.name)) {
+          const name = entry.name.replace(/\.[^.]+$/, '').toLowerCase();
+          if (!next.has(name)) next.set(name, joinPaths(directory, entry.name));
+        }
+      }
+    } catch (cause) { console.error('[RmvaAnimationEditor] SE resources:', cause); }
+  }
+  if (generation !== soundGeneration) return;
+  soundFiles.clear();
+  for (const [name, path] of next) soundFiles.set(name, path);
+}, { immediate: true });
+function playFrameSounds(): void {
+  for (const timing of timings.value) {
+    if (timing.frame !== currentFrame.value || !timing.se.name) continue;
+    const path = soundFiles.get(timing.se.name.toLowerCase());
+    if (!path) continue;
+    const audio = new Audio(getFileUrl(path));
+    audio.volume = timing.se.volume / 100;
+    audio.preservesPitch = false;
+    audio.playbackRate = timing.se.pitch / 100;
+    soundPlayers.add(audio);
+    audio.onended = () => soundPlayers.delete(audio);
+    void audio.play().catch(cause => { soundPlayers.delete(audio); console.error('[RmvaAnimationEditor] SE playback:', cause); });
+  }
+}
+/** Raw sibling timings, handed to the shared editor so unknown fields survive. */
+const rawTimings = computed<unknown[]>(() => {
+  const value = rowContext?.row.value.timings;
+  return Array.isArray(value) ? value : [];
+});
 // Target battler is a LOCAL preview aid (which monster the animation plays over),
 // mirroring RMVA's editor. It is editor-only state: never written to the row or
 // modelValue, so it cannot affect the animation's round-trip data. It is drawn
@@ -120,9 +187,9 @@ interface RmvaTiming {
 }
 
 type CellNumberParam = 'pattern' | 'x' | 'y' | 'scale' | 'rotation' | 'opacity' | 'blend';
-type TimingNumberField = 'frame' | 'flashScope' | 'flashDuration';
-type TimingSeNumberField = 'volume' | 'pitch';
-type TimingColorField = 'red' | 'green' | 'blue' | 'alpha';
+
+/** Synthetic schema for the shared timings editor (the row field is a sibling). */
+const timingsField: FieldSchema = { name: 'timings', label: 'Timings', type: 'json' };
 
 let dragState: DragState | undefined;
 
@@ -166,22 +233,6 @@ const normalizeTiming = (value: unknown): RmvaTiming => {
 
 const normalizeTimings = (value: unknown): RmvaTiming[] => (Array.isArray(value) ? value.map(normalizeTiming) : []);
 
-const cloneTiming = (timing: RmvaTiming): RmvaTiming => ({
-  frame: timing.frame,
-  se: { ...timing.se },
-  flashScope: timing.flashScope,
-  flashColor: { ...timing.flashColor },
-  flashDuration: timing.flashDuration
-});
-
-const defaultTiming = (): RmvaTiming => ({
-  frame: currentFrame.value,
-  se: { name: '', volume: 80, pitch: 100 },
-  flashScope: 0,
-  flashColor: { red: 255, green: 255, blue: 255, alpha: 255 },
-  flashDuration: 5
-});
-
 const replaceFrame = (sourceFrames: RmvaFrame[], index: number, frame: RmvaFrame): RmvaFrame[] => (
   sourceFrames.map((sourceFrame, frameIndex) => (frameIndex === index ? frame : sourceFrame))
 );
@@ -194,9 +245,16 @@ const commitFrames = (nextFrames: RmvaFrame[]): void => {
   }
 };
 
-const commitTimings = (nextTimings: RmvaTiming[]): void => {
-  timings.value = nextTimings.map(cloneTiming);
-  if (rowContext) rowContext.setFields({ timings: timings.value.map(cloneTiming) });
+/**
+ * Timings are a sibling field: the shared widget preserves unknown nested
+ * values when editing existing entries, so the emitted array is
+ * written through verbatim. Local state is refreshed immediately for the canvas
+ * flash preview (the row-context watch would otherwise lag a tick).
+ */
+const commitTimings = (nextTimings: unknown): void => {
+  if (!Array.isArray(nextTimings)) return;
+  timings.value = normalizeTimings(nextTimings);
+  rowContext?.setFields({ timings: nextTimings });
 };
 
 const loadImage = (url: string): Promise<HTMLImageElement> => new Promise((resolve, reject) => {
@@ -231,16 +289,19 @@ const loadSheets = async (): Promise<void> => {
   draw();
 };
 
-const drawSheet = (ctx: CanvasRenderingContext2D, frame: RmvaFrame, img: HTMLImageElement, hue: number): void => {
+const drawSheet = (destination: CanvasRenderingContext2D, frame: RmvaFrame, img: HTMLImageElement, hue: number): void => {
   const cols = sheetColumns(img.naturalWidth || img.width);
-  ctx.filter = hue !== 0 ? `hue-rotate(${hue}deg)` : 'none';
   for (let c = 0; c < frame.cellMax; c += 1) {
     const cell = decodeCell(frame, c);
     if (!cell) continue;
+    const layer = cell.blend === 2 ? document.createElement('canvas') : null;
+    if (layer) { layer.width = destination.canvas.width; layer.height = destination.canvas.height; }
+    const ctx = layer?.getContext('2d') ?? destination;
     const rect = cellSourceRect(cell.pattern, cols);
     const drawSize = rect.size * (cell.scale / 100);
 
     ctx.save();
+    ctx.filter = hue !== 0 ? `hue-rotate(${hue}deg)` : 'none';
     ctx.globalAlpha = Math.max(0, Math.min(1, cell.opacity / 255));
     ctx.globalCompositeOperation = cell.blend === 1 ? 'lighter' : 'source-over';
     // Center of the view + the cell's pixel offset, all in the scaled space.
@@ -254,8 +315,12 @@ const drawSheet = (ctx: CanvasRenderingContext2D, frame: RmvaFrame, img: HTMLIma
       (-drawSize / 2) * scale.value, (-drawSize / 2) * scale.value, drawSize * scale.value, drawSize * scale.value
     );
     ctx.restore();
+    if (layer) {
+      const pixels = destination.getImageData(0, 0, layer.width, layer.height);
+      subtractPixels(pixels.data, ctx.getImageData(0, 0, layer.width, layer.height).data);
+      destination.putImageData(pixels, 0, 0);
+    }
   }
-  ctx.filter = 'none';
 };
 
 const selectedCell = computed<RmvaCell | undefined>(() => {
@@ -363,6 +428,7 @@ const tick = (now: number): void => {
     lastTick = now;
     if (frameCount.value > 0) {
       currentFrame.value = (currentFrame.value + 1) % frameCount.value;
+      playFrameSounds();
       draw();
     }
   }
@@ -373,11 +439,14 @@ const play = (): void => {
   if (editMode.value || isPlaying.value || frameCount.value === 0) return;
   isPlaying.value = true;
   lastTick = 0;
+  playFrameSounds();
   rafId = requestAnimationFrame(tick);
 };
 
 const pause = (): void => {
   isPlaying.value = false;
+  for (const player of soundPlayers) player.pause();
+  soundPlayers.clear();
   if (rafId !== 0) {
     cancelAnimationFrame(rafId);
     rafId = 0;
@@ -555,85 +624,36 @@ const deleteSelectedCell = (): void => {
   draw();
 };
 
+function shiftTimings(index: number, delta: 1 | -1): void {
+  const raw = rowContext?.row.value.timings;
+  if (!Array.isArray(raw)) return;
+  commitTimings(raw.flatMap(entry => {
+    if (!isRecord(entry) || typeof entry.frame !== 'number') return [entry];
+    if (delta === -1 && entry.frame === index) return [];
+    return [{ ...entry, frame: entry.frame >= index ? entry.frame + delta : entry.frame }];
+  }));
+}
+
 const insertCurrentFrame = (): void => {
+  shiftTimings(currentFrame.value + 1, 1);
   const nextFrames = insertFrame(frames.value, currentFrame.value + 1);
   selectedCellIndex.value = undefined;
   commitFrames(nextFrames);
 };
 
 const duplicateCurrentFrame = (): void => {
+  shiftTimings(currentFrame.value + 1, 1);
   const nextFrames = duplicateFrame(frames.value, currentFrame.value);
   selectedCellIndex.value = undefined;
   commitFrames(nextFrames);
 };
 
 const deleteCurrentFrame = (): void => {
+  shiftTimings(currentFrame.value, -1);
   const nextFrames = deleteFrame(frames.value, currentFrame.value);
   currentFrame.value = Math.max(0, Math.min(currentFrame.value, nextFrames.length - 1));
   selectedCellIndex.value = undefined;
   commitFrames(nextFrames);
-};
-
-const addTiming = (): void => {
-  commitTimings([...timings.value.map(cloneTiming), defaultTiming()]);
-};
-
-const removeTiming = (index: number): void => {
-  commitTimings(timings.value.filter((_timing, timingIndex) => timingIndex !== index).map(cloneTiming));
-};
-
-const updateTimingNumber = (index: number, field: TimingNumberField, event: Event): void => {
-  const value = parseNumberInput(event);
-  if (value === undefined) return;
-  const next = timings.value.map(cloneTiming);
-  const timing = next[index];
-  if (!timing) return;
-  if (field === 'frame') timing.frame = value;
-  if (field === 'flashScope') timing.flashScope = value;
-  if (field === 'flashDuration') timing.flashDuration = value;
-  commitTimings(next);
-};
-
-const updateTimingSeName = (index: number, event: Event): void => {
-  const target = event.target;
-  if (!(target instanceof HTMLInputElement) && !(target instanceof HTMLSelectElement)) return;
-  const next = timings.value.map(cloneTiming);
-  const timing = next[index];
-  if (!timing) return;
-  timing.se.name = target.value;
-  commitTimings(next);
-};
-
-const updateTimingSeNumber = (index: number, field: TimingSeNumberField, event: Event): void => {
-  const value = parseNumberInput(event);
-  if (value === undefined) return;
-  const next = timings.value.map(cloneTiming);
-  const timing = next[index];
-  if (!timing) return;
-  if (field === 'volume') timing.se.volume = value;
-  if (field === 'pitch') timing.se.pitch = value;
-  commitTimings(next);
-};
-
-const updateTimingColor = (index: number, field: TimingColorField, event: Event): void => {
-  const value = parseNumberInput(event);
-  if (value === undefined) return;
-  const next = timings.value.map(cloneTiming);
-  const timing = next[index];
-  if (!timing) return;
-  timing.flashColor[field] = value;
-  commitTimings(next);
-};
-
-const timingSwatch = (timing: RmvaTiming): string => `rgb(${timing.flashColor.red}, ${timing.flashColor.green}, ${timing.flashColor.blue})`;
-
-const loadSeNames = async (): Promise<void> => {
-  const seDir = `${graphicsDir.value.replace(/[\\/]Graphics\/?$/, '')}/Audio/SE`;
-  const entries = await readAssetDirectory(seDir);
-  seNames.value = entries
-    .filter((entry) => entry.isFile && /\.(ogg|m4a|wav)$/i.test(entry.name))
-    .map((entry) => entry.name.replace(/\.(ogg|m4a|wav)$/i, ''))
-    .sort((left, right) => left.localeCompare(right));
 };
 
 const loadBattlerNames = async (): Promise<void> => {
@@ -690,10 +710,6 @@ watch(() => rowContext?.row.value.timings, (value) => {
   timings.value = normalizeTimings(value);
 }, { immediate: true });
 
-watch(graphicsDir, () => {
-  void loadSeNames();
-}, { immediate: true });
-
 watch([graphicsDir, rtpPath], () => {
   void loadBattlerNames();
 }, { immediate: true });
@@ -728,6 +744,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  soundGeneration++;
   pause();
   resizeObserver?.disconnect();
   resizeObserver = undefined;
@@ -870,6 +887,22 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="rmva-animation-editor__btn"
+          :disabled="!frameCount"
+          @click="copyCurrentFrame"
+        >
+          {{ animationCopy('Copy frame', '复制帧') }}
+        </button>
+        <button
+          type="button"
+          class="rmva-animation-editor__btn"
+          :disabled="!copiedFrame || !frameCount"
+          @click="pasteCurrentFrame"
+        >
+          {{ animationCopy('Paste frame', '粘贴帧') }}
+        </button>
+        <button
+          type="button"
+          class="rmva-animation-editor__btn"
           data-editor-action="insert-frame"
           @click="insertCurrentFrame"
         >
@@ -895,6 +928,54 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
+      <div class="rmva-animation-editor__cell-actions">
+        <label>{{ animationCopy('From frame', '起始帧') }}<input
+          v-model.number="rangeStart"
+          type="number"
+          min="1"
+          :max="frameCount"
+        ></label>
+        <label>{{ animationCopy('To frame', '结束帧') }}<input
+          v-model.number="rangeEnd"
+          type="number"
+          min="1"
+          :max="frameCount"
+        ></label>
+        <button
+          type="button"
+          class="rmva-animation-editor__btn"
+          :disabled="rangeEnd <= rangeStart + 1 || frameCount < 3"
+          @click="applyRange(true)"
+        >
+          {{ animationCopy('Interpolate frames', '帧间插值') }}
+        </button>
+        <label>X<input
+          v-model.number="offsetX"
+          type="number"
+          min="-1000"
+          max="1000"
+        ></label>
+        <label>Y<input
+          v-model.number="offsetY"
+          type="number"
+          min="-1000"
+          max="1000"
+        ></label>
+        <label>{{ animationCopy('Scale %', '缩放 %') }}<input
+          v-model.number="scalePercent"
+          type="number"
+          min="1"
+          max="1000"
+        ></label>
+        <button
+          type="button"
+          class="rmva-animation-editor__btn"
+          :disabled="!frameCount"
+          @click="applyRange(false)"
+        >
+          {{ animationCopy('Apply to range', '应用到帧区间') }}
+        </button>
+      </div>
       <div class="rmva-animation-editor__cell-actions">
         <button
           type="button"
@@ -1018,206 +1099,46 @@ onBeforeUnmount(() => {
       >
         {{ $t('schemaWidgets.animation.selectCellHint') }}
       </p>
-
-      <details
-        class="rmva-animation-editor__timings"
-        open
-      >
-        <summary>{{ $t('schemaWidgets.animation.timings') }}</summary>
-        <div class="rmva-animation-editor__timing-list">
-          <article
-            v-for="(timing, timingIndex) in timings"
-            :key="timingIndex"
-            class="rmva-animation-editor__timing"
-          >
-            <label class="rmva-animation-editor__field">
-              <span>{{ $t('schemaWidgets.animation.timingFrame') }}</span>
-              <input
-                class="schema-widget__control"
-                data-timing-field="frame"
-                type="number"
-                step="any"
-                :value="timing.frame"
-                @input="updateTimingNumber(timingIndex, 'frame', $event)"
-              >
-            </label>
-            <label class="rmva-animation-editor__field">
-              <span>{{ $t('schemaWidgets.animation.seName') }}</span>
-              <select
-                v-if="seNames.length > 0"
-                class="schema-widget__control"
-                data-timing-field="se-name"
-                :value="timing.se.name"
-                @change="updateTimingSeName(timingIndex, $event)"
-              >
-                <option value="" />
-                <option
-                  v-for="name in seNames"
-                  :key="name"
-                  :value="name"
-                >{{ name }}</option>
-              </select>
-              <input
-                v-else
-                class="schema-widget__control"
-                data-timing-field="se-name"
-                type="text"
-                :value="timing.se.name"
-                autocomplete="off"
-                @input="updateTimingSeName(timingIndex, $event)"
-              >
-            </label>
-            <label class="rmva-animation-editor__field">
-              <span>{{ $t('schemaWidgets.animation.seVolume') }}</span>
-              <input
-                class="schema-widget__control"
-                data-timing-field="se-volume"
-                type="number"
-                step="any"
-                :value="timing.se.volume"
-                @input="updateTimingSeNumber(timingIndex, 'volume', $event)"
-              >
-            </label>
-            <label class="rmva-animation-editor__field">
-              <span>{{ $t('schemaWidgets.animation.sePitch') }}</span>
-              <input
-                class="schema-widget__control"
-                data-timing-field="se-pitch"
-                type="number"
-                step="any"
-                :value="timing.se.pitch"
-                @input="updateTimingSeNumber(timingIndex, 'pitch', $event)"
-              >
-            </label>
-            <label class="rmva-animation-editor__field">
-              <span>{{ $t('schemaWidgets.animation.flashScope') }}</span>
-              <select
-                class="schema-widget__control"
-                data-timing-field="flash-scope"
-                :value="timing.flashScope"
-                @change="updateTimingNumber(timingIndex, 'flashScope', $event)"
-              >
-                <option value="0">{{ $t('schemaWidgets.animation.flashNone') }}</option>
-                <option value="1">{{ $t('schemaWidgets.animation.flashTarget') }}</option>
-                <option value="2">{{ $t('schemaWidgets.animation.flashScreen') }}</option>
-                <option value="3">{{ $t('schemaWidgets.animation.flashDelete') }}</option>
-              </select>
-            </label>
-            <div
-              class="rmva-animation-editor__color-group"
-              :aria-label="$t('schemaWidgets.animation.flashColor')"
-            >
-              <span class="rmva-animation-editor__color-title">{{ $t('schemaWidgets.animation.flashColor') }}</span>
-              <span
-                class="rmva-animation-editor__swatch"
-                :style="{ background: timingSwatch(timing) }"
-              />
-              <label class="rmva-animation-editor__field">
-                <span>R</span>
-                <input
-                  class="schema-widget__control"
-                  data-timing-field="flash-red"
-                  type="number"
-                  min="0"
-                  max="255"
-                  step="any"
-                  :value="timing.flashColor.red"
-                  @input="updateTimingColor(timingIndex, 'red', $event)"
-                >
-              </label>
-              <label class="rmva-animation-editor__field">
-                <span>G</span>
-                <input
-                  class="schema-widget__control"
-                  data-timing-field="flash-green"
-                  type="number"
-                  min="0"
-                  max="255"
-                  step="any"
-                  :value="timing.flashColor.green"
-                  @input="updateTimingColor(timingIndex, 'green', $event)"
-                >
-              </label>
-              <label class="rmva-animation-editor__field">
-                <span>B</span>
-                <input
-                  class="schema-widget__control"
-                  data-timing-field="flash-blue"
-                  type="number"
-                  min="0"
-                  max="255"
-                  step="any"
-                  :value="timing.flashColor.blue"
-                  @input="updateTimingColor(timingIndex, 'blue', $event)"
-                >
-              </label>
-              <label class="rmva-animation-editor__field">
-                <span>A</span>
-                <input
-                  class="schema-widget__control"
-                  data-timing-field="flash-alpha"
-                  type="number"
-                  min="0"
-                  max="255"
-                  step="any"
-                  :value="timing.flashColor.alpha"
-                  @input="updateTimingColor(timingIndex, 'alpha', $event)"
-                >
-              </label>
-            </div>
-            <label class="rmva-animation-editor__field">
-              <span>{{ $t('schemaWidgets.animation.flashDuration') }}</span>
-              <input
-                class="schema-widget__control"
-                data-timing-field="flash-duration"
-                type="number"
-                step="any"
-                :value="timing.flashDuration"
-                @input="updateTimingNumber(timingIndex, 'flashDuration', $event)"
-              >
-            </label>
-            <button
-              type="button"
-              class="rmva-animation-editor__btn rmva-animation-editor__btn--danger"
-              data-editor-action="remove-timing"
-              @click="removeTiming(timingIndex)"
-            >
-              {{ $t('schemaWidgets.animation.removeTiming') }}
-            </button>
-          </article>
-        </div>
-        <button
-          type="button"
-          class="rmva-animation-editor__btn"
-          data-editor-action="add-timing"
-          @click="addTiming"
-        >
-          {{ $t('schemaWidgets.animation.addTiming') }}
-        </button>
-      </details>
     </div>
+    <details
+      class="rmva-animation-editor__timings"
+      open
+    >
+      <summary>{{ $t('schemaWidgets.animation.timings') }} · {{ currentFrame + 1 }} / {{ frameCount }}</summary>
+      <RmvaAnimationTimingsWidget
+        :field="timingsField"
+        :model-value="rawTimings"
+        :current-frame="currentFrame"
+        @select-frame="seek"
+        @update:model-value="commitTimings"
+      />
+    </details>
   </div>
 </template>
 
 <style scoped>
 .rmva-animation-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
 .rmva-animation-editor__stage {
+  width: min(100%, 360px);
+  box-sizing: border-box;
+  justify-self: center;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #30363d;
-  border-radius: 10px;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
   background:
-    repeating-conic-gradient(#0d1117 0% 25%, #161b22 0% 50%) 50% / 24px 24px;
+    repeating-conic-gradient(var(--medot-canvas, #0d1117) 0% 25%, var(--medot-surface, #161b22) 0% 50%) 50% / 24px 24px;
   padding: 12px;
-  min-height: 360px;
+  min-width: 0;
   aspect-ratio: 1 / 1;
 }
 
@@ -1233,18 +1154,18 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 5px;
   max-width: 240px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
 
 .rmva-animation-editor__canvas:focus-visible {
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.28);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.28);
 }
 
 .rmva-animation-editor__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
@@ -1255,6 +1176,7 @@ onBeforeUnmount(() => {
 
 .rmva-animation-editor__controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -1274,10 +1196,10 @@ onBeforeUnmount(() => {
   justify-content: center;
   min-width: 36px;
   height: 32px;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #161b22;
-  color: #e6edf3;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 14px;
   cursor: pointer;
   outline: none;
@@ -1286,9 +1208,9 @@ onBeforeUnmount(() => {
 
 .rmva-animation-editor__btn:hover:not(:disabled),
 .rmva-animation-editor__btn:focus-visible {
-  border-color: #58a6ff;
-  background: #21262d;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-raised, #21262d);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-animation-editor__btn:disabled {
@@ -1298,25 +1220,25 @@ onBeforeUnmount(() => {
 
 .rmva-animation-editor__btn--danger:hover:not(:disabled),
 .rmva-animation-editor__btn--danger:focus-visible {
-  border-color: #f85149;
-  color: #f85149;
+  border-color: var(--medot-danger, #f85149);
+  color: var(--medot-danger, #f85149);
 }
 
 .rmva-animation-editor__btn--play {
-  color: #58a6ff;
+  color: var(--medot-accent, #58a6ff);
   font-weight: 700;
 }
 
 .rmva-animation-editor__mode--active {
-  border-color: #58a6ff;
-  background: rgba(88, 166, 255, 0.16);
-  color: #58a6ff;
-  box-shadow: inset 0 0 0 1px rgba(88, 166, 255, 0.45);
+  border-color: var(--medot-accent, #58a6ff);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.16);
+  color: var(--medot-accent, #58a6ff);
+  box-shadow: inset 0 0 0 1px rgb(var(--medot-accent-rgb, 88 166 255) / 0.45);
 }
 
 .rmva-animation-editor__counter {
   margin-left: 4px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1328,18 +1250,18 @@ onBeforeUnmount(() => {
   max-height: 96px;
   overflow: auto;
   padding: 6px;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #0d1117;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-canvas, #0d1117);
 }
 
 .rmva-animation-editor__frame {
   min-width: 26px;
   height: 26px;
-  border: 1px solid #30363d;
-  border-radius: 6px;
-  background: #161b22;
-  color: #8b949e;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -1349,45 +1271,43 @@ onBeforeUnmount(() => {
 
 .rmva-animation-editor__frame:hover,
 .rmva-animation-editor__frame:focus-visible {
-  border-color: #58a6ff;
-  color: #e6edf3;
+  border-color: var(--medot-accent, #58a6ff);
+  color: var(--medot-text-strong, #e6edf3);
 }
 
 .rmva-animation-editor__frame--active {
-  border-color: #58a6ff;
-  background: rgba(88, 166, 255, 0.16);
-  color: #58a6ff;
-  box-shadow: inset 0 0 0 1px rgba(88, 166, 255, 0.45);
+  border-color: var(--medot-accent, #58a6ff);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.16);
+  color: var(--medot-accent, #58a6ff);
+  box-shadow: inset 0 0 0 1px rgb(var(--medot-accent-rgb, 88 166 255) / 0.45);
 }
 
 .rmva-animation-editor__edit {
   display: grid;
   gap: 10px;
   padding: 10px;
-  border: 1px solid #30363d;
-  border-radius: 10px;
-  background: rgba(13, 17, 23, 0.76);
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: rgb(var(--medot-canvas-rgb, 13 17 23) / 0.76);
 }
 
-.rmva-animation-editor__cell-panel,
-.rmva-animation-editor__timing,
-.rmva-animation-editor__color-group {
+.rmva-animation-editor__cell-panel {
   display: grid;
   gap: 8px;
-  border: 1px solid #30363d;
-  border-radius: 10px;
-  background: #0d1117;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-canvas, #0d1117);
   padding: 10px;
 }
 
 .rmva-animation-editor__cell-panel {
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
 }
 
 .rmva-animation-editor__field {
   display: grid;
   gap: 5px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1401,10 +1321,10 @@ onBeforeUnmount(() => {
 .schema-widget__control {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
-  border-radius: 8px;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
+  border-radius: var(--ui-radius, 0px);
   padding: 10px 12px;
   font-size: 13px;
   outline: none;
@@ -1412,31 +1332,31 @@ onBeforeUnmount(() => {
 }
 
 .schema-widget__control::placeholder {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
 }
 
 .schema-widget__control:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .schema-widget__checkbox {
   width: 16px;
   height: 16px;
-  accent-color: #58a6ff;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
+  accent-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
 }
 
 .schema-widget__checkbox:focus-visible {
-  outline: 2px solid rgba(88, 166, 255, 0.6);
+  outline: 2px solid rgb(var(--medot-accent-rgb, 88 166 255) / 0.6);
   outline-offset: 2px;
 }
 
 .rmva-animation-editor__hint {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-style: italic;
 }
@@ -1447,38 +1367,8 @@ onBeforeUnmount(() => {
 }
 
 .rmva-animation-editor__timings summary {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   cursor: pointer;
   font-weight: 700;
-}
-
-.rmva-animation-editor__timing-list {
-  display: grid;
-  gap: 8px;
-  margin: 10px 0;
-}
-
-.rmva-animation-editor__timing {
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-}
-
-.rmva-animation-editor__color-group {
-  grid-column: 1 / -1;
-  grid-template-columns: auto 28px repeat(4, minmax(72px, 1fr));
-  align-items: end;
-}
-
-.rmva-animation-editor__color-title {
-  color: #8b949e;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.rmva-animation-editor__swatch {
-  width: 28px;
-  height: 28px;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 1px rgba(230, 237, 243, 0.12);
 }
 </style>

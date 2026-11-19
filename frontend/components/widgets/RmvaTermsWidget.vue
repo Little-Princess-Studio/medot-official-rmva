@@ -119,20 +119,20 @@ const handleTermInput = (groupKey: TermGroupKey, index: number, event: Event): v
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
 .rmva-terms-widget__group {
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #161b22;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
   padding: 8px;
 }
 
 .rmva-terms-widget__label {
   margin: 0 0 6px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
@@ -153,7 +153,7 @@ const handleTermInput = (groupKey: TermGroupKey, index: number, event: Event): v
 
 .rmva-terms-widget__term-label {
   overflow: hidden;
-  color: #58a6ff;
+  color: var(--medot-accent, #58a6ff);
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -163,10 +163,10 @@ const handleTermInput = (groupKey: TermGroupKey, index: number, event: Event): v
 .rmva-terms-widget__input {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
-  border-radius: 8px;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
@@ -174,14 +174,17 @@ const handleTermInput = (groupKey: TermGroupKey, index: number, event: Event): v
 }
 
 .rmva-terms-widget__input:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
+@container database-field (max-width: 500px) {
+  .rmva-terms-widget { grid-template-columns: minmax(0, 1fr); }
+}
 .rmva-terms-widget__empty {
   grid-column: 1 / -1;
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }

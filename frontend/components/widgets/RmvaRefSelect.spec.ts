@@ -54,6 +54,11 @@ afterEach(() => {
 });
 
 describe('RmvaRefSelect', () => {
+  it('maps the first imported system name to native id one without skipping it',async()=>{
+    useDatabaseStore().setRow('system','1',{elements:['Physical','Fire']});
+    const {root,emitted}=mountSelect({systemField:'elements',modelValue:1});await nextTick();
+    const select=requireSelect(root);expect(Array.from(select.options).map(option=>option.textContent?.trim())).toEqual(['1: Physical','2: Fire']);expect(select.value).toBe('1');expect(emitted).toEqual([]);
+  });
   it('renders id: name options from a database table and does not emit on mount', async () => {
     const { root, emitted } = mountSelect({ table: 'skills', modelValue: 1 });
     await nextTick();

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import { computed, ref, watch } from 'vue';
 import { useProjectStore, type MapEvent } from '@core/store/useProjectStore';
 import { useDatabaseStore } from '@core/store/useDatabaseStore';
@@ -55,7 +57,7 @@ function markerStyle(event: MapEvent): Record<string, string> {
   <div
     class="map-preview"
     role="group"
-    :aria-label="label ?? 'Map preview / 地图预览'"
+    :aria-label="label ?? localized('Map preview', '地图预览')"
   >
     <div
       v-if="map"
@@ -72,8 +74,8 @@ function markerStyle(event: MapEvent): Record<string, string> {
         class="map-preview__marker"
         :class="{ 'map-preview__marker--selected': selectedEventId === event.eventId }"
         :style="markerStyle(event)"
-        :title="`Event / 事件 ${event.eventId}`"
-        :aria-label="`Event / 事件 ${event.eventId}`"
+        :title="`${localized('Event', '事件')} ${event.eventId}`"
+        :aria-label="`${localized('Event', '事件')} ${event.eventId}`"
         :aria-pressed="selectedEventId === event.eventId"
         @click.stop="emit('select-event', event.eventId)"
       >
@@ -84,20 +86,20 @@ function markerStyle(event: MapEvent): Record<string, string> {
       v-else
       class="map-preview__empty"
     >
-      No map / 无地图
+      {{ localized('No map', '无地图') }}
     </p>
   </div>
 </template>
 
 <style scoped>
 .map-preview { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.map-preview__stage { position: relative; width: 100%; max-width: 960px; margin: 0 auto; background: #0d1117; border: 1px solid #484f58; }
+.map-preview__stage { position: relative; width: 100%; max-width: 960px; margin: 0 auto; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border-strong, #484f58); }
 .map-preview__canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .map-preview__marker { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; background: transparent; border: 0; cursor: pointer; }
 .map-preview__marker:hover { background: rgba(240, 180, 41, .18); }
-.map-preview__marker--selected { background: rgba(88, 166, 255, .28); outline: 2px solid #58a6ff; outline-offset: -2px; z-index: 2; }
-.map-preview__dot { width: 45%; aspect-ratio: 1; min-width: 6px; max-width: 14px; border-radius: 50%; background: #f0b429; border: 1px solid #0d1117; box-shadow: 0 0 0 1px rgba(240, 180, 41, .6); }
-.map-preview__marker--selected .map-preview__dot { background: #58a6ff; box-shadow: 0 0 0 2px #0d1117, 0 0 8px #58a6ff; }
-.map-preview__empty { margin: 0; color: #8b949e; }
-:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+.map-preview__marker--selected { background: rgb(var(--medot-accent-rgb, 88 166 255) / .28); outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: -2px; z-index: 2; }
+.map-preview__dot { width: 45%; aspect-ratio: 1; min-width: 6px; max-width: 14px; border-radius: 50%; background: #f0b429; border: 1px solid var(--medot-canvas, #0d1117); box-shadow: 0 0 0 1px rgba(240, 180, 41, .6); }
+.map-preview__marker--selected .map-preview__dot { background: var(--medot-accent, #58a6ff); box-shadow: 0 0 0 2px var(--medot-canvas, #0d1117); }
+.map-preview__empty { margin: 0; color: var(--medot-muted, #8b949e); }
+:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
 </style>

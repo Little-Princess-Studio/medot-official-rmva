@@ -1,141 +1,47 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { createApp, nextTick, type App } from 'vue';
-import type { FieldSchema } from '@core/schema/types';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createApp, h, nextTick } from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
+import { i18n } from '@core/i18n';
+import { useProjectStore } from '@core/store/useProjectStore';
 import RmvaVehicleWidget from './RmvaVehicleWidget.vue';
 
-const mountedApps: App[] = [];
-const mountedRoots: HTMLElement[] = [];
-
-const field: FieldSchema = { name: 'boat', label: 'Boat', type: 'json', ui: { widget: 'rmva.vehicle' } };
-
-const mountWidget = (modelValue: unknown) => {
-  const root = document.createElement('div');
-  document.body.appendChild(root);
-
+const cleanup: (() => void)[] = [];
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open',''); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
+});
+afterEach(() => { cleanup.splice(0).forEach(fn => fn()); });
+function mountVehicle() {
+  const value = {characterName:'Vehicle',characterIndex:0,bgm:{name:'Airship',volume:90,pitch:100,fade:5},startMapId:2,startX:12,startY:8,note:'keep'};
+  const pinia = createPinia(); setActivePinia(pinia); i18n.global.locale.value = 'en';
+  useProjectStore().project.maps['2'] = {width:30,height:30,tileSize:32,name:'Map 2',layers:[],events:{}};
+  const root = document.createElement('div'); document.body.append(root);
   const emitted: unknown[] = [];
-  const app = createApp({
-    components: { Widget: RmvaVehicleWidget },
-    setup() {
-      const handleUpdate = (value: unknown) => {
-        emitted.push(value);
-      };
-      return { field, modelValue, handleUpdate };
-    },
-    template: '<Widget :field="field" :model-value="modelValue" @update:model-value="handleUpdate" />'
+  const app = createApp({render: () => h(RmvaVehicleWidget,{field:{name:'boat',label:'Boat',type:'json'},modelValue:value,'onUpdate:modelValue':(next:unknown)=>{emitted.push(next);}})});
+  app.use(pinia); app.use(i18n); app.mount(root); cleanup.push(()=>{app.unmount();root.remove();});
+  return {root,value,emitted};
+}
+describe('vehicle semantic editor',()=>{
+  it('renders character, audio and map summaries without rewriting its model',async()=>{
+    const {root,emitted}=mountVehicle();await nextTick();
+    expect(root.textContent).toContain('Vehicle');expect(root.textContent).toContain('Airship');expect(root.textContent).toContain('Map 2');
+    expect(root.querySelector('input[data-vehicle-field]')).toBeNull();expect(emitted).toEqual([]);
   });
-
-  app.mount(root);
-  mountedApps.push(app);
-  mountedRoots.push(root);
-  return { root, emitted };
-};
-
-const sampleVehicle = () => ({
-  characterName: 'Vehicle',
-  characterIndex: 0,
-  bgm: { name: 'Airship', volume: 90, pitch: 100, fade: 5 },
-  startMapId: 2,
-  startX: 12,
-  startY: 8,
-  note: 'default boat'
-});
-
-const inputBySelector = (root: HTMLElement, selector: string): HTMLInputElement => {
-  const input = root.querySelector<HTMLInputElement>(selector);
-  if (input === null) throw new Error(`Missing input for selector: ${selector}`);
-  return input;
-};
-
-afterEach(() => {
-  for (const app of mountedApps.splice(0)) app.unmount();
-  for (const root of mountedRoots.splice(0)) root.remove();
-});
-
-describe('RmvaVehicleWidget', () => {
-  it('renders editable vehicle fields with current values and does not emit on mount', async () => {
-    const { root, emitted } = mountWidget(sampleVehicle());
-    await nextTick();
-
-    const text = root.textContent ?? '';
-    expect(text).toContain('Character');
-    expect(text).toContain('Index');
-    expect(text).toContain('Airship (90/100)');
-    expect(text).toContain('Map 2');
-    expect(text).toContain('(12, 8)');
-
-    const inputs = Array.from(root.querySelectorAll<HTMLInputElement>('input'));
-    expect(inputs).toHaveLength(8);
-    expect(root.querySelector<HTMLInputElement>('input[data-vehicle-field="characterName"]')?.value).toBe('Vehicle');
-    expect(root.querySelector<HTMLInputElement>('input[data-vehicle-field="characterIndex"]')?.value).toBe('0');
-    expect(root.querySelector<HTMLInputElement>('input[data-vehicle-field="bgm.name"]')?.value).toBe('Airship');
-    expect(root.querySelector<HTMLInputElement>('input[data-vehicle-field="bgm.volume"]')?.value).toBe('90');
-    expect(root.querySelector<HTMLInputElement>('input[data-vehicle-field="bgm.pitch"]')?.value).toBe('100');
-    expect(root.querySelector<HTMLInputElement>('input[data-vehicle-field="startMapId"]')?.value).toBe('2');
-    expect(root.querySelector<HTMLInputElement>('input[data-vehicle-field="startX"]')?.value).toBe('12');
-    expect(root.querySelector<HTMLInputElement>('input[data-vehicle-field="startY"]')?.value).toBe('8');
-    expect(emitted).toHaveLength(0);
+  it('applies an immutable numeric audio change and preserves unknown nested fields',async()=>{
+    const {root,value,emitted}=mountVehicle();await nextTick();
+    const trigger=root.querySelector<HTMLButtonElement>('.command-object > button');if(!trigger)throw new Error('Missing audio trigger');
+    trigger.click();await nextTick();
+    const dialog=root.querySelector<HTMLDialogElement>('.command-object > dialog[open]');if(!dialog)throw new Error('Missing audio dialog');
+    const slider=dialog.querySelector<HTMLInputElement>('.object-dialog__body > .command-object > label input[type=range]');if(!slider)throw new Error('Missing audio volume');
+    slider.value='75';slider.dispatchEvent(new Event('input',{bubbles:true}));
+    const apply=[...dialog.querySelectorAll<HTMLButtonElement>(':scope > footer button')].find(button=>button.textContent==='Apply');if(!apply)throw new Error('Missing apply');apply.click();await nextTick();
+    expect(emitted).toEqual([{...value,bgm:{...value.bgm,volume:75}}]);expect(value.bgm.volume).toBe(90);
   });
-
-  it('emits an immutable payload when a top-level number changes', async () => {
-    const value = sampleVehicle();
-    const { root, emitted } = mountWidget(value);
-    await nextTick();
-
-    const input = inputBySelector(root, 'input[data-vehicle-field="startX"]');
-    input.value = '14';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    await nextTick();
-
-    expect(emitted).toHaveLength(1);
-    const last = emitted[emitted.length - 1];
-    expect(last).toEqual({
-      ...value,
-      startX: 14
-    });
-    expect(last).not.toBe(value);
-    expect(value.startX).toBe(12);
-  });
-
-  it('preserves bgm nesting and numeric types when a bgm number changes', async () => {
-    const value = sampleVehicle();
-    const { root, emitted } = mountWidget(value);
-    await nextTick();
-
-    const input = inputBySelector(root, 'input[data-vehicle-field="bgm.volume"]');
-    input.value = '75';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    await nextTick();
-
-    expect(emitted).toHaveLength(1);
-    const last = emitted[emitted.length - 1];
-    expect(last).toEqual({
-      ...value,
-      bgm: {
-        ...value.bgm,
-        volume: 75
-      }
-    });
-    expect(last).not.toBe(value);
-    expect(typeof last).toBe('object');
-    expect(last).not.toBeNull();
-    expect(Array.isArray(last)).toBe(false);
-    if (typeof last !== 'object' || last === null || Array.isArray(last)) return;
-
-    const payload = last as Record<string, unknown>;
-    expect(typeof payload.characterIndex).toBe('number');
-    expect(typeof payload.startMapId).toBe('number');
-    expect(typeof payload.startX).toBe('number');
-    expect(typeof payload.startY).toBe('number');
-    expect(typeof payload.bgm).toBe('object');
-    expect(payload.bgm).not.toBeNull();
-    expect(Array.isArray(payload.bgm)).toBe(false);
-    if (typeof payload.bgm !== 'object' || payload.bgm === null || Array.isArray(payload.bgm)) return;
-
-    const bgm = payload.bgm as Record<string, unknown>;
-    expect(typeof bgm.volume).toBe('number');
-    expect(typeof bgm.pitch).toBe('number');
-    expect(bgm.name).toBe('Airship');
-    expect(bgm.fade).toBe(5);
-    expect(value.bgm.volume).toBe(90);
+  it('cancels an audio draft without emitting or changing coordinates',async()=>{
+    const {root,value,emitted}=mountVehicle();await nextTick();
+    root.querySelector<HTMLButtonElement>('.command-object > button')?.click();await nextTick();
+    [...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')].find(button=>button.textContent==='Cancel')?.click();await nextTick();
+    expect(emitted).toEqual([]);expect(value.startX).toBe(12);expect(value.startY).toBe(8);
   });
 });

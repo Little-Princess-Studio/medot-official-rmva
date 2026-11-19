@@ -153,14 +153,16 @@ const updateCritical = (event: Event): void => {
 <style scoped>
 .rmva-damage-widget {
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) minmax(120px, 160px) minmax(150px, 1fr) minmax(180px, 1.2fr) minmax(90px, 120px) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 10px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
 .rmva-damage-widget__summary {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -176,10 +178,10 @@ const updateCritical = (event: Event): void => {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  border: 1px solid #30363d;
-  border-radius: 999px;
-  background: #0d1117;
-  color: #3fb950;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-canvas, #0d1117);
+  color: var(--medot-success, #3fb950);
   padding: 3px 8px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
@@ -195,7 +197,7 @@ const updateCritical = (event: Event): void => {
 }
 
 .rmva-damage-widget__label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -205,10 +207,10 @@ const updateCritical = (event: Event): void => {
 .rmva-damage-widget__control {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
-  border-radius: 8px;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
@@ -220,15 +222,15 @@ const updateCritical = (event: Event): void => {
 }
 
 .rmva-damage-widget__control:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-damage-widget__check-field {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 12px;
   font-weight: 600;
 }
@@ -236,10 +238,10 @@ const updateCritical = (event: Event): void => {
 .rmva-damage-widget__checkbox {
   width: 16px;
   height: 16px;
-  accent-color: #58a6ff;
+  accent-color: var(--medot-accent, #58a6ff);
 }
 
-@media (max-width: 960px) {
+@container database-field (max-width: 420px) {
   .rmva-damage-widget {
     grid-template-columns: 1fr;
   }

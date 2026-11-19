@@ -6,8 +6,14 @@
   "description": "Imports RPG Maker VX Ace database tables through the native rvdata2 bridge.",
   "category": "built-in",
   "permissions": ["native-bridge"],
-  "runtimeSetup": "registerRmvaProjectWorkflow",
+  "runtimeSetup": "registerRmvaRuntime",
   "contributes": {
+    "agentRoles": [
+      { "id": "rmva-support.events", "title": "VX Ace NPC event editor", "description": "Edit existing NPC page text and switch1 appearance conditions.", "instructions": "Read exact map, NPC and page; use revision checked edits retaining native metadata. Validate graph projection and switch references. Normal project save owns native export. Do not claim native byte identity or engine execution without separate evidence.", "executionClass": "content", "toolIds": ["rmva-support.events.read", "rmva-support.events.edit", "rmva-support.events.validate"] },
+      { "id": "rmva-support.database", "title": "VX Ace database editor", "description": "Edit supported actor, item and skill fields while retaining unknown native metadata.", "instructions": "Read current rows and use revision checked field edits. Preserve retained native fields. Validation covers editor data only; native byte round trip and engine execution need separate evidence.", "executionClass": "content", "toolIds": ["rmva-support.database.read", "rmva-support.database.edit", "rmva-support.database.validate"] },
+      { "id": "rmva-support.qa", "title": "VX Ace database QA", "description": "Validate supported database field values.", "instructions": "Report field validation evidence. Do not claim byte compatibility, event command validation or game execution from this validator.", "executionClass": "verification", "toolIds": ["rmva-support.database.read", "rmva-support.database.validate"] }
+    ],
+    "agentWorkflows": [{ "id": "rmva-support.database-change", "title": "VX Ace database change", "description": "Edit supported database fields and validate editor data before normal save.", "roleIds": ["rmva-support.database", "rmva-support.qa"] }],
     "schemas": [
       {
         "id": "rmva-database",
@@ -297,7 +303,7 @@
       { "id": "rmva-tileset-palette", "target": "palette", "component": "RmvaTilesetPalette" }
     ],
     "commands": [
-      { "id": "export-rmva-project", "label": "app.menu.exportRmvaProject", "menu": "data", "handler": "exportRmvaProjectCommand", "requiresTemplate": "rmva" }
+      { "id": "export-rmva-project", "label": "app.menu.exportRmvaProject", "menu": "data", "menuLabel": "app.menu.data", "handler": "exportRmvaProjectCommand", "requiresTemplate": "rmva" }
     ],
       "projectTemplates": [
         {
@@ -310,7 +316,7 @@
             { "id": "new", "label": "New VX Ace game", "description": "Create native RGSS3 database and map defaults. Add a licensed runtime to run the game." },
             { "id": "import", "label": "Import existing game", "description": "Copy the complete selected VX Ace game into RMProject and edit the copy.", "requiresDirectory": true }
           ],
-          "capabilities": { "lockedLayers": true, "transactionalSave": true, "mapLayerNames": ["z0", "z1", "z2", "shadow"], "walkingSpriteSample": true, "characterArtSample": true }
+          "capabilities": { "customConditions": false, "lockedLayers": true, "transactionalSave": true, "mapLayerNames": ["z0", "z1", "z2", "shadow"], "walkingSpriteSample": true, "characterArtSample": true }
         }
       ],
       "projectEngines": [
@@ -325,10 +331,33 @@
       ],
       "templateCanvasWorkflows": [
         {
+          "id": "rmva-tilemap",
+          "requiredModelCapabilities": ["image"],
+          "projectTemplateId": "rmva",
+          "kind": "tilemap",
+          "insertion": "wrap",
+          "label": "assetCanvas.tilemap.title",
+          "description": "assetCanvas.tilemap.description",
+          "icon": "mapStitch",
+          "factory": "insertTilemapWorkflow"
+        },
+        {
+          "id": "rmva-desert-town",
+          "requiredModelCapabilities": ["image"],
+          "projectTemplateId": "rmva",
+          "kind": "desert-town",
+          "insertion": "wrap",
+          "label": "assetCanvas.desertTown.title",
+          "description": "assetCanvas.desertTown.description",
+          "icon": "mapStitch",
+          "factory": "insertDesertTownWorkflow"
+        },
+        {
           "id": "walking-subgraph",
           "requiredModelCapabilities": ["image", "walking-video"],
           "projectTemplateId": "rmva",
           "kind": "subgraph",
+          "insertion": "factory",
           "label": "assetCanvas.subgraph.walking",
           "description": "assetCanvas.palette.descriptions.walkingSubgraph",
           "icon": "walkingSubgraph",
@@ -340,6 +369,7 @@
           "requiredModelCapabilities": ["image", "walking-video"],
           "projectTemplateId": "rmva",
           "kind": "preset",
+          "insertion": "factory",
           "label": "assetCanvas.walking.title",
           "description": "assetCanvas.palette.descriptions.walkingPreset",
           "icon": "walkingPreset",

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import { ref, watch } from 'vue';
 import { useProjectStore } from '@core/store/useProjectStore';
 import { graphicPathToUrl, iconSetCandidatePaths, ICON_COLUMNS, ICON_SIZE } from '../graphicResolver';
@@ -63,7 +65,7 @@ watch(() => [store.project.assetConfig.tilesetsDir, store.project.rtpPath], asyn
     class="goods-icon"
     width="24"
     height="24"
-    :title="failed ? 'IconSet not found / 未找到图标集' : `#${index}`"
+    :title="failed ? localized('IconSet not found', '未找到图标集') : `#${index}`"
   />
 </template>
 

@@ -97,9 +97,9 @@ function hiddenDiffCount(file: FidelityFileResult): number {
   margin-top: 8px;
 }
 .fidelity-file-failure {
-  border: 1px solid rgba(242, 173, 72, 0.28);
-  border-radius: 6px;
-  background: rgba(242, 173, 72, 0.08);
+  border: 1px solid rgb(var(--medot-warning-bright-rgb, 242 173 72) / 0.28);
+  border-radius: var(--ui-radius, 0px);
+  background: rgb(var(--medot-warning-bright-rgb, 242 173 72) / 0.08);
 }
 .fidelity-file-failure summary {
   display: flex;
@@ -110,12 +110,12 @@ function hiddenDiffCount(file: FidelityFileResult): number {
   cursor: pointer;
 }
 .fidelity-file-name {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-weight: 600;
 }
 .fidelity-file-status {
-  color: #f2ad48;
+  color: var(--medot-warning-bright, #f2ad48);
   font-size: 12px;
 }
 .fidelity-file-meta {
@@ -130,14 +130,14 @@ function hiddenDiffCount(file: FidelityFileResult): number {
   gap: 8px;
 }
 .fidelity-file-meta dt {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
 }
 .fidelity-file-meta dd {
   margin: 0;
-  color: #c9d1d9;
+  color: var(--medot-text, #c9d1d9);
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12px;
   overflow-wrap: anywhere;
@@ -147,10 +147,10 @@ function hiddenDiffCount(file: FidelityFileResult): number {
   margin: 0 10px 10px;
   padding: 8px 10px;
   overflow: auto;
-  border: 1px solid #30363d;
-  border-radius: 4px;
-  background: #0d1117;
-  color: #c9d1d9;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-canvas, #0d1117);
+  color: var(--medot-text, #c9d1d9);
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12px;
 }
@@ -158,7 +158,7 @@ function hiddenDiffCount(file: FidelityFileResult): number {
 .fidelity-diff-more,
 .fidelity-diff-empty {
   margin: 0 0 6px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
 }
 .fidelity-diff-summary ol {
   margin: 0;

@@ -100,11 +100,14 @@ const VIRTUAL_TREE: Record<string, VirtualEntry[]> = {
     file('GodotSharpEditor.dll'),
     file('MRuby.Library.dll'),
     file('ICSharpCode.SharpZipLib.dll'),
+    file('MeltySynth.dll'),
     file('RGSS-Godot.pdb')
   ],
   Scripts: [file('Boot.cs'), file('legacy.rvdata2')],
-  Plugins: [dir('windows')],
-  'Plugins/windows': [file('libmruby_marshal_c_ext_x64.dll')],
+  Plugins: [dir('windows'), dir('midi')],
+  'Plugins/windows': [file('libmruby_marshal_c_ext_x64.dll'), dir('audio')],
+  'Plugins/windows/audio': [file('ffmpeg.exe'), file('LICENSE.txt')],
+  'Plugins/midi': [file('TimGM6mb.sf2'), file('GPL-2.0.txt')],
   Scenes: [file('Main.tscn')],
   'mruby-ext': [file('dump.c')],
   '.godot': [file('editor_cache.bin')],
@@ -326,15 +329,15 @@ describe('scaffoldRmva (data-only base stage)', () => {
     expect(persistenceMocks.safeWriteFileMock).not.toHaveBeenCalled();
   });
 
-  it('allows explicit null rtpPath only for verified self-contained imports without redetecting', async () => {
-    await expect(
-      scaffoldRmva(TARGET, {
+  it('allows new games without RTP and rejects disabling a declared import dependency', async () => {
+    const created = await scaffoldRmva(TARGET, {
         backendEngineId: null,
         source: { id: 'new', options: { rtpPath: null } }
-      })
-    ).rejects.toThrow('external RPG Maker VX Ace RTP');
+      });
+    expect(created.rtpPath).toBeUndefined();
+    expect(persistenceMocks.safeWriteFileMock).toHaveBeenCalledWith(expect.stringContaining('Game.ini'), expect.stringContaining('RTP=\n'), TARGET);
     expect(rtpMocks.setup).not.toHaveBeenCalled();
-    expect(rmConfMocks.writeRmConfMock).not.toHaveBeenCalled();
+    vi.clearAllMocks();
 
     rtpMocks.selfContained.mockResolvedValueOnce(false);
     await expect(
@@ -484,7 +487,10 @@ describe('scaffoldRmvaGodot (engine stage)', () => {
     expect(fsMocks.mkdirMock).toHaveBeenCalledWith(runDir, { recursive: true });
 
     const written = writtenPaths();
-    for (const name of ['RGSS-Godot.deps.json', 'RGSS-Godot.runtimeconfig.json', 'GodotSharp.dll', 'GodotSharpEditor.dll', 'MRuby.Library.dll', 'ICSharpCode.SharpZipLib.dll']) {
+    for (const resource of ['Plugins/windows/audio/ffmpeg.exe', 'Plugins/windows/audio/LICENSE.txt', 'Plugins/midi/TimGM6mb.sf2', 'Plugins/midi/GPL-2.0.txt']) {
+      expect(written).toContain(`${TARGET}/${resource}`);
+    }
+    for (const name of ['RGSS-Godot.deps.json', 'RGSS-Godot.runtimeconfig.json', 'GodotSharp.dll', 'GodotSharpEditor.dll', 'MRuby.Library.dll', 'ICSharpCode.SharpZipLib.dll', 'MeltySynth.dll']) {
       expect(written).toContain(`${runDir}/${name}`);
     }
     // Build by-products and the source-only managed tree stay out of the project.

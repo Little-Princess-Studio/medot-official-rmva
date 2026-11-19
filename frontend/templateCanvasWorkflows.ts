@@ -15,8 +15,8 @@ function isWalkingWorkflowKind(kind: string): kind is WalkingWorkflowKind {
   return kind === 'subgraph' || kind === 'preset';
 }
 
-export const insertWalkingWorkflow: TemplateCanvasWorkflowFactory = ({ kind, position, scope }) => {
+export const insertWalkingWorkflow: TemplateCanvasWorkflowFactory = ({ kind, placement, position, scope }) => {
   if (!isWalkingWorkflowKind(kind)) return { status: 'refused' };
   if (scope === undefined) return { status: 'refused', reason: 'missing_graph' };
-  return scope.insertUnconnectedWalking(kind, position);
+  return scope.insertUnconnectedWalking(placement === undefined ? kind : placement === 'subgraph' ? 'subgraph' : 'preset', position);
 };

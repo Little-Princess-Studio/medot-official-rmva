@@ -6,6 +6,8 @@ mod mruby;
 mod native_project;
 mod rmva_fixtures;
 mod rtp;
+mod scripts;
+pub use scripts::{export_scripts, pack_script_bytes, ScriptSection};
 
 pub use config::source_root;
 pub use default_project::{

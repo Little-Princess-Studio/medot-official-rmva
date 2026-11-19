@@ -6,13 +6,15 @@ import { useProjectStore } from '@core/store/useProjectStore';
 import { getEventService } from '@core/services/EventFileService';
 import type { EventDefinition } from '@core/types/eventFile';
 import type { JsonGraph } from '../eventCommands';
-import { commandListToFlow, mapEventPageId, parseMapEventPageId } from '../database/eventConvert';
+import { commandListToFlow, flowToCommandList, mapEventPageId, parseMapEventPageId } from '../database/eventConvert';
 import { newEventPage, pageGraph, pageHasConditions } from '../database/eventPage';
 import { readRmvaState, independentGraph } from '../projectWorkflow';
 import RmvaLegacyEventView from './RmvaLegacyEventView.vue';
 import RmvaEventPageSettings from './RmvaEventPageSettings.vue';
+import { ensureRmvaEventNodesRegistered } from '../nodes/registerRmvaNodes';
 
 const props = defineProps<{ eventId: string }>();
+ensureRmvaEventNodesRegistered('rmva-support');
 const emit = defineEmits<{ (event: 'close'): void }>();
 const store = useProjectStore();
 const editor = ref<InstanceType<typeof EventLogicEditor> | null>(null);
@@ -120,8 +122,10 @@ async function deletePage(): Promise<void> {
     :event-id="eventId"
     :view="view"
     :before-save="beforeSave"
+    :prepare-flow="flow => commandListToFlow(flowToCommandList(flow))"
     :history-data="settings"
     @restore-history-data="settings = pageGraph($event)"
+    @saved="store.bumpResourceVersion()"
     @close="emit('close')"
   >
     <template #page-controls>
@@ -174,9 +178,15 @@ async function deletePage(): Promise<void> {
       <span />
     </template>
     <template #view-controls>
-      <div class="rmva-page-views">
+      <div
+        class="rmva-page-views"
+        role="tablist"
+        :aria-label="chinese ? '事件视图' : 'Event views'"
+      >
         <button
           type="button"
+          role="tab"
+          :aria-selected="view === 'graph'"
           :aria-pressed="view === 'graph'"
           @click="view = 'graph'"
         >
@@ -184,6 +194,8 @@ async function deletePage(): Promise<void> {
         </button>
         <button
           type="button"
+          role="tab"
+          :aria-selected="view === 'alternate'"
           :aria-pressed="view === 'alternate'"
           @click="view = 'alternate'"
         >
@@ -213,17 +225,21 @@ async function deletePage(): Promise<void> {
   <EventLogicEditor
     v-else
     :event-id="eventId"
+    :prepare-flow="flow => commandListToFlow(flowToCommandList(flow))"
     @close="emit('close')"
   />
 </template>
 
 <style scoped>
-.rmva-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #30363d; flex: none; background: #161b22; color: #e6edf3; }
+.rmva-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--medot-border, #30363d); flex: none; background: var(--medot-surface, #161b22); color: var(--medot-text-strong, #e6edf3); }
 .rmva-page-toolbar nav, .rmva-page-views { display: flex; gap: 4px; }
-button { min-height: 30px; padding: 5px 10px; border: 1px solid #484f58; border-radius: 4px; background: #0d1117; color: #e6edf3; font: inherit; cursor: pointer; }
-button[aria-pressed='true'] { border-color: #58a6ff; background: #21262d; }
+.rmva-page-views { gap: 0; }
+.rmva-page-views button { border: 0; border-radius: 0; background: transparent; padding: 10px 18px; border-bottom: 2px solid transparent; min-height: 40px; }
+.rmva-page-views button[aria-selected='true'] { background: var(--medot-raised, #21262d); border-bottom-color: var(--medot-accent, #58a6ff); color: var(--medot-accent-bright, #79c0ff); }
+button { min-height: 30px; padding: 5px 10px; border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); background: var(--medot-canvas, #0d1117); color: var(--medot-text-strong, #e6edf3); font: inherit; cursor: pointer; }
+button[aria-pressed='true'] { border-color: var(--medot-accent, #58a6ff); background: var(--medot-raised, #21262d); }
 button:disabled { opacity: .45; cursor: default; }
-button:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
-[role='alert'] { color: #ff7b72; overflow-wrap: anywhere; }
-.rmva-page-loading { width: 340px; padding: 16px; color: #8b949e; }
+button:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
+[role='alert'] { color: var(--medot-danger-text, #ff7b72); overflow-wrap: anywhere; }
+.rmva-page-loading { width: 340px; padding: 16px; color: var(--medot-muted, #8b949e); }
 </style>

@@ -22,6 +22,14 @@
 export const CELL_SIZE = 192;
 export const CELL_PARAMS = 8;
 
+/** RGSS subtract blend preserves destination alpha and subtracts premultiplied source RGB. */
+export function subtractPixels(destination: Uint8ClampedArray, source: Uint8ClampedArray): void {
+  for (let index = 0; index < destination.length; index += 4) {
+    const alpha = source[index + 3] / 255;
+    for (let channel = 0; channel < 3; channel++) destination[index + channel] = Math.max(0, Math.round(destination[index + channel] - source[index + channel] * alpha));
+  }
+}
+
 export interface RmvaCellData {
   xsize: number;
   ysize: number;
@@ -30,6 +38,7 @@ export interface RmvaCellData {
 }
 
 export interface RmvaFrame {
+  __animationOrigin?: unknown;
   cellMax: number;
   cellData: RmvaCellData;
 }
@@ -170,24 +179,24 @@ function buildFrame(cells: RmvaCell[]): RmvaFrame {
 export function encodeCell(frame: RmvaFrame, cellIndex: number, partial: Partial<RmvaCell>): RmvaFrame {
   const cells = decodeAllCells(frame);
   const current = cells[cellIndex];
-  if (current === undefined) return buildFrame(cells);
+  if (current === undefined) return { ...frame, ...buildFrame(cells) };
   cells[cellIndex] = { ...current, ...partial };
-  return buildFrame(cells);
+  return { ...frame, ...buildFrame(cells) };
 }
 
 /** Append a default cell, re-striding the Table to the new cellMax. */
 export function addCell(frame: RmvaFrame): RmvaFrame {
   const cells = decodeAllCells(frame);
   cells.push(defaultCell());
-  return buildFrame(cells);
+  return { ...frame, ...buildFrame(cells) };
 }
 
 /** Remove a cell, re-striding remaining cells down (empty frame if last). */
 export function removeCell(frame: RmvaFrame, cellIndex: number): RmvaFrame {
   const cells = decodeAllCells(frame);
-  if (cellIndex < 0 || cellIndex >= cells.length) return buildFrame(cells);
+  if (cellIndex < 0 || cellIndex >= cells.length) return { ...frame, ...buildFrame(cells) };
   cells.splice(cellIndex, 1);
-  return buildFrame(cells);
+  return { ...frame, ...buildFrame(cells) };
 }
 
 /** A blank frame (no cells). */
@@ -197,6 +206,7 @@ export function emptyFrame(): RmvaFrame {
 
 function cloneFrame(frame: RmvaFrame): RmvaFrame {
   return {
+    ...frame,
     cellMax: frame.cellMax,
     cellData: {
       xsize: frame.cellData.xsize,
@@ -224,6 +234,26 @@ export function duplicateFrame(frames: RmvaFrame[], index: number): RmvaFrame[] 
 }
 
 /** Delete the frame at `index`; returns a new array. */
+export function interpolateFrames(frames: RmvaFrame[], start: number, end: number): RmvaFrame[] {
+  const next = frames.map(cloneFrame);
+  if (start < 0 || end >= next.length || end <= start + 1) return next;
+  const first = decodeAllCells(next[start]);
+  const last = decodeAllCells(next[end]);
+  for (let index = start + 1; index < end; index++) {
+    const ratio = (index - start) / (end - start);
+    const cells = first.map((cell, slot) => {
+      const target = last[slot];
+      if (!target || cell.pattern < 0 || target.pattern < 0) return { ...cell };
+      const lerp = (a: number, b: number): number => Math.round(a + (b - a) * ratio);
+      return { ...cell, x: lerp(cell.x, target.x), y: lerp(cell.y, target.y), scale: lerp(cell.scale, target.scale), rotation: lerp(cell.rotation, target.rotation), opacity: lerp(cell.opacity, target.opacity) };
+    });
+    next[index] = { ...next[index], ...buildFrame(cells) };
+  }
+  return next;
+}
+export function transformFrames(frames: RmvaFrame[], start: number, end: number, offsetX: number, offsetY: number, scale: number): RmvaFrame[] {
+  return frames.map((frame, index) => index < start || index > end ? cloneFrame(frame) : { ...frame, ...buildFrame(decodeAllCells(frame).map(cell => ({ ...cell, x: cell.x + offsetX, y: cell.y + offsetY, scale: Math.round(cell.scale * scale / 100) }))) });
+}
 export function deleteFrame(frames: RmvaFrame[], index: number): RmvaFrame[] {
   const next = frames.map(cloneFrame);
   if (index < 0 || index >= next.length) return next;

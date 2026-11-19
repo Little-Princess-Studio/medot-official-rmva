@@ -1,7 +1,7 @@
 import { parseRvdata2 } from './templateBridge';
 import { validateIntegrity, type IntegrityViolation } from '@core/database/integrity';
 import type { DatabaseDocument } from '@core/database/models';
-import type { FillProposal } from '@core/agent/FillAgent';
+import type { RmvaImportProposal } from './importProposal';
 import type { PatchOperation } from '@core/store/useDatabaseStore';
 import type { MapEvent, RenderLayer } from '@core/store/useProjectStore';
 import { rmvaSchemas } from './schemas/schemas';
@@ -22,7 +22,7 @@ export interface RmvaImportReport {
 }
 
 export type RmvaImportResult =
-  | { ok: true; report: RmvaImportReport; database: DatabaseDocument; proposal: FillProposal; rawTables: RmvaRawTable[] }
+  | { ok: true; report: RmvaImportReport; database: DatabaseDocument; proposal: RmvaImportProposal; rawTables: RmvaRawTable[] }
   | { ok: false; report: RmvaImportReport; database: DatabaseDocument; violations: IntegrityViolation[] };
 
 export type RmvaProjectImportResult = RmvaImportResult & {
@@ -100,7 +100,7 @@ function buildPatch(db: DatabaseDocument): PatchOperation[] {
   return patch;
 }
 
-function buildProposal(db: DatabaseDocument, integrityReport: FillProposal['integrityReport']): FillProposal {
+function buildProposal(db: DatabaseDocument, integrityReport: RmvaImportProposal['integrityReport']): RmvaImportProposal {
   const patch = buildPatch(db);
   const proposedRows = patch.flatMap((operation) => (operation.value ? [operation.value] : []));
 

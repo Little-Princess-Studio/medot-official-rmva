@@ -7,6 +7,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ProjectSaveContext } from '@core/plugins/core/projectHooks';
 import { commandListToEventDefinition } from './database/eventConvert';
 import { importRmvaMapGraph } from './importer';
+import { readRmvaMapPropertiesFromGraph } from './mapProperties';
+import { patchComplexFields } from './database/dbComplexExport';
+import { marshalEqual } from './marshalEqual';
 
 const native = vi.hoisted(() => ({
   invoke: null as null | ((command: string, value?: unknown) => Promise<unknown>),
@@ -52,7 +55,7 @@ vi.mock('./templateBridge', () => ({
 }));
 
 import { scaffoldRmva } from './scaffold';
-import { collectRmvaSaveFiles, prepareRmvaProject, rmvaRunTargets } from './projectWorkflow';
+import { collectRmvaSaveFiles, prepareRmvaProject, rmvaRunTargets, readRmvaState } from './projectWorkflow';
 import { exportRmvaProject } from './exporter';
 import { importMapInfosGraph } from './mapInfos';
 import { RMVA_DATABASE_FILES } from './importer';
@@ -82,6 +85,35 @@ describe('RMVA workflow with real native serialization and filesystem', () => {
 
   afterAll(async () => { if (temporary) await fs.rm(temporary, { recursive: true, force: true }); });
 
+  it.each(RMVA_DATABASE_FILES)('preserves native $tableId database through Marshal save and reopen', async ({ path }) => {
+    const seed = await native.invoke?.('seed-json') as Record<string, unknown>;
+    const name = path.slice(5);
+    const original = seed[name];
+    const file = join(temporary, name);
+    await native.write?.(file, new Uint8Array(await native.invoke?.('serialize-json', original) as number[]));
+    const parsed = await native.invoke?.('parse-json', file);
+    expect(marshalEqual(original, parsed)).toBe(true);
+  });
+
+  it('serializes newly created animation frames and timings as real RGSS objects', async () => {
+    const graph = { __class: 'Array', items: [null, { __class: 'RPG::Animation', ivars: { '@id': 1, '@frames': { __class: 'Array', items: [] }, '@timings': { __class: 'Array', items: [] } } }] };
+    const row = { id: '1', frames: [{ cellMax: 1, cellData: { xsize: 1, ysize: 8, zsize: 1, data: [0, 10, -20, 100, 0, 0, 255, 1] } }], timings: [{ frame: 0, se: { name: 'Bell', volume: 80, pitch: 100 }, flashScope: 1, flashColor: { red: 255, green: 64, blue: 32, alpha: 128 }, flashDuration: 5 }] };
+    expect(patchComplexFields('animations', graph, { '1': row }).blockers).toEqual([]);
+    const file = join(temporary, 'Animations.rvdata2');
+    await native.write?.(file, new Uint8Array(await native.invoke?.('serialize-json', graph) as number[]));
+    const parsed = await native.invoke?.('parse-json', file);
+    expect(parsed).toMatchObject({ items: [null, { ivars: { '@frames': { items: [{ __class: 'RPG::Animation::Frame', ivars: { '@cell_max': 1, '@cell_data': { __class: 'Table', ivars: { '@xsize': 1, '@ysize': 8 } } } }] }, '@timings': { items: [{ __class: 'RPG::Animation::Timing', ivars: { '@frame': 0, '@se': { __class: 'RPG::SE', ivars: { '@name': 'Bell' } }, '@flash_color': { __class: 'Color' } } }] } } }] });
+  });
+
+  it('saves a resized test party with actor levels and equipment in native System data', async () => {
+    const seed = await native.invoke?.('seed-json') as Record<string, unknown>;
+    const graph = seed['System.rvdata2'];
+    expect(patchComplexFields('system', graph, { '1': { id: '1', testBattlers: [{ actorId: 1, level: 12, equips: [1,2,0,0,0] }, { actorId: 2, level: 8, equips: [0,0,0,0,0] }] } }).blockers).toEqual([]);
+    const file = join(temporary, 'TestSystem.rvdata2');
+    await native.write?.(file, new Uint8Array(await native.invoke?.('serialize-json', graph) as number[]));
+    expect(await native.invoke?.('parse-json', file)).toMatchObject({ ivars: { '@test_battlers': { items: [{ __class: 'RPG::System::TestBattler', ivars: { '@actor_id': 1, '@level': 12, '@equips': { items: [1,2,0,0,0] } } }, { ivars: { '@actor_id': 2, '@level': 8 } }] } } });
+  });
+
   it('creates imports saves reopens and exports native graphs without a session source dependency', async () => {
     const root = join(temporary, 'new');
     const project = await scaffoldRmva(root);
@@ -94,16 +126,22 @@ describe('RMVA workflow with real native serialization and filesystem', () => {
     expect([...before.subarray(0, 2)]).toEqual([4, 8]);
     const map = project.maps['1'];
     map.layers[0].data[0][0] = 100001;
+    map.layers[3].data[0][0] = (63 << 8) | 5;
+    map.formatData = { ...map.formatData, rmvaProperties: { ...readRmvaMapPropertiesFromGraph((await readRmvaState(root)).state.graphs['Map001.rvdata2']), displayName: 'Native region', scrollType: 3, disableDashing: true, encounterStep: 12, encounters: [{ troopId: 1, weight: 20, regionSet: [63], sourceIndex: -1 }], parallaxName: 'Sky', parallaxLoopX: true, parallaxSx: -2 } };
     map.events['new-event'] = { eventId: 'new-event', x: 2, y: 3, triggerType: 'Action' };
+    Object.assign(map.events['new-event'], { nativeEventId: 4 });
     project.maps['folder/map_001'] = { ...JSON.parse(JSON.stringify(map)), formatData: undefined, events: {} };
-    const definition = commandListToEventDefinition('new-event', 'Native event', []);
+    const definition = commandListToEventDefinition('new-event', 'Native event', [{ code: 203, indent: 0, parameters: [4, 0, 1, 2, 0] }, { code: 0, indent: 0, parameters: [] }]);
     const context: ProjectSaveContext = { project, databaseEntries: await entries(join(root, 'data', 'database')), eventEntries: [...await entries(join(root, 'data', 'events')), { path: join(root, 'data', 'events', 'new-event.event.json'), contents: JSON.stringify(definition) }] };
     const plan = await collectRmvaSaveFiles(context);
     for (const file of plan) await native.write?.(file.path, file.contents);
     const parsed = await native.invoke?.('parse-json', join(root, 'RMProject', 'Data', 'Map001.rvdata2')) as Record<string, unknown>;
     const imported = importRmvaMapGraph('Map001.rvdata2', parsed);
     expect(imported.imported.layers[0].data[0][0]).toBe(100001);
-    expect(imported.imported.events[0]).toMatchObject({ eventId: '1', x: 2, y: 3 });
+    expect(imported.imported.layers[3].data[0][0]).toBe((63 << 8) | 5);
+    expect(readRmvaMapPropertiesFromGraph(parsed)).toMatchObject({ displayName: 'Native region', scrollType: 3, disableDashing: true, encounterStep: 12, encounters: [{ troopId: 1, weight: 20, regionSet: [63] }], parallaxName: 'Sky', parallaxLoopX: true, parallaxSx: -2 });
+    expect(imported.imported.events[0]).toMatchObject({ eventId: '4', x: 2, y: 3 });
+    expect(imported.eventPages[0][0]).toMatchObject({ code: 203, parameters: [4, 0, 1, 2, 0] });
     const reopened = await prepareRmvaProject({ ...context, project: JSON.parse(JSON.stringify(project)) });
     expect(reopened.maps.map((entry) => entry.fileName)).toEqual(['Map001.rvdata2', 'Map002.rvdata2']);
     map.events['new-event'].triggerType = 'Auto';

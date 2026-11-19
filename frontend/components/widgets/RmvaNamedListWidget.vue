@@ -74,10 +74,12 @@ const handleRemove = (index: number): void => {
       >
       <button
         class="rmva-named-list-widget__button"
+        :aria-label="$t('common.remove')"
+        :title="$t('common.remove')"
         type="button"
         @click="handleRemove(entry.index)"
       >
-        Remove
+        ×
       </button>
     </div>
     <p
@@ -101,7 +103,7 @@ const handleRemove = (index: number): void => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -117,9 +119,9 @@ const handleRemove = (index: number): void => {
   align-items: center;
   justify-content: center;
   min-width: 32px;
-  border-radius: 999px;
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  border-radius: var(--ui-radius, 0px);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 8px;
   font-size: 12px;
   font-weight: 600;
@@ -129,10 +131,10 @@ const handleRemove = (index: number): void => {
 .rmva-named-list-widget__input {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
-  border-radius: 8px;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
@@ -140,15 +142,15 @@ const handleRemove = (index: number): void => {
 }
 
 .rmva-named-list-widget__input:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-named-list-widget__button {
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #21262d;
-  color: #e6edf3;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px 10px;
   font-size: 12px;
   font-weight: 600;
@@ -158,9 +160,9 @@ const handleRemove = (index: number): void => {
 
 .rmva-named-list-widget__button:hover,
 .rmva-named-list-widget__button:focus {
-  border-color: #58a6ff;
-  color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-named-list-widget__button--add {
@@ -169,8 +171,11 @@ const handleRemove = (index: number): void => {
 
 .rmva-named-list-widget__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
+.rmva-named-list-widget__row { position: relative; padding-right: 38px; }
+.rmva-named-list-widget__row > .rmva-named-list-widget__button { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: var(--medot-muted, #8b949e); font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-named-list-widget__row > .rmva-named-list-widget__button:hover, .rmva-named-list-widget__row > .rmva-named-list-widget__button:focus-visible { background: var(--medot-raised, #21262d); color: var(--medot-danger, #f85149); outline: 1px solid var(--medot-danger, #f85149); }
 </style>

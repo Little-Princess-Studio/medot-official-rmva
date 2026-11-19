@@ -27,12 +27,49 @@ import { STRUCTURAL_COALESCERS } from './eventStructural';
 
 /** Forward: a flat RGSS command list → a Vue Flow graph (LAYER A then B). */
 export function commandListToFlow(list: readonly RmvaEventCommand[]): LogicFlow {
-  return buildLogicFlow(parseCommandTree(list), RICH_COALESCERS, STRUCTURAL_COALESCERS);
+  const flow = buildLogicFlow(parseCommandTree(list), RICH_COALESCERS, STRUCTURAL_COALESCERS);
+  const remember = (id: string, handle: string, commands: RmvaEventCommand[]): void => {
+    const node = flow.nodes.find(node => node.id === id);
+    if (!node?.data) return;
+    const previous = node.data.params.__rmvaEnds;
+    node.data.params.__rmvaEnds = { ...(previous && typeof previous === 'object' ? previous : {}), [handle]: commands };
+  };
+  for (const node of [...flow.nodes].reverse()) {
+    const origin = node.data?.params.__rmva;
+    if (!origin || typeof origin !== 'object' || !('code' in origin) || origin.code !== 0) continue;
+    const incoming = flow.edges.find(edge => edge.target === node.id);
+    const outgoing = flow.edges.find(edge => edge.source === node.id);
+    if (!incoming || outgoing) continue;
+    const command = list.find(command => command === origin);
+    if (command) {
+      const ends = node.data?.params.__rmvaEnds;
+      const following = ends && typeof ends === 'object' && 'out' in ends && Array.isArray(ends.out) ? ends.out : [];
+      remember(incoming.source, incoming.sourceHandle ?? 'out', [command, ...following]);
+    }
+    flow.nodes = flow.nodes.filter(candidate => candidate !== node);
+    flow.edges = flow.edges.filter(edge => edge !== incoming);
+  }
+  for (const node of flow.nodes) {
+    const structural = STRUCTURAL_COALESCERS.find(coalescer => coalescer.nodeType === node.type);
+    for (const handle of ['out', ...(structural?.branchHandles ?? [])]) {
+      if (flow.edges.some(edge => edge.source === node.id && edge.sourceHandle === handle)) continue;
+      const ends = node.data?.params.__rmvaEnds;
+      if (!ends || typeof ends !== 'object' || !(handle in ends)) remember(node.id, handle, []);
+    }
+  }
+  return flow;
 }
 
 /** Inverse: a Vue Flow graph → a flat RGSS command list (LAYER B⁻¹ then A⁻¹). */
 export function flowToCommandList(flow: LogicFlow): RmvaEventCommand[] {
-  return flattenCommandTree(flattenLogicFlow(flow, RICH_COALESCERS, STRUCTURAL_COALESCERS));
+  return flowToCommandProjection(flow).commands;
+}
+
+export function flowToCommandProjection(flow: LogicFlow): { commands: RmvaEventCommand[]; nodeCommandIndices: Map<string, number> } {
+  const origins = new Map<string, RmvaEventCommand>();
+  const tree = flattenLogicFlow(flow, RICH_COALESCERS, STRUCTURAL_COALESCERS, (id, command) => origins.set(id, command), true);
+  const commands = flattenCommandTree(tree);
+  return { commands, nodeCommandIndices: new Map([...origins].map(([id, command]) => [id, commands.indexOf(command)])) };
 }
 
 /** Stable event id for a map event page, e.g. `map5-ev12-p1`. */

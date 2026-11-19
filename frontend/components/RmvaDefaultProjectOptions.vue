@@ -363,18 +363,18 @@ onMounted(() => {
 
 <style scoped>
 .rmva-default-project {
-  --rmva-inst-bg-deep: var(--bg-primary, #0d1117);
-  --rmva-inst-bg-raised: var(--bg-tertiary, #21262d);
-  --rmva-inst-bg-hover: var(--bg-hover, #30363d);
-  --rmva-inst-border: var(--border-color, #30363d);
-  --rmva-inst-text-primary: var(--text-primary, #e6edf3);
-  --rmva-inst-text-secondary: var(--text-secondary, #c9d1d9);
-  --rmva-inst-text-muted: var(--text-muted, #8b949e);
-  --rmva-inst-accent: var(--accent-color, #58a6ff);
-  --rmva-inst-selection: rgba(88, 166, 255, 0.28);
-  --rmva-inst-success: var(--success-color, #3fb950);
-  --rmva-inst-error: var(--error-color, #f85149);
-  --rmva-inst-radius-sm: var(--radius-sm, 6px);
+  --rmva-inst-bg-deep: var(--bg-primary, var(--medot-canvas, #0d1117));
+  --rmva-inst-bg-raised: var(--bg-tertiary, var(--medot-raised, #21262d));
+  --rmva-inst-bg-hover: var(--bg-hover, var(--medot-border, #30363d));
+  --rmva-inst-border: var(--border-color, var(--medot-border, #30363d));
+  --rmva-inst-text-primary: var(--text-primary, var(--medot-text-strong, #e6edf3));
+  --rmva-inst-text-secondary: var(--text-secondary, var(--medot-text, #c9d1d9));
+  --rmva-inst-text-muted: var(--text-muted, var(--medot-muted, #8b949e));
+  --rmva-inst-accent: var(--accent-color, var(--medot-accent, #58a6ff));
+  --rmva-inst-selection: rgb(var(--medot-accent-rgb, 88 166 255) / 0.28);
+  --rmva-inst-success: var(--success-color, var(--medot-success, #3fb950));
+  --rmva-inst-error: var(--error-color, var(--medot-danger, #f85149));
+  --rmva-inst-radius-sm: var(--ui-radius, 0px);
   --rmva-inst-space-xs: var(--space-xs, 4px);
   --rmva-inst-space-sm: var(--space-sm, 8px);
   --rmva-inst-space-md: var(--space-md, 12px);

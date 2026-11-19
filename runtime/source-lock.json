@@ -1,0 +1,6 @@
+{
+  "formatVersion": 1,
+  "repository": "https://github.com/yuwenhuisama/RGSS-Godot.git",
+  "relativeRoot": "vendor/rgss-godot",
+  "commit": "95954f5bf9ef413729494e3b2efbbdafdc300a00"
+}

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import { computed, ref, watch } from 'vue';
 import { i18n } from '@core/i18n';
 import type { RmvaEventCommand } from '../eventCommands';
@@ -71,10 +73,10 @@ function apply(): void {
   try {
     for (const field of fields.value) {
       const value = parameters.value[field.index];
-      if (field.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value) || (field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max) || (field.step !== 0.01 && !Number.isInteger(value)))) throw new Error(`${field.label}: invalid value / 数值无效`);
+      if (field.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value) || (field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max) || (field.step !== 0.01 && !Number.isInteger(value)))) throw new Error(`${field.label}: ${localized('Invalid value', '数值无效')}`);
     }
-    if (command.value.code === 102 && (choices.value.length < 1 || choices.value.length > 4 || choices.value.some(choice => !choice.text.trim()))) throw new Error('Choices need 1–4 non-empty entries / 需要1至4个非空选项');
-    if (command.value.code === 102 && typeof parameters.value[1] === 'number' && parameters.value[1] > choices.value.length && parameters.value[1] !== 5) throw new Error('Cancel target must be an existing choice / 取消目标必须是已有选项');
+    if (command.value.code === 102 && (choices.value.length < 1 || choices.value.length > 4 || choices.value.some(choice => !choice.text.trim()))) throw new Error(localized('Choices need 1–4 non-empty entries', '需要1至4个非空选项'));
+    if (command.value.code === 102 && typeof parameters.value[1] === 'number' && parameters.value[1] > choices.value.length && parameters.value[1] !== 5) throw new Error(localized('Cancel target must be an existing choice', '取消目标必须是已有选项'));
     const parametersChanged = JSON.stringify(initialParameters) !== JSON.stringify(parameters.value);
     if (!props.inserting && !parametersChanged && initialMultiline === multiline.value && initialChoices === JSON.stringify(choices.value) && initialGoods === JSON.stringify(goods.value)) { emit('cancel'); return; }
     const next = parameters.value.map((value, index) => JSON.stringify(value) === JSON.stringify(initialParameters[index]) ? command.value.parameters[index] : value);
@@ -94,6 +96,7 @@ function moveChoice(index: number, direction: number): void { const next = [...c
       v-for="field in fields"
       :key="`${field.index}-${field.kind}`"
       :field="field"
+      :ruby="[355, 655].includes(command.code) && field.index === 0"
       :model-value="parameters[field.index]"
       :parameters="parameters"
       :labels="labels"
@@ -131,7 +134,7 @@ function moveChoice(index: number, direction: number): void { const next = [...c
       >
         <input
           v-model="choice.text"
-          :aria-label="`Choice / 选项 ${choiceIndex + 1}`"
+          :aria-label="`${localized('Choice', '选项')} ${choiceIndex + 1}`"
         >
         <button
           type="button"
@@ -193,11 +196,11 @@ function moveChoice(index: number, direction: number): void { const next = [...c
 </template>
 
 <style scoped>
-.command-editor { display: flex; flex-direction: column; gap: 12px; padding: 16px; margin: 12px; border: 1px solid #30363d; background: #161b22; border-radius: 4px; flex: none; }
+.command-editor { display: flex; flex-direction: column; gap: 12px; padding: 16px; margin: 12px; border: 1px solid var(--medot-border, #30363d); background: var(--medot-surface, #161b22); border-radius: var(--ui-radius, 0px); flex: none; }
 .command-editor__choice, .command-editor__actions { display: flex; gap: 8px; }
 .command-editor__choices { display: flex; flex-direction: column; gap: 8px; }
-input, textarea, button { min-height: 30px; padding: 5px 8px; background: #0d1117; color: #e6edf3; border: 1px solid #484f58; border-radius: 3px; font: inherit; }
+input, textarea, button { min-height: 30px; padding: 5px 8px; background: var(--medot-canvas, #0d1117); color: var(--medot-text-strong, #e6edf3); border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); font: inherit; }
 input, textarea { width: 100%; box-sizing: border-box; }
 button:disabled { opacity: 0.4; }
-:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
 </style>

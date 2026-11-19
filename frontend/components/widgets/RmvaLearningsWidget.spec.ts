@@ -76,7 +76,7 @@ describe('RmvaLearningsWidget', () => {
 
   it('removes a learning row', async () => {
     const { root, emitted } = mountWidget([{ level: 5, skillId: 3 }, { level: 8, skillId: 1 }]);
-    const removeButton = Array.from(root.querySelectorAll('button')).find((button) => button.textContent?.includes('Remove'));
+    const removeButton = root.querySelector<HTMLButtonElement>('.rmva-learnings-widget__button--danger');
 
     removeButton?.click();
     await nextTick();

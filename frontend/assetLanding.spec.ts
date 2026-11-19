@@ -18,7 +18,7 @@ const confMocks = vi.hoisted(() => ({ readRmConfMock: vi.fn() }));
 vi.mock('./readRmConf', () => ({ readRmConf: confMocks.readRmConfMock }));
 
 import { planRmvaLanding, rmvaAssetLandingProvider } from './assetLanding';
-import { LandingRejectedError } from './landingCommit';
+import { LandingRejectedError } from '@core/assetLanding/commit';
 import type { AssetLandingAsset } from '@core/plugins/types';
 
 const context = { projectPath: '/game', templateId: 'rmva' };

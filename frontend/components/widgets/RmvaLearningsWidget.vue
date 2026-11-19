@@ -122,9 +122,11 @@ const updateNote = (index: number, event: Event): void => {
       <button
         type="button"
         class="rmva-learnings-widget__button rmva-learnings-widget__button--danger"
+        :aria-label="$t('common.remove')"
+        :title="$t('common.remove')"
         @click="removeRow(index)"
       >
-        Remove
+        ×
       </button>
     </div>
     <p
@@ -152,18 +154,18 @@ const updateNote = (index: number, event: Event): void => {
   --rmva-learnings-font-xs: 11px;
   --rmva-learnings-font-sm: 12px;
   --rmva-learnings-font-md: 13px;
-  --rmva-learnings-radius-md: 8px;
-  --rmva-learnings-radius-pill: 999px;
-  --rmva-learnings-bg-control: #0d1117;
-  --rmva-learnings-bg-row: #161b22;
-  --rmva-learnings-bg-button: #21262d;
-  --rmva-learnings-border: #30363d;
-  --rmva-learnings-text: #e6edf3;
-  --rmva-learnings-muted: #8b949e;
-  --rmva-learnings-accent: #58a6ff;
-  --rmva-learnings-accent-soft: rgba(88, 166, 255, 0.12);
-  --rmva-learnings-focus-ring: rgba(88, 166, 255, 0.18);
-  --rmva-learnings-danger: #f85149;
+  --rmva-learnings-radius-md: var(--ui-radius, 0px);
+  --rmva-learnings-radius-pill: var(--ui-radius, 0px);
+  --rmva-learnings-bg-control: var(--medot-canvas, #0d1117);
+  --rmva-learnings-bg-row: var(--medot-surface, #161b22);
+  --rmva-learnings-bg-button: var(--medot-raised, #21262d);
+  --rmva-learnings-border: var(--medot-border, #30363d);
+  --rmva-learnings-text: var(--medot-text-strong, #e6edf3);
+  --rmva-learnings-muted: var(--medot-muted, #8b949e);
+  --rmva-learnings-accent: var(--medot-accent, #58a6ff);
+  --rmva-learnings-accent-soft: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  --rmva-learnings-focus-ring: rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
+  --rmva-learnings-danger: var(--medot-danger, #f85149);
   display: flex;
   flex-direction: column;
   gap: var(--rmva-learnings-space-md);
@@ -173,7 +175,7 @@ const updateNote = (index: number, event: Event): void => {
 
 .rmva-learnings-widget__row {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(72px, 88px) minmax(150px, 1fr) minmax(120px, 1fr) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: var(--rmva-learnings-space-lg);
   border: 1px solid var(--rmva-learnings-border);
@@ -183,6 +185,8 @@ const updateNote = (index: number, event: Event): void => {
 }
 
 .rmva-learnings-widget__summary {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -277,7 +281,7 @@ const updateNote = (index: number, event: Event): void => {
   font-style: italic;
 }
 
-@media (max-width: 760px) {
+@container database-field (max-width: 420px) {
   .rmva-learnings-widget__row {
     grid-template-columns: 1fr;
   }
@@ -286,4 +290,7 @@ const updateNote = (index: number, event: Event): void => {
     justify-self: flex-start;
   }
 }
+.rmva-learnings-widget__row { position: relative; padding-right: 38px; }
+.rmva-learnings-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: var(--medot-muted, #8b949e); font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-learnings-widget__button--danger:hover, .rmva-learnings-widget__button--danger:focus-visible { background: var(--medot-raised, #21262d); color: var(--medot-danger, #f85149); outline: 1px solid var(--medot-danger, #f85149); }
 </style>

@@ -186,4 +186,15 @@ describe('exportRmvaMap', () => {
     expect(originalItems[0]).toBe(100);
     expect(exportedItems[0]).toBe(999);
   });
+  it('round-trips region IDs in the fourth plane without losing shadow or reserved bits', async () => {
+    const source = goldenMapGraph();
+    const imported = importRmvaMap(source);
+    const shadow = imported.layers.find(layer => layer.name === 'shadow');
+    if (!shadow) throw new Error('Missing fourth plane');
+    shadow.data[1][2] = (63 << 8) | 0x40 | 5;
+    await exportRmvaMap(imported, '001', 'Data/Map001.rvdata2', 'Data');
+    const exported = capturedDumpGraph();
+    expect(graphTableItems(exported)[3 * 16 + 1 * 4 + 2]).toBe((63 << 8) | 0x40 | 5);
+    expect(importRmvaMap(exported).layers[3].data[1][2]).toBe((63 << 8) | 0x40 | 5);
+  });
 });

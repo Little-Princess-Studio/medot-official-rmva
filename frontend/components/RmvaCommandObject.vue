@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import { computed, ref, watch } from 'vue';
 import type { CommandField } from '../database/commandEditing/types';
 import RmvaCommandResource from './RmvaCommandResource.vue';
@@ -10,7 +12,7 @@ const draft = ref<unknown>(null);
 function open(): void { draft.value=JSON.parse(JSON.stringify(props.modelValue));dialog.value?.showModal(); }
 function apply(): void { emit('update:modelValue',draft.value);dialog.value?.close(); }
 function stopAudio(): void { for(const player of dialog.value?.querySelectorAll('audio') ?? [])player.pause(); }
-const presets = [{name:'Normal / 正常',values:[0,0,0,0]},{name:'Night / 夜晚',values:[-68,-68,0,68]},{name:'Sepia / 黄昏',values:[34,-34,-68,68]},{name:'Monochrome / 黑白',values:[0,0,0,255]}];
+const presets = computed(() => [{name:localized('Normal', '正常'),values:[0,0,0,0]},{name:localized('Night', '夜晚'),values:[-68,-68,0,68]},{name:localized('Sepia', '黄昏'),values:[34,-34,-68,68]},{name:localized('Monochrome', '黑白'),values:[0,0,0,255]}]);
 function preset(values: number[]): void {
   const channels = ['red','green','blue','gray'];
   const ivars = typeof object.value.ivars === 'object' && object.value.ivars !== null;
@@ -35,10 +37,10 @@ const audio = computed<Record<string, unknown>>(() => {
   return ivars && typeof ivars === 'object' ? Object.fromEntries(Object.entries(ivars)) : object.value;
 });
 const channelValue = (key: string): number => Number(audio.value[`@${key}`] ?? audio.value[key] ?? (key === 'alpha' ? 255 : 0));
-const channelName = (key: string): string => ({ red: 'Red / 红', green: 'Green / 绿', blue: 'Blue / 蓝', gray: 'Gray / 灰度', alpha: 'Opacity / 不透明度' }[key] ?? key);
+const channelName = (key: string): string => ({ red: localized('Red', '红'), green: localized('Green', '绿'), blue: localized('Blue', '蓝'), gray: localized('Gray', '灰度'), alpha: localized('Opacity', '不透明度') }[key] ?? key);
 const channels = computed(() => props.kind === 'tone' ? ['red', 'green', 'blue', 'gray'] : ['red', 'green', 'blue', 'alpha']);
 const swatch = computed(() => `rgba(${channelValue('red')},${channelValue('green')},${channelValue('blue')},${props.kind === 'color' ? channelValue('alpha') / 255 : 1})`);
-const resource = computed<Extract<CommandField, { kind: 'resource' }>>(() => ({ kind: 'resource', index: 0, label: 'Audio / 音频', directory: props.directory ?? 'Audio/SE', preview: 'audio' }));
+const resource = computed<Extract<CommandField, { kind: 'resource' }>>(() => ({ kind: 'resource', index: 0, label: localized('Audio', '音频'), directory: props.directory ?? 'Audio/SE', preview: 'audio' }));
 function set(key: string, value: unknown): void {
   if (typeof object.value.ivars === 'object' && object.value.ivars !== null || props.kind === 'audio') {
     const graph = typeof object.value.ivars === 'object' && object.value.ivars !== null;
@@ -60,7 +62,7 @@ function channel(event: Event, key: string): void {
         @click="open"
       >
         <template v-if="kind==='audio'">
-          {{ audio['@name'] ?? audio.name ?? 'None / 无' }} · {{ audio['@volume'] ?? audio.volume ?? 100 }}% · {{ audio['@pitch'] ?? audio.pitch ?? 100 }}%
+          {{ audio['@name'] ?? audio.name ?? localized('None', '无') }} · {{ audio['@volume'] ?? audio.volume ?? 100 }}% · {{ audio['@pitch'] ?? audio.pitch ?? 100 }}%
         </template>
         <template v-else>
           <span
@@ -68,20 +70,20 @@ function channel(event: Event, key: string): void {
             :style="{background:swatch}"
           />{{ channels.map(key=>channelValue(key)).join(', ') }}
         </template>
-        · Edit / 编辑
+        · {{ localized('Edit', '编辑') }}
       </button>
       <dialog
         ref="dialog"
         class="object-dialog"
-        :aria-label="kind==='audio'?'Audio / 音频':'Color and tone / 色调效果'"
+        :aria-label="kind==='audio'?localized('Audio', '音频'):localized('Color and tone', '色调效果')"
         @close="stopAudio"
       >
         <header>
-          <strong>{{ kind==='audio'?'Audio / 音频':'Color and tone / 色调效果' }}</strong><button
+          <strong>{{ kind==='audio'?localized('Audio', '音频'):localized('Color and tone', '色调效果') }}</strong><button
             type="button"
             @click="dialog?.close()"
           >
-            Close / 关闭
+            {{ localized('Close', '关闭') }}
           </button>
         </header>
         <div class="object-dialog__body">
@@ -98,12 +100,12 @@ function channel(event: Event, key: string): void {
             type="button"
             @click="dialog?.close()"
           >
-            Cancel / 取消
+            {{ localized('Cancel', '取消') }}
           </button><button
             type="button"
             @click="apply"
           >
-            Apply / 确定
+            {{ localized('Apply', '确定') }}
           </button>
         </footer>
       </dialog>
@@ -112,7 +114,6 @@ function channel(event: Event, key: string): void {
       <RmvaCommandResource
         :field="resource"
         :model-value="audio['@name'] ?? audio.name"
-        inline
         :volume="Number(audio['@volume'] ?? audio.volume ?? 100)"
         :pitch="Number(audio['@pitch'] ?? audio.pitch ?? 100)"
         @update:model-value="set('name', $event)"
@@ -121,7 +122,7 @@ function channel(event: Event, key: string): void {
         v-for="key in ['volume', 'pitch']"
         :key="key"
       >
-        {{ key === 'volume' ? 'Volume / 音量' : 'Pitch / 音调' }}
+        {{ key === 'volume' ? localized('Volume', '音量') : localized('Pitch', '音调') }}
         <input
           type="range"
           :min="key === 'volume' ? 0 : 50"
@@ -138,9 +139,9 @@ function channel(event: Event, key: string): void {
         width="640"
         height="240"
         class="effect-preview"
-        aria-label="Effect preview / 效果预览"
+        :aria-label="localized('Effect preview', '效果预览')"
       />
-      <span>Preview sample / 示例效果预览</span>
+      <span>{{ localized('Preview sample', '示例效果预览') }}</span>
       <nav v-if="kind==='tone'">
         <button
           v-for="entry in presets"
@@ -156,7 +157,7 @@ function channel(event: Event, key: string): void {
           type="button"
           @click="white"
         >
-          White / 白色
+          {{ localized('White', '白色') }}
         </button>
       </nav>
       <span
@@ -191,17 +192,17 @@ function channel(event: Event, key: string): void {
 .command-object { display: flex; flex-direction: column; gap: 8px; }
 .object-trigger { display:flex;align-items:center;gap:12px;flex-wrap:wrap; }
 .object-trigger .command-object__swatch { width:48px; }
-.object-dialog { width:min(900px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;background:#161b22;color:#e6edf3;border:1px solid #484f58;border-radius:8px; }
+.object-dialog { width:min(900px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;background:var(--medot-surface, #161b22);color:var(--medot-text-strong, #e6edf3);border:1px solid var(--medot-border-strong, #484f58);border-radius: var(--ui-radius, 0px); }
 .object-dialog[open] { display:flex;flex-direction:column; }
 .object-dialog::backdrop { background:rgba(0,0,0,.7); }
 header,footer { display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;flex:none; }
 footer { justify-content:flex-end; }
 .object-dialog__body { padding:16px;min-height:0;overflow:auto; }
-button { padding:8px 12px;font:inherit;background:#0d1117;color:#e6edf3;border:1px solid #484f58;border-radius:4px;cursor:pointer; }
+button { padding:8px 12px;font:inherit;background:var(--medot-canvas, #0d1117);color:var(--medot-text-strong, #e6edf3);border:1px solid var(--medot-border-strong, #484f58);border-radius: var(--ui-radius, 0px);cursor:pointer; }
 nav { display:flex;flex-wrap:wrap;gap:8px; }
-.effect-preview { width:100%;height:auto;border-radius:6px; }
+.effect-preview { width:100%;height:auto;border-radius: var(--ui-radius, 0px); }
 label { display: flex; align-items: center; gap: 8px; }
-input[type='number'] { width: 70px; color: #e6edf3; background: #0d1117; border: 1px solid #484f58; padding: 5px; }
-input[type='range'] { flex: 1; accent-color: #58a6ff; }
-.command-object__swatch { height: 28px; border: 1px solid #484f58; }
+input[type='number'] { width: 70px; color: var(--medot-text-strong, #e6edf3); background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border-strong, #484f58); padding: 5px; }
+input[type='range'] { flex: 1; accent-color: var(--medot-accent, #58a6ff); }
+.command-object__swatch { height: 28px; border: 1px solid var(--medot-border-strong, #484f58); }
 </style>

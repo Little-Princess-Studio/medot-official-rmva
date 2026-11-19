@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import { ref, watch } from 'vue';
 import { useRmvaSheets } from '../useRmvaSheets';
 import { drawRmvaTile } from '../rmvaAutotile';
@@ -30,14 +32,14 @@ function select(event: MouseEvent): void { const bounds=canvas.value?.getBoundin
     </nav>
     <canvas
       ref="canvas"
-      aria-label="Select event tile / 选择事件图块"
+      :aria-label="localized('Select event tile', '选择事件图块')"
       @click="select"
     />
   </div>
 </template>
 <style scoped>
 nav { display:flex;gap:4px;margin-bottom:8px; }
-button { padding:5px 12px;background:#0d1117;color:#e6edf3;border:1px solid #484f58;cursor:pointer; }
-button[aria-pressed='true'] { border-color:#58a6ff; }
-canvas { width:100%;height:auto;image-rendering:pixelated;background:#0d1117;cursor:crosshair; }
+button { padding:5px 12px;background:var(--medot-canvas, #0d1117);color:var(--medot-text-strong, #e6edf3);border:1px solid var(--medot-border-strong, #484f58);cursor:pointer; }
+button[aria-pressed='true'] { border-color:var(--medot-accent, #58a6ff); }
+canvas { width:100%;height:auto;image-rendering:pixelated;background:var(--medot-canvas, #0d1117);cursor:crosshair; }
 </style>

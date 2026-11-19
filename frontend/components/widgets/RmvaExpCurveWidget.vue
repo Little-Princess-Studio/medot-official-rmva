@@ -93,6 +93,25 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
     class="rmva-exp-curve"
     :data-field="field.name"
   >
+    <figure
+      class="rmva-exp-curve__graph"
+      data-growth-preview
+    >
+      <svg
+        :viewBox="`0 0 ${GRAPH_W} ${GRAPH_H}`"
+        class="rmva-exp-curve__svg"
+        role="img"
+        :aria-label="$t('schemaWidgets.animation.expCurveTitle')"
+      >
+        <polyline
+          :points="curvePoints"
+          fill="none"
+          stroke="#58a6ff"
+          stroke-width="2"
+        />
+      </svg>
+      <figcaption>{{ $t('schemaWidgets.animation.expCurveTitle') }} · Lv1–99</figcaption>
+    </figure>
     <div class="rmva-exp-curve__summary">
       <span
         v-for="pf in PARAM_FIELDS"
@@ -209,7 +228,7 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 
 <style scoped>
 .rmva-exp-curve {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -223,19 +242,19 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 .rmva-exp-curve__chip {
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  border-radius: var(--ui-radius, 0px);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 10px;
   font-size: 12px;
   font-weight: 600;
 }
 
 .rmva-exp-curve__edit {
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #21262d;
-  color: #58a6ff;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-accent, #58a6ff);
   padding: 6px 12px;
   font: inherit;
   font-weight: 700;
@@ -245,8 +264,8 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 
 .rmva-exp-curve__edit:hover,
 .rmva-exp-curve__edit:focus-visible {
-  border-color: #58a6ff;
-  background: #2d333b;
+  border-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-hover-alt, #2d333b);
   outline: none;
 }
 
@@ -267,10 +286,10 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
   flex-direction: column;
   width: min(600px, 92vw);
   max-height: 88vh;
-  border: 1px solid #30363d;
-  border-radius: 12px;
-  background: #0d1117;
-  box-shadow: 0 24px 72px rgba(1, 4, 9, 0.7);
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-canvas, #0d1117);
+  box-shadow: none;
   padding: 16px;
   gap: 14px;
 }
@@ -294,10 +313,10 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
   justify-content: center;
   width: 30px;
   height: 30px;
-  border: 1px solid #30363d;
-  border-radius: 999px;
-  background: #21262d;
-  color: #e6edf3;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
@@ -306,8 +325,8 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 
 .rmva-exp-curve__close:hover,
 .rmva-exp-curve__close:focus-visible {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-exp-curve__params {
@@ -319,7 +338,7 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 .rmva-exp-curve__field {
   display: grid;
   gap: 5px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
@@ -327,10 +346,10 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 .schema-widget__control {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
-  border-radius: 8px;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
@@ -338,15 +357,15 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 }
 
 .schema-widget__control:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-exp-curve__graph {
   margin: 0;
-  border: 1px solid #30363d;
-  border-radius: 10px;
-  background: #161b22;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
   padding: 10px;
 }
 
@@ -358,7 +377,7 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 
 .rmva-exp-curve__graph-caption {
   margin-top: 6px;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
 }
 
@@ -366,8 +385,8 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
   flex: 1;
   min-height: 0;
   overflow: auto;
-  border: 1px solid #30363d;
-  border-radius: 10px;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
 }
 
 .rmva-exp-curve__table {
@@ -380,7 +399,7 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 .rmva-exp-curve__table td {
   padding: 6px 12px;
   text-align: right;
-  border-bottom: 1px solid #21262d;
+  border-bottom: 1px solid var(--medot-raised, #21262d);
 }
 
 .rmva-exp-curve__table th:first-child,
@@ -391,12 +410,12 @@ const formatExp = (value: number): string => value.toLocaleString('en-US');
 .rmva-exp-curve__table thead th {
   position: sticky;
   top: 0;
-  background: #21262d;
-  color: #8b949e;
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-muted, #8b949e);
   font-weight: 700;
 }
 
 .rmva-exp-curve__table tbody tr:hover {
-  background: rgba(88, 166, 255, 0.08);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.08);
 }
 </style>

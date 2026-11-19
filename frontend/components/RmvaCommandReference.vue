@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useDatabaseStore } from '@core/store/useDatabaseStore';
 import { useProjectStore } from '@core/store/useProjectStore';
 import { i18n } from '@core/i18n';
 import type { CommandOption } from '../database/commandEditing/types';
+import { readRmvaState } from '../projectWorkflow';
+import { resolveEventIdentities, type RmvaEventIdentityState } from '../eventIdentity';
 import RmvaCommandMapPreview from './RmvaCommandMapPreview.vue';
 
 const props = defineProps<{ source: string; modelValue: unknown; specials?: readonly CommandOption[]; labels?: readonly string[]; troopId?: number }>();
@@ -23,6 +25,25 @@ const mapDialogOpen = ref(false);
 const eventDialogOpen = ref(false);
 const draftMap = ref<number | undefined>(undefined);
 const draftEvent = ref<number | undefined>(undefined);
+const eventIdState = ref<RmvaEventIdentityState>({ eventIds: {}, mapIds: {} });
+let eventIdentityGeneration = 0;
+
+async function loadEventIdentities(): Promise<void> {
+  const path = project.project.projectPath;
+  if (!path) { eventIdState.value = { eventIds: {}, mapIds: {} }; return; }
+  const generation = ++eventIdentityGeneration;
+  try {
+    const { state } = await readRmvaState(path);
+    if (generation === eventIdentityGeneration) eventIdState.value = { eventIds: state.eventIds, mapIds: state.mapIds };
+  } catch (cause: unknown) {
+    if (generation !== eventIdentityGeneration) return;
+    eventIdState.value = { eventIds: {}, mapIds: {} };
+    console.error('[RmvaCommandReference] Native event identities:', cause);
+  }
+}
+watch(() => [project.project.projectPath, project.currentMapId, props.source], () => {
+  if (props.source === 'events') void loadEventIdentities();
+}, { immediate: true });
 
 const isMapSource = computed(() => props.source === 'maps');
 const isEventSource = computed(() => props.source === 'events');
@@ -54,8 +75,10 @@ interface MapTreeEntry {
   readonly open: boolean;
 }
 interface EventRow {
+  readonly key: string;
   readonly value: number;
   readonly label: string;
+  readonly created: boolean;
 }
 
 function hasParentCycle(row: MapRow, byKey: ReadonlyMap<string, MapRow>): boolean {
@@ -134,17 +157,19 @@ const draftMapLabel = computed(() => {
 });
 
 const eventRows = computed<EventRow[]>(() => {
-  const events = project.project.maps[project.currentMapId]?.events;
+  const map = project.project.maps[project.currentMapId];
+  const events = map?.events;
   if (!events || typeof events !== 'object') return [];
   const specialValues = new Set((props.specials ?? [])
     .map(option => numericValue(option.value))
     .filter((value): value is number => value !== undefined));
-  return Object.entries(events).flatMap(([id, event]) => {
-    const value = Number(id);
-    if (!Number.isFinite(value) || specialValues.has(value) || !event || typeof event !== 'object') return [];
-    const name = 'name' in event ? String(event.name) : text('Event', '事件');
-    return [{ value, label: `${name} [${id}] · (${Number(event.x)}, ${Number(event.y)})` }];
-  }).sort((a, b) => a.value - b.value);
+  return resolveEventIdentities(eventIdState.value, project.currentMapId, map?.formatData?.rmvaMapId, events)
+    .filter(row => !specialValues.has(row.eventId))
+    .map(row => {
+      const name = row.name ?? text('Event', '事件');
+      const editorKey = row.imported ? '' : ` · ${row.key}`;
+      return { key: row.key, value: row.eventId, label: `${name}${editorKey} [${row.eventId}] · (${row.x}, ${row.y})`, created: !row.imported };
+    });
 });
 const visibleEventRows = computed(() => {
   const query = eventSearch.value.trim().toLowerCase();
@@ -177,13 +202,14 @@ const draftEventLabel = computed(() => {
   const row = eventRows.value.find(entry => entry.value === value);
   return row ? row.label : `${text('Missing', '未找到')} [${value}]`;
 });
+const draftEventKey = computed(() => eventRows.value.find(row => row.value === draftEvent.value)?.key ?? null);
 
 const options = computed<CommandOption[]>(() => {
   if (isMapSource.value || isEventSource.value) return [];
   const special = [...(props.specials ?? [])];
   let rows: CommandOption[] = [];
   if (props.source === 'labels') rows = [...new Set(props.labels ?? [])].map(label => ({ value: label, label }));
-  else if (props.source === 'pictures') rows = Array.from({ length: 100 }, (_, index) => ({ value: index + 1, label: `Picture / 图片 ${index + 1}` }));
+  else if (props.source === 'pictures') rows = Array.from({ length: 100 }, (_, index) => ({ value: index + 1, label: `${text('Picture', '图片')} ${index + 1}` }));
   else if (props.source === 'switches' || props.source === 'variables') {
     const names = database.getRow('system', '1')?.[props.source];
     if (Array.isArray(names)) rows = names.map((name, index) => ({ value: index + 1, label: `${String(name || '(unnamed)')} [${index + 1}]` }));
@@ -196,13 +222,13 @@ const options = computed<CommandOption[]>(() => {
       const enemy = database.getRow('enemies', String(id));
       return [{ value: index, label: `${String(enemy?.name ?? 'Enemy')} [${index + 1}]` }];
     });
-    else rows = Array.from({ length: 8 }, (_, index) => ({ value: index, label: `Enemy slot / 敌人位置 ${index + 1}` }));
+    else rows = Array.from({ length: 8 }, (_, index) => ({ value: index, label: `${text('Enemy slot', '敌人位置')} ${index + 1}` }));
   } else rows = Object.entries(database.database[props.source] ?? {}).flatMap(([id, row]) => {
     if (!row || typeof row !== 'object' || Array.isArray(row)) return [];
     return [{ value: Number(id), label: `${String('name' in row ? row.name : id)} [${id}]` }];
   });
   const all = [...special, ...rows.filter(row => !special.some(option => option.value === row.value))];
-  if (props.modelValue !== undefined && !all.some(option => option.value === props.modelValue)) all.unshift({ value: typeof props.modelValue === 'string' ? props.modelValue : Number(props.modelValue), label: `Missing / 未找到 [${String(props.modelValue)}]` });
+  if (props.modelValue !== undefined && !all.some(option => option.value === props.modelValue)) all.unshift({ value: typeof props.modelValue === 'string' ? props.modelValue : Number(props.modelValue), label: `${text('Missing', '未找到')} [${String(props.modelValue)}]` });
   return all;
 });
 const filtered = computed(() => options.value.filter(option => option.value === props.modelValue || option.label.toLowerCase().includes(search.value.toLowerCase())));
@@ -246,6 +272,7 @@ async function openEventDialog(): Promise<void> {
   draftEvent.value = numericValue(props.modelValue);
   eventSearch.value = '';
   eventDialogOpen.value = true;
+  void loadEventIdentities();
   await nextTick();
   showDialog(eventDialog.value);
 }
@@ -270,8 +297,8 @@ function selectSpecial(value: CommandOption['value']): void {
   if (numeric !== undefined) draftEvent.value = numeric;
 }
 function selectEventMarker(eventId: string): void {
-  const numeric = numericValue(eventId);
-  if (numeric !== undefined) draftEvent.value = numeric;
+  const row = eventRows.value.find(candidate => candidate.key === eventId);
+  if (row) draftEvent.value = row.value;
 }
 </script>
 
@@ -303,8 +330,8 @@ function selectEventMarker(eventId: string): void {
       <input
         v-model="search"
         type="search"
-        aria-label="Search / 搜索"
-        placeholder="Search / 搜索"
+        :aria-label="text('Search', '搜索')"
+        :placeholder="text('Search', '搜索')"
       >
       <select
         :value="String(modelValue ?? '')"
@@ -476,7 +503,7 @@ function selectEventMarker(eventId: string): void {
             </button>
             <button
               v-for="row in visibleEventRows"
-              :key="`event-${row.value}`"
+              :key="`event-${row.key}`"
               type="button"
               class="event-list__row"
               :class="{ 'event-list__row--selected': draftEvent === row.value }"
@@ -484,6 +511,10 @@ function selectEventMarker(eventId: string): void {
               @click="draftEvent = row.value"
             >
               <span class="event-list__name">{{ row.label }}</span>
+              <span
+                v-if="row.created"
+                class="event-list__meta"
+              >{{ text('New', '新建') }}</span>
             </button>
             <div
               v-if="missingEventValue !== undefined"
@@ -503,7 +534,7 @@ function selectEventMarker(eventId: string): void {
           <RmvaCommandMapPreview
             :map-key="project.currentMapId"
             show-events
-            :selected-event-id="draftEvent === undefined ? null : String(draftEvent)"
+            :selected-event-id="draftEventKey"
             :label="text('Current map events', '当前地图事件')"
             @select-event="selectEventMarker"
           />
@@ -534,45 +565,45 @@ function selectEventMarker(eventId: string): void {
 .command-reference { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .command-reference input { flex: 1 1 100px; }
 .command-reference select { flex: 2 1 180px; }
-input, select { min-width: 0; min-height: 30px; padding: 5px 8px; background: #0d1117; border: 1px solid #484f58; color: #e6edf3; border-radius: 3px; font: inherit; }
-:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
-.command-reference__selected { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 5px 8px; background: #0d1117; border: 1px solid #484f58; color: #e6edf3; border-radius: 3px; font: inherit; text-align: left; cursor: pointer; }
-.command-reference__selected:hover { border-color: #58a6ff; }
+input, select { min-width: 0; min-height: 30px; padding: 5px 8px; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border-strong, #484f58); color: var(--medot-text-strong, #e6edf3); border-radius: var(--ui-radius, 0px); font: inherit; }
+:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
+.command-reference__selected { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 5px 8px; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border-strong, #484f58); color: var(--medot-text-strong, #e6edf3); border-radius: var(--ui-radius, 0px); font: inherit; text-align: left; cursor: pointer; }
+.command-reference__selected:hover { border-color: var(--medot-accent, #58a6ff); }
 .command-reference__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.command-reference__hint { flex: none; color: #8b949e; font-size: 12px; }
-.reference-dialog { width: min(1100px, calc(100vw - 40px)); height: min(820px, calc(100dvh - 40px)); box-sizing: border-box; padding: 0; background: #161b22; color: #e6edf3; border: 1px solid #484f58; border-radius: 8px; }
+.command-reference__hint { flex: none; color: var(--medot-muted, #8b949e); font-size: 12px; }
+.reference-dialog { width: min(1100px, calc(100vw - 40px)); height: min(820px, calc(100dvh - 40px)); box-sizing: border-box; padding: 0; background: var(--medot-surface, #161b22); color: var(--medot-text-strong, #e6edf3); border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); }
 .reference-dialog[open] { display: flex; flex-direction: column; }
 .reference-dialog::backdrop { background: rgba(0, 0, 0, .7); }
-.reference-dialog__header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #30363d; flex: none; }
+.reference-dialog__header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--medot-border, #30363d); flex: none; }
 .reference-dialog__header strong { overflow-wrap: anywhere; }
-.reference-dialog__header button { min-height: 28px; padding: 4px 10px; background: #0d1117; color: #e6edf3; border: 1px solid #484f58; border-radius: 3px; font: inherit; cursor: pointer; }
+.reference-dialog__header button { min-height: 28px; padding: 4px 10px; background: var(--medot-canvas, #0d1117); color: var(--medot-text-strong, #e6edf3); border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); font: inherit; cursor: pointer; }
 .reference-dialog__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: 16px; padding: 16px; }
 .reference-dialog__list { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .reference-dialog__search { width: 100%; box-sizing: border-box; }
-.map-tree, .event-list { flex: 1; min-height: 0; overflow: auto; border: 1px solid #30363d; border-radius: 4px; background: #0d1117; padding: 4px; }
-.map-tree__row { display: flex; align-items: center; gap: 2px; border-radius: 3px; }
-.map-tree__row--selected { background: rgba(88, 166, 255, .18); box-shadow: inset 0 0 0 1px #58a6ff; }
-.map-tree__toggle { flex: none; width: 22px; height: 22px; padding: 0; background: transparent; border: 0; color: #8b949e; cursor: pointer; font: inherit; line-height: 1; border-radius: 3px; }
-.map-tree__toggle:hover { background: #21262d; color: #e6edf3; }
+.map-tree, .event-list { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--medot-border, #30363d); border-radius: var(--ui-radius, 0px); background: var(--medot-canvas, #0d1117); padding: 4px; }
+.map-tree__row { display: flex; align-items: center; gap: 2px; border-radius: var(--ui-radius, 0px); }
+.map-tree__row--selected { background: rgb(var(--medot-accent-rgb, 88 166 255) / .18); box-shadow: inset 0 0 0 1px var(--medot-accent, #58a6ff); }
+.map-tree__toggle { flex: none; width: 22px; height: 22px; padding: 0; background: transparent; border: 0; color: var(--medot-muted, #8b949e); cursor: pointer; font: inherit; line-height: 1; border-radius: var(--ui-radius, 0px); }
+.map-tree__toggle:hover { background: var(--medot-raised, #21262d); color: var(--medot-text-strong, #e6edf3); }
 .map-tree__toggle--empty { pointer-events: none; }
-.map-tree__select { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; padding: 4px 6px; background: transparent; border: 0; color: #e6edf3; font: inherit; text-align: left; cursor: pointer; border-radius: 3px; }
-.map-tree__select:hover { background: #21262d; }
+.map-tree__select { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; padding: 4px 6px; background: transparent; border: 0; color: var(--medot-text-strong, #e6edf3); font: inherit; text-align: left; cursor: pointer; border-radius: var(--ui-radius, 0px); }
+.map-tree__select:hover { background: var(--medot-raised, #21262d); }
 .map-tree__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.map-tree__id { flex: none; color: #8b949e; font-size: 12px; }
-.event-list__row { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 8px; background: transparent; border: 0; border-radius: 3px; color: #e6edf3; font: inherit; text-align: left; cursor: pointer; }
-.event-list__row:hover { background: #21262d; }
-.event-list__row--selected { background: rgba(88, 166, 255, .18); box-shadow: inset 0 0 0 1px #58a6ff; }
+.map-tree__id { flex: none; color: var(--medot-muted, #8b949e); font-size: 12px; }
+.event-list__row { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 8px; background: transparent; border: 0; border-radius: var(--ui-radius, 0px); color: var(--medot-text-strong, #e6edf3); font: inherit; text-align: left; cursor: pointer; }
+.event-list__row:hover { background: var(--medot-raised, #21262d); }
+.event-list__row--selected { background: rgb(var(--medot-accent-rgb, 88 166 255) / .18); box-shadow: inset 0 0 0 1px var(--medot-accent, #58a6ff); }
 .event-list__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.event-list__meta { flex: none; color: #8b949e; font-size: 12px; }
-.reference-dialog__preview { min-width: 0; min-height: 0; overflow: auto; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 4px; }
-.reference-dialog__footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid #30363d; flex: none; }
-.reference-dialog__summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8b949e; }
-.reference-dialog__footer button { min-height: 30px; padding: 5px 12px; background: #0d1117; color: #e6edf3; border: 1px solid #484f58; border-radius: 3px; font: inherit; cursor: pointer; }
-.reference-dialog__footer button:hover:not(:disabled) { border-color: #58a6ff; }
+.event-list__meta { flex: none; color: var(--medot-muted, #8b949e); font-size: 12px; }
+.reference-dialog__preview { min-width: 0; min-height: 0; overflow: auto; padding: 12px; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border, #30363d); border-radius: var(--ui-radius, 0px); }
+.reference-dialog__footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--medot-border, #30363d); flex: none; }
+.reference-dialog__summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--medot-muted, #8b949e); }
+.reference-dialog__footer button { min-height: 30px; padding: 5px 12px; background: var(--medot-canvas, #0d1117); color: var(--medot-text-strong, #e6edf3); border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); font: inherit; cursor: pointer; }
+.reference-dialog__footer button:hover:not(:disabled) { border-color: var(--medot-accent, #58a6ff); }
 .reference-dialog__footer button:disabled { opacity: .45; cursor: default; }
-.reference-dialog__footer button.reference-dialog__apply { background: #238636; border-color: #2ea043; }
-.reference-dialog__footer button.reference-dialog__apply:hover:not(:disabled) { background: #2ea043; }
-.reference-dialog__empty { margin: 8px; color: #8b949e; }
+.reference-dialog__footer button.reference-dialog__apply { background: var(--medot-success-solid, #238636); border-color: var(--medot-success-hover, #2ea043); }
+.reference-dialog__footer button.reference-dialog__apply:hover:not(:disabled) { background: var(--medot-success-hover, #2ea043); }
+.reference-dialog__empty { margin: 8px; color: var(--medot-muted, #8b949e); }
 @media (max-width: 760px) {
   .reference-dialog__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(160px, 40%) minmax(0, 1fr); }
 }

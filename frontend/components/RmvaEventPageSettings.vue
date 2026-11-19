@@ -209,13 +209,13 @@ const priorityNames = computed(() => chinese.value ? ['在人物下方','与人�
   </aside>
 </template>
 <style scoped>
-.event-page-settings { flex: 0 0 340px; width: 340px; box-sizing: border-box; min-height: 0; overflow: auto; padding: 16px; background: #161b22; color: #e6edf3; border-right: 1px solid #30363d; font-size: 13px; }
-fieldset { border: 0; padding: 0 0 16px; margin: 0 0 16px; border-bottom: 1px solid #30363d; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.event-page-settings { flex: 0 0 340px; width: 340px; box-sizing: border-box; min-height: 0; overflow: auto; padding: 16px; background: var(--medot-surface, #161b22); color: var(--medot-text-strong, #e6edf3); border-right: 1px solid var(--medot-border, #30363d); font-size: 13px; }
+fieldset { border: 0; padding: 0 0 16px; margin: 0 0 16px; border-bottom: 1px solid var(--medot-border, #30363d); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 legend { font-weight: 600; font-size: 15px; padding: 0 0 12px; }
 label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-select, input[type='number'] { flex: 1; min-width: 0; padding: 6px 8px; background: #0d1117; border: 1px solid #484f58; color: #e6edf3; border-radius: 3px; font: inherit; }
-input[type='checkbox'] { accent-color: #58a6ff; }
+select, input[type='number'] { flex: 1; min-width: 0; padding: 6px 8px; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border-strong, #484f58); color: var(--medot-text-strong, #e6edf3); border-radius: var(--ui-radius, 0px); font: inherit; }
+input[type='checkbox'] { accent-color: var(--medot-accent, #58a6ff); }
 .page-condition { display: flex; flex-direction: column; gap: 6px; }
-:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
 @media(max-width:700px) { .event-page-settings { flex-basis: 280px; width: 280px; } }
 </style>

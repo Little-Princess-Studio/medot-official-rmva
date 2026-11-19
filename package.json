@@ -1,12 +1,28 @@
 {
   "name": "@medot/official-rmva",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Official RMVA template frontend and process package for Medot Editor.",
+  "files": [
+    "frontend",
+    "backend/src",
+    "backend/Cargo.toml",
+    "backend/Cargo.lock",
+    "backend/build.rs",
+    "runtime/build-managed-runtime.mjs",
+    "runtime/managed-assemblies.json",
+    "runtime/source-lock.json",
+    "DEVELOPMENT.md",
+    "medot-template.json"
+  ],
   "scripts": {
     "runtime:prepare": "node runtime/build-managed-runtime.mjs",
     "template:prepare": "npm run runtime:prepare",
     "runtime:managed": "npm run runtime:prepare"
+  },
+  "dependencies": {
+    "@medot/asset-workflows": "file:../medot-asset-workflows",
+    "highlight.js": "^11.12.0"
   }
 }

@@ -34,8 +34,9 @@ import type {
   AssetLandingWrite
 } from '@core/plugins/types';
 import { readRmConf } from './readRmConf';
-import { commitLandingFiles, sha256Hex } from './landingCommit';
+import { commitLandingFiles, sha256Hex } from '@core/assetLanding/commit';
 import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
+import { resolveProjectRtpPath } from './rtpResolver';
 import {
   AUDIO_TARGETS,
   GRAPHICS_TARGETS,
@@ -134,7 +135,7 @@ async function lookupRtp(projectPath: string): Promise<RtpLookup> {
   try {
     const conf = await readRmConf(projectPath);
     if (conf === null) return { state: 'absent' };
-    const path = conf.rtpPath.trim();
+    const path = await resolveProjectRtpPath(await resolveRmvaProjectRoot(projectPath), conf.rtpPath);
     if (path === '') return { state: 'absent' };
     return { state: 'found', path: normalizePath(path) };
   } catch (error) {

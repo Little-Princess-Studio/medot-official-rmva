@@ -2,8 +2,10 @@ import manifestJson from './manifest.json';
 import { pluginRegistry } from '@core/plugins/core/PluginRegistry';
 import { registerProjectOpenHook } from '@core/plugins/core/projectHooks';
 import { useProjectStore } from '@core/store/useProjectStore';
-import { normalizePath } from '@core/utils/path';
+import { joinPaths } from '@core/utils/path';
 import { readRmConf } from './readRmConf';
+import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
+import { resolveProjectRtpPath } from './rtpResolver';
 import { createRmvaEditorComponents } from './editorSurfaces';
 import { ensureRmvaDatabaseWidgetsRegistered } from './database/registerRmvaWidgets';
 import { ensureRmvaEventNodesRegistered, rmvaNodeDefinitions } from './nodes/registerRmvaNodes';
@@ -12,8 +14,17 @@ import type { PluginManifest } from '@core/plugins/types';
 import { scaffoldRmva, scaffoldRmvaGodot } from './scaffold';
 import { rmvaAssetLandingProvider } from './assetLanding';
 import { insertWalkingWorkflow } from './templateCanvasWorkflows';
+import { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
+import { insertDesertTownWorkflow } from '@medot/asset-workflows/desert-town';
 import { applyRmvaMapOrganization, readRmvaState, registerRmvaProjectWorkflow } from './projectWorkflow';
 import { importMapInfosGraph } from './mapInfos';
+import { rmvaSchemas } from './schemas/schemas';
+import { registerRmvaAgentTools } from './agentTools';
+
+export function registerRmvaRuntime(): void {
+  registerRmvaProjectWorkflow();
+  registerRmvaAgentTools();
+}
 
 export { importRmvaFiles, importRmvaProject, RMVA_DATABASE_FILES } from './importer';
 export { mapRmvaDatabase, mapRmvaTable, RMVA_TABLE_IDS } from './mapper';
@@ -32,14 +43,22 @@ export { RmvaMapEditor, RmvaMapEventEditor, RmvaCreationOptions, RmvaGodotCreati
 export { scaffoldRmva, scaffoldRmvaGodot };
 export { rmvaAssetLandingProvider } from './assetLanding';
 export { insertWalkingWorkflow } from './templateCanvasWorkflows';
+export { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
+export { insertDesertTownWorkflow };
 export { registerRmvaProjectWorkflow };
 
-export const manifest = manifestJson as PluginManifest;
+export const manifest: PluginManifest = {
+  ...manifestJson as PluginManifest,
+  contributes: {
+    ...(manifestJson as PluginManifest).contributes,
+    schemas: [{ id: 'rmva-database', displayName: 'RMVA Database', icon: 'database', tables: rmvaSchemas }]
+  }
+};
 
 export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
   ensureRmvaDatabaseWidgetsRegistered();
   ensureRmvaEventNodesRegistered('rmva-support');
-  registerRmvaProjectWorkflow();
+  registerRmvaRuntime();
   // RMVA projects reference read-only RTP graphics stored OUTSIDE the project,
   // so resolve that path on open for the tileset/material loaders to scan.
   registerProjectOpenHook('rmva-support', async ({ projectPath, templateId }) => {
@@ -47,11 +66,18 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
       return;
     }
     const rmConf = await readRmConf(projectPath);
-    if (rmConf?.rtpPath) {
-      useProjectStore().setRtpPath(normalizePath(rmConf.rtpPath));
-    }
-    const { state } = await readRmvaState(projectPath);
     const store = useProjectStore();
+    const root = await resolveRmvaProjectRoot(projectPath);
+    store.setRtpPath(await resolveProjectRtpPath(root, rmConf?.rtpPath ?? store.project.rtpPath ?? ''));
+    store.setAssetConfig('materialRoots', [
+      { path: joinPaths(root, 'Graphics'), name: 'Graphics' },
+      { path: joinPaths(root, 'Audio'), name: 'Audio' },
+      ...(store.project.rtpPath ? [
+        { path: joinPaths(store.project.rtpPath, 'Graphics'), name: 'RTP Graphics', readOnly: true },
+        { path: joinPaths(store.project.rtpPath, 'Audio'), name: 'RTP Audio', readOnly: true }
+      ] : [])
+    ]);
+    const { state } = await readRmvaState(projectPath);
     applyRmvaMapOrganization(store.project, importMapInfosGraph(state.graphs['MapInfos.rvdata2']).entries, state.mapIds);
     store.bumpResourceVersion();
   });
@@ -60,6 +86,10 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
   // EventLogicEditor maps `rmva.command` to PluginNodeHost and the palette lists it.
   const runtimeManifest: PluginManifest = {
     ...manifest,
+    contributes: {
+      ...manifest.contributes,
+      schemas: [{ id: 'rmva-database', displayName: 'RMVA Database', icon: 'database', tables: rmvaSchemas }]
+    },
     nodes: rmvaNodeDefinitions()
   };
   return pluginRegistry.register(
@@ -70,7 +100,7 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
     createRmvaCommandHandlers(),
     new Map([['scaffoldRmva', scaffoldRmva]]),
     new Map([['rmvaAssetLandingProvider', rmvaAssetLandingProvider]]),
-    new Map([['insertWalkingWorkflow', insertWalkingWorkflow]]),
+    new Map([['insertWalkingWorkflow', insertWalkingWorkflow], ['insertTilemapWorkflow', insertTilemapWorkflow], ['insertDesertTownWorkflow', insertDesertTownWorkflow]]),
     new Map([['scaffoldRmvaGodot', scaffoldRmvaGodot]])
   );
 }

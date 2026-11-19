@@ -82,7 +82,7 @@ describe('RmvaTroopMembersWidget', () => {
       { enemyId: 4, x: 120, y: 240, hidden: true },
       { enemyId: 1, x: 80, y: 160, hidden: false }
     ]);
-    const removeButton = Array.from(root.querySelectorAll('button')).find((button) => button.textContent?.includes('Remove'));
+    const removeButton = root.querySelector<HTMLButtonElement>('.rmva-troop-members-widget__button--danger');
 
     removeButton?.click();
     await nextTick();

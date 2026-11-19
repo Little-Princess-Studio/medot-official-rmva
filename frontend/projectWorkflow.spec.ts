@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameProject } from '@core/store/useProjectStore';
 import type { ProjectSaveContext } from '@core/plugins/core/projectHooks';
 import { buildMapGraph } from './mapExport';
+import { defaultRmvaMapProperties } from './mapProperties';
 import { buildMapInfosGraph } from './mapInfos';
 import { RMVA_DATABASE_FILES } from './importer';
 import { commandListToEventDefinition } from './database/eventConvert';
@@ -23,7 +24,8 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 }));
 vi.mock('@core/services/persistence', () => ({ safeWriteFile: mocks.write }));
 vi.mock('@core/plugins/core/projectHooks', () => ({ registerProjectSaveHook: mocks.saveHook }));
-vi.mock('@core/services/projectRun', () => ({ registerProjectRunProvider: mocks.runProvider }));
+vi.mock('@core/services/projectRun', () => ({ registerProjectRunProvider: mocks.runProvider, registerProjectScriptProvider: vi.fn() }));
+vi.mock('./scriptWorkspace', () => ({ prepareRmvaScriptDirectory: vi.fn(), packRmvaScriptDirectory: vi.fn(), rmvaScriptDirectory: () => '/project/GameScripts' }));
 vi.mock('./rmvaProjectRoot', () => ({ resolveRmvaProjectRoot: async (root: string) => `${root}/RMProject` }));
 vi.mock('./templateBridge', () => ({
   createRmvaSeed: mocks.seed,
@@ -111,9 +113,43 @@ describe('persisted RMVA project workflow', () => {
     });
   });
 
+  it('writes system audio and vehicle edits while preserving unrelated native ivars', async () => {
+    const value = await seedProject();
+    const audio = {__class:'RPG::BGM',ivars:{'@name':'Theme','@volume':80,'@pitch':100,'@custom':'keep'}};
+    const saved = state();
+    saved.graphs['System.rvdata2'].ivars = {...saved.graphs['System.rvdata2'].ivars as Record<string,unknown>,'@title_bgm':audio,'@boat':{__class:'RPG::System::Vehicle',ivars:{'@character_name':'Boat','@character_index':0,'@start_map_id':1,'@start_x':0,'@start_y':0,'@bgm':structuredClone(audio),'@custom':'vehicle'}}};
+    mocks.disk.set('/project/.medot/rmva/state.json',encode(saved));
+    const files = await collectRmvaSaveFiles({...snapshot(value),databaseEntries:[{path:'/project/data/database/system.json',contents:JSON.stringify({'1':{titleBgm:{name:'Theme',volume:65,pitch:110},boat:{characterName:'Boat',characterIndex:1,startMapId:1,startX:2,startY:3,bgm:{name:'Sail',volume:70,pitch:90}}}})}]});
+    apply(files);
+    const native = state().graphs['System.rvdata2'].ivars as Record<string, unknown>;
+    expect(native['@title_bgm']).toEqual({__class:'RPG::BGM',ivars:{'@name':'Theme','@volume':65,'@pitch':110,'@custom':'keep'}});
+    expect(native['@boat']).toMatchObject({ivars:{'@character_index':1,'@start_x':2,'@start_y':3,'@custom':'vehicle','@bgm':{ivars:{'@name':'Sail','@volume':70}}}});
+  });
+
+  it('copies a database row into native storage with independent origin fields', async () => {
+    const value = await seedProject();
+    const saved = state();
+    saved.graphs['Actors.rvdata2'] = {__class:'Array',items:[null,{__class:'RPG::Actor',__id:7,ivars:{'@id':1,'@name':'Hero','@custom':{__class:'Array',__id:8,items:['keep']}}}]};
+    mocks.disk.set('/project/.medot/rmva/state.json',encode(saved));
+    const files = await collectRmvaSaveFiles({...snapshot(value),databaseEntries:[{path:'/project/data/database/actors.json',contents:JSON.stringify({'1':{name:'Hero'},'2':{name:'Hero copy',__copySourceId:'1'}})}]});
+    apply(files);
+    const items = state().graphs['Actors.rvdata2'].items as Record<string,unknown>[];
+    expect(items[2]).toEqual({__class:'RPG::Actor',ivars:{'@id':2,'@name':'Hero copy','@custom':{__class:'Array',items:['keep']}}});
+    expect(items[1]).toHaveProperty('__id',7);
+  });
+  it('deletes only an explicitly marked native row and keeps other row data', async () => {
+    const value=await seedProject();
+    const saved=state();
+    saved.graphs['Actors.rvdata2']={__class:'Array',items:[null,{__class:'RPG::Actor',ivars:{'@id':1,'@name':'Hero'}},{__class:'RPG::Actor',ivars:{'@id':2,'@name':'Mage','@custom':'keep'}}]};
+    mocks.disk.set('/project/.medot/rmva/state.json',encode(saved));
+    const files=await collectRmvaSaveFiles({...snapshot(value),databaseEntries:[{path:'/project/data/database/actors.json',contents:JSON.stringify({'1':{__deleted:true},'2':{name:'Mage'}})}]});
+    apply(files);
+    expect(state().graphs['Actors.rvdata2'].items).toEqual([null,null,{__class:'RPG::Actor',ivars:{'@id':2,'@name':'Mage','@custom':'keep'}}]);
+  });
+
   it('creates native data and editable documents with durable graph and hash baselines', async () => {
     const value = await seedProject();
-    expect(value.maps['1'].formatData).toEqual({ rmvaMapId: 1 });
+    expect(value.maps['1'].formatData).toEqual({ rmvaMapId: 1, rmvaProperties: defaultRmvaMapProperties() });
     expect(mocks.disk.has('/project/data/maps/1.map.json')).toBe(true);
     expect(mocks.disk.has('/project/data/database/actors.json')).toBe(true);
     expect(mocks.disk.has('/project/editor_project.json')).toBe(false);
@@ -151,7 +187,7 @@ describe('persisted RMVA project workflow', () => {
     value.maps['folder/map_001'] = { ...structuredClone(value.maps['1']), formatData: undefined };
     delete value.maps['1'];
     const files = await collectRmvaSaveFiles(snapshot(value));
-    expect(value.maps['folder/map_001'].formatData).toEqual({ rmvaMapId: 2 });
+    expect(value.maps['folder/map_001'].formatData).toEqual({ rmvaMapId: 2, rmvaProperties: defaultRmvaMapProperties() });
     expect(files.find((file) => file.path.endsWith('Map002.rvdata2'))?.expectedHash).toBe('missing');
     apply(files);
     expect((state().graphs['MapInfos.rvdata2'].entries as unknown[][]).map((entry) => entry[0])).toEqual([2]);

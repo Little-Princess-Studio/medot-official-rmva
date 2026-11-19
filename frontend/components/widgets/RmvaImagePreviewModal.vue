@@ -76,10 +76,10 @@ watch(
   position: relative;
   max-width: 90vw;
   max-height: 90vh;
-  border: 1px solid #30363d;
-  border-radius: 12px;
-  background: #0d1117;
-  box-shadow: 0 24px 72px rgba(1, 4, 9, 0.7);
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-canvas, #0d1117);
+  box-shadow: none;
   padding: 14px;
 }
 
@@ -92,10 +92,10 @@ watch(
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 1px solid #30363d;
-  border-radius: 999px;
-  background: #21262d;
-  color: #e6edf3;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
@@ -104,8 +104,8 @@ watch(
 
 .rmva-image-preview-modal__close:hover,
 .rmva-image-preview-modal__close:focus-visible {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-image-preview-modal__image {

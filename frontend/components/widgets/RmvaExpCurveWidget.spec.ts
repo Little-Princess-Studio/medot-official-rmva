@@ -38,6 +38,7 @@ describe('RmvaExpCurveWidget', () => {
     expect(root.textContent).toContain('30');
     expect(root.textContent).toContain('20');
     expect(root.querySelector('[data-exp-curve-open]')).not.toBeNull();
+    expect(root.querySelector('[data-growth-preview] polyline')?.getAttribute('points')?.split(' ')).toHaveLength(99);
     // Modal is closed initially.
     expect(root.querySelector('[data-exp-curve-table]')).toBeNull();
     expect(emitted).toHaveLength(0);

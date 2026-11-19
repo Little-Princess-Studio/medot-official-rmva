@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { nextTick, ref, type Ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RmvaMapEditor from './RmvaMapEditor.vue';
+import { useRmvaMapTools } from '../useRmvaMapTools';
 import type { EditorApi, EditorLayer, MapEvent, ToolType } from '@core/store/editorApi';
 import { useProjectStore } from '@core/store/useProjectStore';
 
@@ -139,6 +140,23 @@ describe('RmvaMapEditor', () => {
     expect(setTileMock).toHaveBeenCalledWith('map_001', 1, 0, 2, 77);
     expect(useProjectStore().project.maps.map_001.layers[0].data).toEqual(layerBeforePaint);
   });
+  it('paints and erases region IDs without changing shadow bits, with undo', async () => {
+    const wrapper = mount(RmvaMapEditor); await nextTick();
+    currentLayer.value = 'regions';
+    const tools = useRmvaMapTools(); tools.regionId = 12;
+    const store = useProjectStore(); store.project.maps.map_001.layers[3].data[0][1] = 5;
+    const canvas = wrapper.find<HTMLCanvasElement>('[data-testid="rmva-map-canvas"]'); setCanvasRect(canvas.element, 96, 64);
+    await canvas.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 36, clientY: 12 });
+    await canvas.trigger('pointerup', { pointerId: 1 });
+    expect(store.project.maps.map_001.layers[3].data[0][1]).toBe((12 << 8) | 5);
+    tools.regionId = 0;
+    await canvas.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 36, clientY: 12 });
+    await canvas.trigger('pointerup', { pointerId: 1 });
+    expect(store.project.maps.map_001.layers[3].data[0][1]).toBe(5);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })); await nextTick();
+    expect(store.project.maps.map_001.layers[3].data[0][1]).toBe((12 << 8) | 5);
+    wrapper.unmount();
+  });
 
   it('paints despite the ZoomablePreview pan handler (stopPropagation prevents the pan)', async () => {
     panHandler.onViewportPointerDown.mockClear();
@@ -175,6 +193,20 @@ describe('RmvaMapEditor', () => {
     expect(setTileMock).toHaveBeenLastCalledWith('map_001', 2, 1, 3, 15);
     expect(useProjectStore().project.maps.map_001.layers[0].data).toEqual(layerBeforePaint);
   });
+  it('keeps the region ID when painting and erasing shadows', async () => {
+    const wrapper = mount(RmvaMapEditor); await nextTick();
+    const store = useProjectStore(); store.project.maps.map_001.layers[3].data[0][1] = (23 << 8) | 3;
+    currentLayer.value = '3';
+    const canvas = wrapper.find<HTMLCanvasElement>('[data-testid="rmva-map-canvas"]'); setCanvasRect(canvas.element, 96, 64);
+    await canvas.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 36, clientY: 12 });
+    await canvas.trigger('pointerup', { pointerId: 1 });
+    expect(store.project.maps.map_001.layers[3].data[0][1]).toBe((23 << 8) | 15);
+    selectedTileId.value = 0;
+    await canvas.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 36, clientY: 12 });
+    await canvas.trigger('pointerup', { pointerId: 1 });
+    expect(store.project.maps.map_001.layers[3].data[0][1]).toBe(23 << 8);
+    wrapper.unmount();
+  });
 
   it('renders existing event markers and places new events through upsertEvent', async () => {
     const wrapper = mount(RmvaMapEditor);
@@ -198,7 +230,7 @@ describe('RmvaMapEditor', () => {
       y: 1,
       triggerType: 'Action'
     };
-    expect(upsertEventMock).toHaveBeenCalledWith('map_001', expectedEvent);
+    expect(upsertEventMock).toHaveBeenCalledWith('map_001', { ...expectedEvent, nativeEventId: 2 });
     expect(activeEventId.value).toBe('rmva_event_002');
   });
 
@@ -275,6 +307,7 @@ function makeCanvasContext(): CanvasRenderingContext2D {
     clearRect: vi.fn(),
     drawImage: vi.fn(),
     fillRect: vi.fn(),
+    fillText: vi.fn(),
     lineTo: vi.fn(),
     moveTo: vi.fn(),
     stroke: vi.fn(),

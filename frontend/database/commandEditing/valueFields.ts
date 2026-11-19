@@ -57,12 +57,12 @@ export function valueFields({ command, locale }: CommandFieldContext): CommandFi
     case 318: actor(); fields.push(selectField(2,t('Operation','操作'),options(locale,['Learn|习得','Forget|遗忘'])),refField(3,t('Skill','技能'),'skills')); break;
     case 319: fields.push(refField(0,t('Actor','角色'),'actors'),selectField(1,t('Equipment slot','装备部位'),options(locale,['Weapon|武器','Shield|盾牌','Head|头部','Body|身体','Accessory|饰品'])),refField(2,t('Equipment','装备'),p[1] === 0 ? 'weapons' : 'armors',options(locale,['None|卸下'],[0]))); break;
     case 320: case 324: fields.push(refField(0,t('Actor','角色'),'actors'),textField(1,command.code === 320 ? t('Name','名字') : t('Nickname','昵称'))); break;
-    case 321: fields.push(refField(0,t('Actor','角色'),'actors'),refField(1,t('Class','职业'),'classes'),selectField(2,t('Keep EXP','保留经验值'),options(locale,['No|否','Yes|是'],[false,true]))); break;
+    case 321: fields.push(refField(0,t('Actor','角色'),'actors'),refField(1,t('Class','职业'),'classes')); break;
     case 331: case 332: fields.push(refField(0,t('Enemy','敌人'),'troopMembers',options(locale,['All enemies|全体敌人'],[-1]))); amount(1,2,3); if (command.code === 331) fields.push(selectField(4,t('Allow knockout','允许战斗不能'),options(locale,['No|否','Yes|是'],[false,true]))); break;
     case 333: fields.push(refField(0,t('Enemy','敌人'),'troopMembers',options(locale,['All enemies|全体敌人'],[-1])),selectField(1,t('Operation','操作'),options(locale,['Add state|添加状态','Remove state|解除状态'])),refField(2,t('State','状态'),'states')); break;
     case 334: case 335: fields.push(refField(0,t('Enemy','敌人'),'troopMembers',command.code === 334 ? options(locale,['All enemies|全体敌人'],[-1]) : undefined)); break;
     case 336: case 337: fields.push(refField(0,t('Enemy','敌人'),'troopMembers'),refField(1,command.code === 336 ? t('Transform into','变身敌人') : t('Animation','动画'),command.code === 336 ? 'enemies' : 'animations')); break;
-    case 339: fields.push(selectField(0,t('Battler','战斗者类型'),options(locale,['Enemy|敌人','Actor|角色'])),refField(1,t('Battler','战斗者'),p[0] === 0 ? 'troopMembers' : 'actors'),refField(2,t('Skill','技能'),'skills'),refField(3,t('Target','目标'),'troopMembers',options(locale,['Last target|上次目标','Random|随机'],[-2,-1]))); break;
+    case 339: fields.push(selectField(0,t('Battler','战斗者类型'),options(locale,['Enemy|敌人','Actor|角色'])),refField(1,t('Battler','战斗者'),p[0] === 0 ? 'troopMembers' : 'actors'),refField(2,t('Skill','技能'),'skills'),selectField(3,t('Target','目标'),options(locale,['Last target|上次目标','Random|随机','Slot 1|位置1','Slot 2|位置2','Slot 3|位置3','Slot 4|位置4','Slot 5|位置5','Slot 6|位置6','Slot 7|位置7','Slot 8|位置8'],[-2,-1,0,1,2,3,4,5,6,7]))); break;
     default: return undefined;
   }
   return { fields, change(parameters,index,value) {

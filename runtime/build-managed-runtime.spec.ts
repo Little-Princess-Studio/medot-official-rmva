@@ -19,7 +19,8 @@ const ASSEMBLIES = [
   'GodotSharp.dll',
   'GodotSharpEditor.dll',
   'MRuby.Library.dll',
-  'ICSharpCode.SharpZipLib.dll'
+  'ICSharpCode.SharpZipLib.dll',
+  'MeltySynth.dll'
 ] as const;
 
 const PE_HEADER = Buffer.from([0x4d, 0x5a, 0x90, 0x00]);
@@ -144,6 +145,15 @@ describe('isAllowlistedRuntimeFile', () => {
     ['Plugins/windows/libmruby_x64.dll', true],
     ['Plugins/macos/libmruby_x64.dylib', true],
     ['Plugins/windows/readme.txt', false],
+    ['Plugins/windows/audio/ffmpeg.exe', true],
+    ['Plugins/linux/audio/ffmpeg', true],
+    ['Plugins/macos/audio/ffmpeg', true],
+    ['Plugins/windows/audio/LICENSE.txt', true],
+    ['Plugins/linux/audio/ffmpeg-8.1.3.tar.xz', true],
+    ['Plugins/midi/TimGM6mb.sf2', true],
+    ['Plugins/midi/GPL-2.0.txt', true],
+    ['Plugins/midi/timgm6mb-soundfont_1.3.orig.tar.gz', true],
+    ['Plugins/midi/unknown.sf2', false],
     ['Scripts/cache/state.bin', false],
     ['Scripts/tests/Runtime.cs', false],
     ['RGSS/tests/fixture.rb', false],
@@ -215,6 +225,7 @@ describe('prepareRuntime', () => {
       'managed/GodotSharpEditor.dll',
       'managed/ICSharpCode.SharpZipLib.dll',
       'managed/MRuby.Library.dll',
+      'managed/MeltySynth.dll',
       'managed/RGSS-Godot.deps.json',
       'managed/RGSS-Godot.dll',
       'managed/RGSS-Godot.runtimeconfig.json',

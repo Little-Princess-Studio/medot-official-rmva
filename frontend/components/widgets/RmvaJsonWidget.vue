@@ -81,10 +81,10 @@ const handleInput = (event: Event): void => {
 .rmva-json-widget__textarea {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
-  border-radius: 8px;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
+  border-radius: var(--ui-radius, 0px);
   padding: 10px 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
@@ -94,13 +94,13 @@ const handleInput = (event: Event): void => {
 }
 
 .rmva-json-widget__textarea:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-json-widget__error {
   margin: 0;
-  color: #f85149;
+  color: var(--medot-danger, #f85149);
   font-size: 12px;
   line-height: 1.4;
 }

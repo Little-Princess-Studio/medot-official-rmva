@@ -27,6 +27,18 @@ export async function serializeRvdata2Bytes(jsonGraph: unknown): Promise<Uint8Ar
 export async function createRmvaSeed(): Promise<Record<string, Record<string, unknown>>> {
   return callTemplate('create_rmva_seed', {});
 }
+export interface RmvaScriptSection {
+  readonly id: number;
+  readonly name: string;
+  readonly file: string;
+  readonly source: string;
+}
+export async function exportRmvaScripts(path: string): Promise<readonly RmvaScriptSection[]> {
+  return callTemplate('export_scripts', { path });
+}
+export async function packRmvaScripts(sections: readonly RmvaScriptSection[]): Promise<Uint8Array> {
+  return new Uint8Array(await callTemplate<number[]>('pack_scripts', { sections }));
+}
 
 export interface RmvaDefaultProject {
   readonly installationPath: string;

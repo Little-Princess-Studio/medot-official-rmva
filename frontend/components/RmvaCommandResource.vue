@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { i18n as commandI18n } from '@core/i18n';
+const localized = (en: string, zh: string): string => commandI18n.global.locale.value === 'zh-CN' ? zh : en;
 import { computed, ref, watch } from 'vue';
 import { readDir } from '@tauri-apps/plugin-fs';
 import { useProjectStore } from '@core/store/useProjectStore';
@@ -13,19 +15,21 @@ const store = useProjectStore();
 const files = ref<{ name: string; path: string }[]>([]);
 const error = ref('');
 const dialog = ref<HTMLDialogElement | null>(null);
+const dialogOpen = ref(false);
 const draftName = ref('');
 const draftIndex = ref(0);
 const search = ref('');
 const player = ref<HTMLAudioElement | null>(null);
 watch([player,()=>props.volume,()=>props.pitch],()=>{if(player.value){player.value.volume=(props.volume??100)/100;player.value.preservesPitch=false;player.value.playbackRate=(props.pitch??100)/100;}},{flush:'post'});
 const filtered = computed(() => files.value.filter(file => file.name.toLowerCase().includes(search.value.toLowerCase())));
-function open(): void { draftName.value = String(props.modelValue ?? ''); draftIndex.value = Number(props.indexValue ?? 0); dialog.value?.showModal(); }
+function open(): void { draftName.value = String(props.modelValue ?? ''); draftIndex.value = Number(props.indexValue ?? 0); dialogOpen.value = true; dialog.value?.showModal(); }
 function stopMedia(): void { for(const player of dialog.value?.querySelectorAll('audio,video') ?? [])if(player instanceof HTMLMediaElement)player.pause(); }
 function apply(): void { emit('update:modelValue',draftName.value); if(props.field.indexParameter !== undefined) emit('update:index',draftIndex.value); dialog.value?.close(); }
 function selectFile(name: string): void { emit('update:modelValue',name); if(props.field.indexParameter !== undefined) emit('update:index',0); }
 let generation = 0;
-watch(() => [props.field.directory, store.project.projectPath, store.project.rtpPath], async () => {
+watch(() => [props.field.directory, store.project.projectPath, store.project.rtpPath, store.resourceVersion, props.inline, dialogOpen.value], async () => {
   const token = ++generation;
+  if (props.field.preview === 'audio' && !props.inline) return;
   const next = new Map<string, string>();
   for (const root of [joinPaths(store.project.projectPath, 'RMProject'), store.project.rtpPath]) {
     if (!root) continue;
@@ -94,27 +98,30 @@ function imageClick(event: MouseEvent): void {
           :alt="String(modelValue)"
           class="resource-thumbnail"
         >
-        <span>{{ selectableImage ? '' : modelValue || 'None / 无' }} · Select / 选择</span>
+        <span>{{ selectableImage ? '' : modelValue || localized('None', '无') }} · {{ localized('Select', '选择') }}</span>
       </button>
       <dialog
         ref="dialog"
         class="resource-dialog"
         :aria-label="field.label"
-        @close="stopMedia"
+        @close="stopMedia(); dialogOpen = false"
       >
         <header>
           <strong>{{ field.label }}</strong><button
             type="button"
             @click="dialog?.close()"
           >
-            Close / 关闭
+            {{ localized('Close', '关闭') }}
           </button>
         </header>
         <div class="resource-dialog__body">
           <RmvaCommandResource
+            v-if="dialogOpen"
             :field="field"
             :model-value="draftName"
             :index-value="draftIndex"
+            :volume="volume"
+            :pitch="pitch"
             inline
             @update:model-value="draftName=$event; draftIndex=0"
             @update:index="draftIndex=$event"
@@ -125,12 +132,12 @@ function imageClick(event: MouseEvent): void {
             type="button"
             @click="dialog?.close()"
           >
-            Cancel / 取消
+            {{ localized('Cancel', '取消') }}
           </button><button
             type="button"
             @click="apply"
           >
-            Apply / 确定
+            {{ localized('Apply', '确定') }}
           </button>
         </footer>
       </dialog>
@@ -150,15 +157,15 @@ function imageClick(event: MouseEvent): void {
         role="img"
         :aria-label="String(modelValue)"
       />
-      <span>{{ modelValue || 'None / 无' }}</span>
+      <span>{{ modelValue || localized('None', '无') }}</span>
     </template>
     <template v-else>
-      <span v-if="modelValue && !selected">Missing / 未找到：{{ modelValue }}</span>
+      <span v-if="modelValue && !selected">{{ localized('Missing', '未找到') }}：{{ modelValue }}</span>
       <input
         v-model="search"
         type="search"
-        aria-label="Search resources / 搜索资源"
-        placeholder="Search resources / 搜索资源"
+        :aria-label="localized('Search resources', '搜索资源')"
+        :placeholder="localized('Search resources', '搜索资源')"
       >
       <div
         v-if="['image','face','character'].includes(field.preview)"
@@ -169,7 +176,7 @@ function imageClick(event: MouseEvent): void {
           :aria-pressed="!modelValue"
           @click="selectFile('')"
         >
-          None / 无
+          {{ localized('None', '无') }}
         </button>
         <button
           v-for="file in filtered"
@@ -188,17 +195,17 @@ function imageClick(event: MouseEvent): void {
       <select
         v-else
         :value="String(modelValue ?? '')"
-        aria-label="Resource / 资源"
+        :aria-label="localized('Resource', '资源')"
         @change="change"
       >
         <option value="">
-          None / 无
+          {{ localized('None', '无') }}
         </option>
         <option
           v-if="modelValue && !selected"
           :value="String(modelValue)"
         >
-          Missing / 未找到：{{ modelValue }}
+          {{ localized('Missing', '未找到') }}：{{ modelValue }}
         </option>
         <option
           v-for="file in filtered"
@@ -226,7 +233,7 @@ function imageClick(event: MouseEvent): void {
             v-for="cell in imageCells"
             :key="cell"
             type="button"
-            :aria-label="`Select / 选择 ${cell - 1}`"
+            :aria-label="`${localized('Select', '选择')} ${cell - 1}`"
             :aria-pressed="Number(indexValue) === cell - 1"
             :class="{ 'command-resource__cell--selected': Number(indexValue) === cell - 1 }"
             @click="selectCell(cell - 1)"
@@ -244,7 +251,7 @@ function imageClick(event: MouseEvent): void {
         :src="url"
         controls
       />
-      <span v-if="field.indexParameter !== undefined">Index / 序号：{{ indexValue }} · Click image / 点击图像选择</span>
+      <span v-if="field.indexParameter !== undefined">{{ localized('Index', '序号') }}：{{ indexValue }} · {{ localized('Click image', '点击图像选择') }}</span>
       <span v-if="!files.length && error">{{ error }}</span>
     </template>
   </div>
@@ -254,7 +261,7 @@ function imageClick(event: MouseEvent): void {
 .command-resource { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .resource-trigger { display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;padding:12px; }
 .resource-thumbnail { max-width:180px;max-height:110px;object-fit:contain; }
-.resource-dialog { width:min(1000px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;background:#161b22;color:#e6edf3;border:1px solid #484f58;border-radius:8px; }
+.resource-dialog { width:min(1000px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;background:var(--medot-surface, #161b22);color:var(--medot-text-strong, #e6edf3);border:1px solid var(--medot-border-strong, #484f58);border-radius: var(--ui-radius, 0px); }
 .resource-dialog[open] { display:flex;flex-direction:column; }
 .resource-dialog::backdrop { background:rgba(0,0,0,.7); }
 header,footer { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;flex:none; }
@@ -264,18 +271,18 @@ footer { justify-content:flex-end; }
 .resource-grid button { display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0; }
 .resource-grid img { height:80px;object-fit:contain; }
 .resource-grid span { overflow-wrap:anywhere; }
-button,input { font:inherit;padding:8px;background:#0d1117;color:#e6edf3;border:1px solid #484f58;border-radius:4px;cursor:pointer; }
-button[aria-pressed='true'] { border-color:#58a6ff;box-shadow:inset 0 0 0 1px #58a6ff; }
+button,input { font:inherit;padding:8px;background:var(--medot-canvas, #0d1117);color:var(--medot-text-strong, #e6edf3);border:1px solid var(--medot-border-strong, #484f58);border-radius: var(--ui-radius, 0px);cursor:pointer; }
+button[aria-pressed='true'] { border-color:var(--medot-accent, #58a6ff);box-shadow:inset 0 0 0 1px var(--medot-accent, #58a6ff); }
 .character-front { image-rendering: pixelated; align-self: center; background-repeat: no-repeat; }
 img[hidden] { display: none; }
-select { min-height: 30px; padding: 5px 8px; background: #0d1117; border: 1px solid #484f58; color: #e6edf3; border-radius: 3px; font: inherit; }
+select { min-height: 30px; padding: 5px 8px; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border-strong, #484f58); color: var(--medot-text-strong, #e6edf3); border-radius: var(--ui-radius, 0px); font: inherit; }
 .command-resource__image { position: relative; width: 100%; }
 img, video { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .command-resource__cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }
 .command-resource__cells--single { grid-template-columns: 1fr; grid-template-rows: 1fr; }
 .command-resource__cells button { padding: 0; border: 2px solid transparent; background: transparent; cursor: pointer; min-width: 0; min-height: 0; }
-.command-resource__cells button:hover { background: rgba(88,166,255,.12); }
-.command-resource__cells .command-resource__cell--selected { border-color: #58a6ff; box-shadow: inset 0 0 0 1px #0d1117; }
+.command-resource__cells button:hover { background: rgb(var(--medot-accent-rgb, 88 166 255) / .12); }
+.command-resource__cells .command-resource__cell--selected { border-color: var(--medot-accent, #58a6ff); box-shadow: inset 0 0 0 1px var(--medot-canvas, #0d1117); }
 audio { max-width: 100%; }
-:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
 </style>

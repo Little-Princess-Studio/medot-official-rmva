@@ -3,6 +3,14 @@
   "pluginId": "rmva-support",
   "templateIds": ["rmva"],
   "frontend": "frontend/index.ts",
+  "composition": {
+    "kind": "template",
+    "forTemplates": ["rmva"],
+    "forTargets": ["godot-rmva"],
+    "requires": [],
+    "provides": [],
+    "defaults": []
+  },
   "resources": ["runtime/rgss-godot"],
   "backend": {
     "binary": "medot-template-rmva"

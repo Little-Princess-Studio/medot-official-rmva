@@ -18,3 +18,6 @@ runtime/rgss-godot.previous/
 frontend/__fixtures__/golden/
 
 .DS_Store
+
+# Local frontend dependencies; package manifest and lock remain versioned.
+node_modules/

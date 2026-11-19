@@ -2698,7 +2698,7 @@ export const forceActionCoalescer: RichCoalescer = {
         battlerType: asNumber(command.parameters[0], 0),
         battlerIndexOrId: asNumber(command.parameters[1], 0),
         skillId: asNumber(command.parameters[2], 1),
-        priority: asNumber(command.parameters[3], 0)
+        targetIndex: asNumber(command.parameters[3], -1)
       }
     };
   },
@@ -2713,7 +2713,7 @@ export const forceActionCoalescer: RichCoalescer = {
         asNumber(params.battlerType, 0) === 0 ? 0 : 1,
         Math.max(0, Math.round(asNumber(params.battlerIndexOrId, 0))),
         Math.max(1, Math.round(asNumber(params.skillId, 1))),
-        asNumber(params.priority, 0) === 0 ? 0 : 1
+        Math.max(-2, Math.round(asNumber(params.targetIndex, -1)))
       ]
     }];
   }

@@ -48,7 +48,7 @@ const COPY = {
     validating: '正在验证所选 RTP 文件夹…',
     found: '已自动检测到有效的 RPG Maker VX Ace RTP。',
     valid: 'RTP 路径有效（已找到 Graphics/Tilesets 图像）。',
-    selfContained: '该工程自带完整图块资源，无需外部 RTP。',
+    selfContained: '该工程未声明 RTP，无需指定 RTP 安装路径。',
     missing: (name: string) => `未找到已安装的 RTP（${name}）。请浏览或输入包含 Graphics/Tilesets 的文件夹。`,
     invalid: '无效的 RTP 路径：该目录必须包含带有图像文件的 Graphics/Tilesets。'
   },
@@ -63,7 +63,7 @@ const COPY = {
     validating: 'Validating RTP folder…',
     found: 'Detected a valid RPG Maker VX Ace RTP installation.',
     valid: 'Valid RTP folder (Graphics/Tilesets images found).',
-    selfContained: 'Self-contained game: no external RTP needed.',
+    selfContained: 'This game declares no RTP. No RTP installation path is needed.',
     missing: (name: string) => `RTP "${name}" was not found automatically. Browse or enter a folder containing Graphics/Tilesets.`,
     invalid: 'Invalid RTP path: folder must contain Graphics/Tilesets with image files.'
   }
@@ -72,6 +72,12 @@ const COPY = {
 const copy = computed(() => (i18n.global.locale.value === 'zh-CN' ? COPY['zh-CN'] : COPY.en));
 
 const rtpInput = ref('');
+const useRtp = ref(true);
+function changeRtpUsage(event: Event): void {
+  useRtp.value = event.target instanceof HTMLInputElement && event.target.checked;
+  if (useRtp.value) void runAutomaticScan();
+  else { requestSequence++; publishState({ kind: 'self-contained' }, null, true); }
+}
 const status = ref<StatusState>({ kind: 'detecting' });
 const isSelfContainedSource = ref(false);
 const detectedRtpName = ref('RPGVXAce');
@@ -189,6 +195,10 @@ const statusTone = computed<'neutral' | 'ok' | 'warn' | 'error'>(() => {
 async function runAutomaticScan(): Promise<void> {
   const token = ++requestSequence;
   isSelfContainedSource.value = false;
+  if (isNewSource.value && !useRtp.value) {
+    publishState({ kind: 'self-contained' }, null, true);
+    return;
+  }
 
   if (props.source.id === 'import') {
     const trimmedSource = props.source.path?.trim() ?? '';
@@ -325,7 +335,18 @@ watch(
     />
 
     <div class="rmva-creation-options__rtp-group">
-      <div class="rmva-creation-options__header">
+      <label v-if="isNewSource">
+        <input
+          data-testid="rmva-use-rtp"
+          type="checkbox"
+          :checked="useRtp"
+          @change="changeRtpUsage"
+        >{{ i18n.global.locale.value === 'zh-CN' ? '使用 RTP' : 'Use RTP' }}
+      </label>
+      <div
+        v-if="!isSelfContainedSource && (!isNewSource || useRtp)"
+        class="rmva-creation-options__header"
+      >
         <label
           class="rmva-creation-options__label"
           for="rmva-creation-rtp-path"
@@ -355,6 +376,7 @@ watch(
       </div>
 
       <input
+        v-if="!isSelfContainedSource && (!isNewSource || useRtp)"
         id="rmva-creation-rtp-path"
         type="text"
         class="rmva-creation-options__input"
@@ -394,20 +416,20 @@ watch(
 
 <style scoped>
 .rmva-creation-options {
-  --rmva-rtp-bg-deep: var(--bg-primary, #0d1117);
-  --rmva-rtp-bg-surface: var(--bg-secondary, #161b22);
-  --rmva-rtp-bg-raised: var(--bg-tertiary, #21262d);
-  --rmva-rtp-bg-hover: var(--bg-hover, #30363d);
-  --rmva-rtp-border: var(--border-color, #30363d);
-  --rmva-rtp-text-primary: var(--text-primary, #e6edf3);
-  --rmva-rtp-text-secondary: var(--text-secondary, #c9d1d9);
-  --rmva-rtp-text-muted: var(--text-muted, #8b949e);
-  --rmva-rtp-accent: var(--accent-color, #58a6ff);
-  --rmva-rtp-selection: rgba(88, 166, 255, 0.28);
-  --rmva-rtp-success: var(--success-color, #3fb950);
-  --rmva-rtp-warning: var(--warning-color, #d29922);
-  --rmva-rtp-error: var(--error-color, #f85149);
-  --rmva-rtp-radius-sm: var(--radius-sm, 6px);
+  --rmva-rtp-bg-deep: var(--bg-primary, var(--medot-canvas, #0d1117));
+  --rmva-rtp-bg-surface: var(--bg-secondary, var(--medot-surface, #161b22));
+  --rmva-rtp-bg-raised: var(--bg-tertiary, var(--medot-raised, #21262d));
+  --rmva-rtp-bg-hover: var(--bg-hover, var(--medot-border, #30363d));
+  --rmva-rtp-border: var(--border-color, var(--medot-border, #30363d));
+  --rmva-rtp-text-primary: var(--text-primary, var(--medot-text-strong, #e6edf3));
+  --rmva-rtp-text-secondary: var(--text-secondary, var(--medot-text, #c9d1d9));
+  --rmva-rtp-text-muted: var(--text-muted, var(--medot-muted, #8b949e));
+  --rmva-rtp-accent: var(--accent-color, var(--medot-accent, #58a6ff));
+  --rmva-rtp-selection: rgb(var(--medot-accent-rgb, 88 166 255) / 0.28);
+  --rmva-rtp-success: var(--success-color, var(--medot-success, #3fb950));
+  --rmva-rtp-warning: var(--warning-color, var(--medot-warning, #d29922));
+  --rmva-rtp-error: var(--error-color, var(--medot-danger, #f85149));
+  --rmva-rtp-radius-sm: var(--ui-radius, 0px);
   --rmva-rtp-space-xs: var(--space-xs, 4px);
   --rmva-rtp-space-sm: var(--space-sm, 8px);
   --rmva-rtp-space-md: var(--space-md, 12px);

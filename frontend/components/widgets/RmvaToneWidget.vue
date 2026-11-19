@@ -132,7 +132,7 @@ const handleInput = (channel: keyof ToneValue, event: Event): void => {
   flex-direction: column;
   flex-wrap: wrap;
   gap: 8px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -146,17 +146,17 @@ const handleInput = (channel: keyof ToneValue, event: Event): void => {
 .rmva-tone-widget__swatch {
   width: 24px;
   height: 24px;
-  border: 1px solid #30363d;
-  border-radius: 8px;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
   box-shadow: inset 0 0 0 1px rgba(230, 237, 243, 0.08);
 }
 
 .rmva-tone-widget__chip {
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  border-radius: var(--ui-radius, 0px);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 8px;
   font-size: 12px;
   font-weight: 600;
@@ -164,8 +164,8 @@ const handleInput = (channel: keyof ToneValue, event: Event): void => {
 }
 
 .rmva-tone-widget__chip--muted {
-  background: #21262d;
-  color: #8b949e;
+  background: var(--medot-raised, #21262d);
+  color: var(--medot-muted, #8b949e);
 }
 
 .rmva-tone-widget__controls {
@@ -181,7 +181,7 @@ const handleInput = (channel: keyof ToneValue, event: Event): void => {
 }
 
 .rmva-tone-widget__label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
@@ -189,10 +189,10 @@ const handleInput = (channel: keyof ToneValue, event: Event): void => {
 .rmva-tone-widget__input {
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
-  border-radius: 8px;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
+  border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
@@ -200,13 +200,13 @@ const handleInput = (channel: keyof ToneValue, event: Event): void => {
 }
 
 .rmva-tone-widget__input:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-tone-widget__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }

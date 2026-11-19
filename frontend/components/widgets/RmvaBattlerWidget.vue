@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
+import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
 import { i18n } from '@core/i18n';
 import type { FieldSchema } from '@core/schema/types';
 import { useProjectStore } from '@core/store/useProjectStore';
@@ -24,6 +25,11 @@ const emit = defineEmits<{
 const $t = i18n.global.t;
 const store = useProjectStore();
 const preview = useImagePreview();
+const rowContext = inject(ROW_CONTEXT_KEY, undefined);
+const hue = computed(() => Number(rowContext?.row.value.battlerHue ?? 0));
+const updateHue = (event: Event): void => {
+  if (event.target instanceof HTMLInputElement) rowContext?.setField('battlerHue', Number(event.target.value));
+};
 
 const pickerOpen = ref(false);
 const previewUrl = ref('');
@@ -104,6 +110,7 @@ watch([graphicsDir, rtpPath], () => {
           v-if="previewUrl"
           :src="previewUrl"
           :alt="battlerName"
+          :style="{ filter: `hue-rotate(${hue}deg)` }"
         >
         <span
           v-else
@@ -122,6 +129,16 @@ watch([graphicsDir, rtpPath], () => {
       >{{ $t('schemaWidgets.assets.change') }}</span>
     </button>
 
+    <label class="rmva-battler-widget__hue">
+      <span>{{ i18n.global.locale.value === 'zh-CN' ? '战斗图色相' : 'Battler hue' }} {{ hue }}°</span>
+      <input
+        type="range"
+        min="0"
+        max="360"
+        :value="hue"
+        @input="updateHue"
+      >
+    </label>
     <div
       v-if="pickerOpen"
       class="rmva-battler-widget__picker"
@@ -163,21 +180,25 @@ watch([graphicsDir, rtpPath], () => {
 </template>
 
 <style scoped>
+.rmva-battler-widget__hue { display: flex; flex-direction: column; gap: 6px; color: var(--medot-muted, #8b949e); width: min(100%,480px); margin-inline: auto; }
+.rmva-battler-widget__hue input { width: 100%; accent-color: var(--medot-accent, #58a6ff); }
 .rmva-battler-widget {
   position: relative;
   display: inline-grid;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
 .rmva-battler-widget__trigger {
+  width: min(100%, 480px);
+  margin-inline: auto;
   display: grid;
-  width: min(240px, 100%);
+  box-sizing: border-box;
   gap: 8px;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #161b22;
-  color: #e6edf3;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px;
   text-align: left;
   cursor: pointer;
@@ -187,24 +208,24 @@ watch([graphicsDir, rtpPath], () => {
 
 .rmva-battler-widget__trigger:hover,
 .rmva-battler-widget__trigger:focus-visible {
-  border-color: #58a6ff;
-  background: #21262d;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-raised, #21262d);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-battler-widget__trigger:hover .rmva-battler-widget__preview,
 .rmva-battler-widget__trigger:focus-visible .rmva-battler-widget__preview {
-  border-color: rgba(88, 166, 255, 0.7);
+  border-color: rgb(var(--medot-accent-rgb, 88 166 255) / 0.7);
 }
 
 .rmva-battler-widget__preview {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 140px;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #0d1117;
+  min-height: 220px;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-canvas, #0d1117);
   overflow: hidden;
 }
 
@@ -214,22 +235,22 @@ watch([graphicsDir, rtpPath], () => {
 
 .rmva-battler-widget__preview img {
   display: block;
-  max-width: 224px;
-  max-height: 200px;
+  max-width: min(320px, 100%);
+  max-height: 280px;
   object-fit: contain;
   image-rendering: pixelated;
 }
 
 .rmva-battler-widget__empty,
 .rmva-battler-widget__picker-empty {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
 
 .rmva-battler-widget__name {
   overflow: hidden;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 12px;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -237,16 +258,16 @@ watch([graphicsDir, rtpPath], () => {
 }
 
 .rmva-battler-widget__name--empty {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-style: italic;
 }
 
 .rmva-battler-widget__change {
   justify-self: start;
-  border: 1px solid rgba(88, 166, 255, 0.45);
-  border-radius: 999px;
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  border: 1px solid rgb(var(--medot-accent-rgb, 88 166 255) / 0.45);
+  border-radius: var(--ui-radius, 0px);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 8px;
   font-size: 11px;
   font-weight: 700;
@@ -262,19 +283,19 @@ watch([graphicsDir, rtpPath], () => {
   width: min(280px, 84vw);
   max-height: 280px;
   overflow: auto;
-  border: 1px solid #30363d;
-  border-radius: 12px;
-  background: #161b22;
-  box-shadow: 0 18px 48px rgba(1, 4, 9, 0.5);
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
+  box-shadow: none;
   padding: 6px;
 }
 
 .rmva-battler-widget__picker-option {
   width: 100%;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: transparent;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px 10px;
   text-align: left;
   cursor: pointer;
@@ -284,12 +305,12 @@ watch([graphicsDir, rtpPath], () => {
 .rmva-battler-widget__picker-option:hover,
 .rmva-battler-widget__picker-option:focus-visible,
 .rmva-battler-widget__picker-option--selected {
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
 }
 
 .rmva-battler-widget__picker-option--none {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-style: italic;
 }
 

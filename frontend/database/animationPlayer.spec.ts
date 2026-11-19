@@ -4,6 +4,9 @@ import {
   decodeCell,
   frameCellCount,
   normalizeFrames,
+  interpolateFrames,
+  transformFrames,
+  subtractPixels,
   type RmvaCell
 } from './animationPlayer';
 
@@ -30,6 +33,22 @@ const twoCellFrame = {
 };
 
 describe('decodeCell', () => {
+  it('subtracts source color at its opacity without altering destination alpha', () => {
+    const pixels = new Uint8ClampedArray([200,100,40,255,50,60,70,128]);
+    subtractPixels(pixels, new Uint8ClampedArray([100,100,100,128,255,255,255,0]));
+    expect([...pixels]).toEqual([150,50,0,255,50,60,70,128]);
+  });
+  it('interpolates intermediate cells and transforms a chosen range without changing endpoints', () => {
+    const finish = { cellMax: 1, cellData: { xsize: 1, ysize: 8, zsize: 1, data: [1, 100, 124, 200, 90, 0, 55, 1] } };
+    const input = [oneCellFrame, oneCellFrame, finish];
+    const next = interpolateFrames(input, 0, 2);
+    expect(decodeCell(next[1], 0)).toMatchObject({ x: 50, y: 74, scale: 150, rotation: 45, opacity: 155 });
+    expect(next[0]).toEqual(oneCellFrame); expect(next[2]).toEqual(finish);
+    expect(input[1]).toEqual(oneCellFrame);
+    const moved = transformFrames(next, 1, 1, 10, -20, 50);
+    expect(decodeCell(moved[1], 0)).toMatchObject({ x: 60, y: 54, scale: 75 });
+    expect(moved[0]).toEqual(next[0]);
+  });
   it('decodes the 8 params of a single-cell frame from column-major Table data', () => {
     const cell = decodeCell(oneCellFrame, 0);
     expect(cell).toEqual<RmvaCell>({

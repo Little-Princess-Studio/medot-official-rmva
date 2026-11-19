@@ -181,7 +181,7 @@ watch([graphicsDir, rtpPath], () => {
 
 <style scoped>
 .rmva-tileset-preview {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -201,10 +201,10 @@ watch([graphicsDir, rtpPath], () => {
   width: 100%;
   min-width: 0;
   gap: 6px;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #161b22;
-  color: #e6edf3;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px;
   text-align: left;
   cursor: pointer;
@@ -215,19 +215,19 @@ watch([graphicsDir, rtpPath], () => {
 .rmva-tileset-preview__slot:hover,
 .rmva-tileset-preview__slot:focus-visible,
 .rmva-tileset-preview__slot--open {
-  border-color: #58a6ff;
-  background: #21262d;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-raised, #21262d);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-tileset-preview__slot:hover .rmva-tileset-preview__thumb,
 .rmva-tileset-preview__slot:focus-visible .rmva-tileset-preview__thumb,
 .rmva-tileset-preview__slot--open .rmva-tileset-preview__thumb {
-  border-color: rgba(88, 166, 255, 0.7);
+  border-color: rgb(var(--medot-accent-rgb, 88 166 255) / 0.7);
 }
 
 .rmva-tileset-preview__label {
-  color: #58a6ff;
+  color: var(--medot-accent, #58a6ff);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -238,9 +238,9 @@ watch([graphicsDir, rtpPath], () => {
   align-items: center;
   justify-content: center;
   min-height: 72px;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  background: #0d1117;
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-canvas, #0d1117);
   overflow: hidden;
 }
 
@@ -254,7 +254,7 @@ watch([graphicsDir, rtpPath], () => {
 
 .rmva-tileset-preview__empty,
 .rmva-tileset-preview__picker-empty {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
@@ -262,7 +262,7 @@ watch([graphicsDir, rtpPath], () => {
 .rmva-tileset-preview__name {
   min-height: 15px;
   overflow: hidden;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -270,16 +270,16 @@ watch([graphicsDir, rtpPath], () => {
 }
 
 .rmva-tileset-preview__name--empty {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-style: italic;
 }
 
 .rmva-tileset-preview__change {
   justify-self: start;
-  border: 1px solid rgba(88, 166, 255, 0.45);
-  border-radius: 999px;
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  border: 1px solid rgb(var(--medot-accent-rgb, 88 166 255) / 0.45);
+  border-radius: var(--ui-radius, 0px);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 8px;
   font-size: 11px;
   font-weight: 700;
@@ -295,19 +295,19 @@ watch([graphicsDir, rtpPath], () => {
   width: min(260px, 84vw);
   max-height: 260px;
   overflow: auto;
-  border: 1px solid #30363d;
-  border-radius: 12px;
-  background: #161b22;
-  box-shadow: 0 18px 48px rgba(1, 4, 9, 0.5);
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+  background: var(--medot-surface, #161b22);
+  box-shadow: none;
   padding: 6px;
 }
 
 .rmva-tileset-preview__picker-option {
   width: 100%;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 0px);
   background: transparent;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px 10px;
   text-align: left;
   cursor: pointer;
@@ -317,12 +317,12 @@ watch([graphicsDir, rtpPath], () => {
 .rmva-tileset-preview__picker-option:hover,
 .rmva-tileset-preview__picker-option:focus-visible,
 .rmva-tileset-preview__picker-option--selected {
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
 }
 
 .rmva-tileset-preview__picker-option--none {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-style: italic;
 }
 
