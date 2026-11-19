@@ -28,4 +28,4 @@ function change(event:Event):void{if(event.target instanceof HTMLSelectElement)e
     </option>
   </select>
 </template>
-<style scoped>select{width:100%;padding:7px;border:1px solid #30363d;border-radius: var(--ui-radius, 0px);background:#0d1117;color:#c9d1d9;}</style>
+<style scoped>select{width:100%;padding:7px;border:1px solid var(--medot-border, #30363d);border-radius: var(--ui-radius, 0px);background:var(--medot-canvas, #0d1117);color:var(--medot-text, #c9d1d9);}</style>

@@ -331,10 +331,33 @@
       ],
       "templateCanvasWorkflows": [
         {
+          "id": "rmva-tilemap",
+          "requiredModelCapabilities": ["image"],
+          "projectTemplateId": "rmva",
+          "kind": "tilemap",
+          "insertion": "wrap",
+          "label": "assetCanvas.tilemap.title",
+          "description": "assetCanvas.tilemap.description",
+          "icon": "mapStitch",
+          "factory": "insertTilemapWorkflow"
+        },
+        {
+          "id": "rmva-desert-town",
+          "requiredModelCapabilities": ["image"],
+          "projectTemplateId": "rmva",
+          "kind": "desert-town",
+          "insertion": "wrap",
+          "label": "assetCanvas.desertTown.title",
+          "description": "assetCanvas.desertTown.description",
+          "icon": "mapStitch",
+          "factory": "insertDesertTownWorkflow"
+        },
+        {
           "id": "walking-subgraph",
           "requiredModelCapabilities": ["image", "walking-video"],
           "projectTemplateId": "rmva",
           "kind": "subgraph",
+          "insertion": "factory",
           "label": "assetCanvas.subgraph.walking",
           "description": "assetCanvas.palette.descriptions.walkingSubgraph",
           "icon": "walkingSubgraph",
@@ -346,6 +369,7 @@
           "requiredModelCapabilities": ["image", "walking-video"],
           "projectTemplateId": "rmva",
           "kind": "preset",
+          "insertion": "factory",
           "label": "assetCanvas.walking.title",
           "description": "assetCanvas.palette.descriptions.walkingPreset",
           "icon": "walkingPreset",

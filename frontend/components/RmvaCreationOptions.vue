@@ -416,19 +416,19 @@ watch(
 
 <style scoped>
 .rmva-creation-options {
-  --rmva-rtp-bg-deep: var(--bg-primary, #0d1117);
-  --rmva-rtp-bg-surface: var(--bg-secondary, #161b22);
-  --rmva-rtp-bg-raised: var(--bg-tertiary, #21262d);
-  --rmva-rtp-bg-hover: var(--bg-hover, #30363d);
-  --rmva-rtp-border: var(--border-color, #30363d);
-  --rmva-rtp-text-primary: var(--text-primary, #e6edf3);
-  --rmva-rtp-text-secondary: var(--text-secondary, #c9d1d9);
-  --rmva-rtp-text-muted: var(--text-muted, #8b949e);
-  --rmva-rtp-accent: var(--accent-color, #58a6ff);
-  --rmva-rtp-selection: rgba(88, 166, 255, 0.28);
-  --rmva-rtp-success: var(--success-color, #3fb950);
-  --rmva-rtp-warning: var(--warning-color, #d29922);
-  --rmva-rtp-error: var(--error-color, #f85149);
+  --rmva-rtp-bg-deep: var(--bg-primary, var(--medot-canvas, #0d1117));
+  --rmva-rtp-bg-surface: var(--bg-secondary, var(--medot-surface, #161b22));
+  --rmva-rtp-bg-raised: var(--bg-tertiary, var(--medot-raised, #21262d));
+  --rmva-rtp-bg-hover: var(--bg-hover, var(--medot-border, #30363d));
+  --rmva-rtp-border: var(--border-color, var(--medot-border, #30363d));
+  --rmva-rtp-text-primary: var(--text-primary, var(--medot-text-strong, #e6edf3));
+  --rmva-rtp-text-secondary: var(--text-secondary, var(--medot-text, #c9d1d9));
+  --rmva-rtp-text-muted: var(--text-muted, var(--medot-muted, #8b949e));
+  --rmva-rtp-accent: var(--accent-color, var(--medot-accent, #58a6ff));
+  --rmva-rtp-selection: rgb(var(--medot-accent-rgb, 88 166 255) / 0.28);
+  --rmva-rtp-success: var(--success-color, var(--medot-success, #3fb950));
+  --rmva-rtp-warning: var(--warning-color, var(--medot-warning, #d29922));
+  --rmva-rtp-error: var(--error-color, var(--medot-danger, #f85149));
   --rmva-rtp-radius-sm: var(--ui-radius, 0px);
   --rmva-rtp-space-xs: var(--space-xs, 4px);
   --rmva-rtp-space-sm: var(--space-sm, 8px);

@@ -12,4 +12,4 @@ function input(event:Event):void{if(event.target instanceof HTMLTextAreaElement)
     @input="input"
   />
 </template>
-<style scoped>textarea{width:100%;box-sizing:border-box;padding:8px;resize:vertical;border:1px solid #30363d;border-radius: var(--ui-radius, 0px);background:#0d1117;color:#c9d1d9;font:inherit;}</style>
+<style scoped>textarea{width:100%;box-sizing:border-box;padding:8px;resize:vertical;border:1px solid var(--medot-border, #30363d);border-radius: var(--ui-radius, 0px);background:var(--medot-canvas, #0d1117);color:var(--medot-text, #c9d1d9);font:inherit;}</style>

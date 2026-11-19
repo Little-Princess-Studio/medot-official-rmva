@@ -357,7 +357,7 @@ watch(selectedIndex, () => {
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -365,10 +365,10 @@ watch(selectedIndex, () => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
-  color: #e6edf3;
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 6px 10px 6px 6px;
   cursor: pointer;
   outline: none;
@@ -377,8 +377,8 @@ watch(selectedIndex, () => {
 
 .rmva-icon-widget__trigger:hover:not(:disabled),
 .rmva-icon-widget__trigger:focus-visible {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-icon-widget__trigger:disabled {
@@ -392,9 +392,9 @@ watch(selectedIndex, () => {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
+  background: var(--medot-canvas, #0d1117);
 }
 
 .rmva-icon-widget__preview canvas,
@@ -404,7 +404,7 @@ watch(selectedIndex, () => {
 }
 
 .rmva-icon-widget__caption {
-  color: #58a6ff;
+  color: var(--medot-accent, #58a6ff);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.4;
@@ -416,7 +416,7 @@ watch(selectedIndex, () => {
 }
 
 .rmva-icon-widget__missing {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
@@ -424,18 +424,18 @@ watch(selectedIndex, () => {
 .rmva-icon-widget__input {
   width: 112px;
   box-sizing: border-box;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
-  color: #e6edf3;
+  background: var(--medot-canvas, #0d1117);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px 10px;
   font-size: 13px;
   outline: none;
 }
 
 .rmva-icon-widget__input:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-icon-widget__popover {
@@ -447,9 +447,9 @@ watch(selectedIndex, () => {
   grid-template-rows: auto minmax(0, 1fr);
   width: min(430px, 88vw);
   max-height: var(--rmva-icon-popover-max-height, 360px);
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
   box-shadow: none;
   overflow: hidden;
 }
@@ -467,17 +467,17 @@ watch(selectedIndex, () => {
 .rmva-icon-widget__popover-header {
   display: grid;
   gap: 2px;
-  border-bottom: 1px solid #30363d;
-  background: #21262d;
+  border-bottom: 1px solid var(--medot-border, #30363d);
+  background: var(--medot-raised, #21262d);
   padding: 10px 12px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 12px;
   font-weight: 700;
 }
 
 .rmva-icon-widget__source {
   overflow: hidden;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 500;
   text-overflow: ellipsis;
@@ -498,10 +498,10 @@ watch(selectedIndex, () => {
   justify-items: center;
   gap: 3px;
   min-width: 0;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
-  color: #8b949e;
+  background: var(--medot-canvas, #0d1117);
+  color: var(--medot-muted, #8b949e);
   padding: 5px 3px;
   cursor: pointer;
   outline: none;
@@ -511,12 +511,12 @@ watch(selectedIndex, () => {
 .rmva-icon-widget__cell:hover,
 .rmva-icon-widget__cell:focus-visible,
 .rmva-icon-widget__cell--selected {
-  border-color: #58a6ff;
-  background: rgba(88, 166, 255, 0.12);
+  border-color: var(--medot-accent, #58a6ff);
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
 }
 
 .rmva-icon-widget__cell--selected {
-  box-shadow: inset 0 0 0 1px rgba(88, 166, 255, 0.45);
+  box-shadow: inset 0 0 0 1px rgb(var(--medot-accent-rgb, 88 166 255) / 0.45);
 }
 
 .rmva-icon-widget__cell-index {

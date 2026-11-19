@@ -95,8 +95,8 @@ watch(rowId, () => { editing.value = null; void openFlowchart(); }, { immediate:
 }
 
 .rmva-common-event-widget__open {
-  background: #238636;
-  border: 1px solid #2ea043;
+  background: var(--medot-success-solid, #238636);
+  border: 1px solid var(--medot-success-hover, #2ea043);
   color: #ffffff;
   border-radius: var(--ui-radius, 0px);
   padding: 8px 16px;
@@ -107,24 +107,24 @@ watch(rowId, () => { editing.value = null; void openFlowchart(); }, { immediate:
 }
 
 .rmva-common-event-widget__open:hover:not(:disabled) {
-  background: #2ea043;
+  background: var(--medot-success-hover, #2ea043);
 }
 
 .rmva-common-event-widget__open:disabled {
-  background: #21262d;
-  border-color: #30363d;
-  color: #8b949e;
+  background: var(--medot-raised, #21262d);
+  border-color: var(--medot-border, #30363d);
+  color: var(--medot-muted, #8b949e);
   cursor: not-allowed;
 }
 
 .rmva-common-event-widget__count {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
 }
 
 .rmva-common-event-widget__hint {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   line-height: 1.4;
 }

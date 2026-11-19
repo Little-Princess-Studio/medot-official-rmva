@@ -67,8 +67,8 @@ const save = async (value: LogicFlow): Promise<void> => {
 </template>
 <style scoped>
 .rmva-page-views { display: flex; gap: 0; }
-.rmva-page-views button { border: 0; border-radius: 0; background: transparent; color: #e6edf3; padding: 10px 18px; border-bottom: 2px solid transparent; min-height: 40px; font: inherit; cursor: pointer; }
-.rmva-page-views button[aria-selected='true'] { background: #21262d; border-bottom-color: #21262d; color: #79c0ff; }
-.database-command-editor :deep(.editor-ribbon) { border-bottom: 6px solid #21262d; }
-.rmva-page-views button:focus-visible { outline: 2px solid #58a6ff; outline-offset: -2px; }
+.rmva-page-views button { border: 0; border-radius: 0; background: transparent; color: var(--medot-text-strong, #e6edf3); padding: 10px 18px; border-bottom: 2px solid transparent; min-height: 40px; font: inherit; cursor: pointer; }
+.rmva-page-views button[aria-selected='true'] { background: var(--medot-raised, #21262d); border-bottom-color: var(--medot-raised, #21262d); color: var(--medot-accent-bright, #79c0ff); }
+.database-command-editor :deep(.editor-ribbon) { border-bottom: 6px solid var(--medot-raised, #21262d); }
+.rmva-page-views button:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: -2px; }
 </style>

@@ -231,15 +231,15 @@ async function deletePage(): Promise<void> {
 </template>
 
 <style scoped>
-.rmva-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #30363d; flex: none; background: #161b22; color: #e6edf3; }
+.rmva-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--medot-border, #30363d); flex: none; background: var(--medot-surface, #161b22); color: var(--medot-text-strong, #e6edf3); }
 .rmva-page-toolbar nav, .rmva-page-views { display: flex; gap: 4px; }
 .rmva-page-views { gap: 0; }
 .rmva-page-views button { border: 0; border-radius: 0; background: transparent; padding: 10px 18px; border-bottom: 2px solid transparent; min-height: 40px; }
-.rmva-page-views button[aria-selected='true'] { background: #21262d; border-bottom-color: #58a6ff; color: #79c0ff; }
-button { min-height: 30px; padding: 5px 10px; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); background: #0d1117; color: #e6edf3; font: inherit; cursor: pointer; }
-button[aria-pressed='true'] { border-color: #58a6ff; background: #21262d; }
+.rmva-page-views button[aria-selected='true'] { background: var(--medot-raised, #21262d); border-bottom-color: var(--medot-accent, #58a6ff); color: var(--medot-accent-bright, #79c0ff); }
+button { min-height: 30px; padding: 5px 10px; border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); background: var(--medot-canvas, #0d1117); color: var(--medot-text-strong, #e6edf3); font: inherit; cursor: pointer; }
+button[aria-pressed='true'] { border-color: var(--medot-accent, #58a6ff); background: var(--medot-raised, #21262d); }
 button:disabled { opacity: .45; cursor: default; }
-button:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
-[role='alert'] { color: #ff7b72; overflow-wrap: anywhere; }
-.rmva-page-loading { width: 340px; padding: 16px; color: #8b949e; }
+button:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
+[role='alert'] { color: var(--medot-danger-text, #ff7b72); overflow-wrap: anywhere; }
+.rmva-page-loading { width: 340px; padding: 16px; color: var(--medot-muted, #8b949e); }
 </style>

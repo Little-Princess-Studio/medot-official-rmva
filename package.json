@@ -22,6 +22,7 @@
     "runtime:managed": "npm run runtime:prepare"
   },
   "dependencies": {
+    "@medot/asset-workflows": "file:../medot-asset-workflows",
     "highlight.js": "^11.12.0"
   }
 }

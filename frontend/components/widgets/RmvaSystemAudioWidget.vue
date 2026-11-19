@@ -52,17 +52,17 @@ const directory = computed<string>(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
 .rmva-system-audio :deep(.object-trigger) {
   width: 100%;
   justify-content: space-between;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
-  color: #e6edf3;
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px 10px;
   cursor: pointer;
   transition: border-color 0.16s ease, background 0.16s ease;
@@ -70,8 +70,8 @@ const directory = computed<string>(() => {
 
 .rmva-system-audio :deep(.object-trigger:hover),
 .rmva-system-audio :deep(.object-trigger:focus-visible) {
-  border-color: #58a6ff;
-  background: #21262d;
+  border-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-raised, #21262d);
   outline: none;
 }
 </style>

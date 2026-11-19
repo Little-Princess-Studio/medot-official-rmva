@@ -108,9 +108,9 @@ function select(event: Event): void {
 
 <style scoped>
 .command-field { display: grid; grid-template-columns: minmax(100px, 160px) minmax(0, 1fr); gap: 10px; align-items: start; }
-label { padding-top: 7px; color: #e6edf3; }
+label { padding-top: 7px; color: var(--medot-text-strong, #e6edf3); }
 .command-field__control { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-input, textarea, select { width: 100%; box-sizing: border-box; min-height: 30px; padding: 6px 8px; background: #0d1117; border: 1px solid #484f58; color: #e6edf3; border-radius: var(--ui-radius, 0px); font: inherit; }
-:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+input, textarea, select { width: 100%; box-sizing: border-box; min-height: 30px; padding: 6px 8px; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border-strong, #484f58); color: var(--medot-text-strong, #e6edf3); border-radius: var(--ui-radius, 0px); font: inherit; }
+:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
 @media (max-width: 600px) { .command-field { grid-template-columns: minmax(0, 1fr); gap: 3px; } }
 </style>

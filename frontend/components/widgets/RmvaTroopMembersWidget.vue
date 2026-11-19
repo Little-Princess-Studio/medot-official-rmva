@@ -227,8 +227,8 @@ const dragMember = (index: number, event: PointerEvent): void => {
 </template>
 
 <style scoped>
-.rmva-troop-members-widget__stage { position: relative; width: 100%; max-width: 544px; aspect-ratio: 544 / 416; background: #0d1117; border: 1px solid #30363d; overflow: hidden; }
-.rmva-troop-members-widget__sprite { position: absolute; transform: translate(-50%, -100%); cursor: move; touch-action: none; background: transparent; border: 0; color: #e6edf3; padding: 0; }
+.rmva-troop-members-widget__stage { position: relative; width: 100%; max-width: 544px; aspect-ratio: 544 / 416; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border, #30363d); overflow: hidden; }
+.rmva-troop-members-widget__sprite { position: absolute; transform: translate(-50%, -100%); cursor: move; touch-action: none; background: transparent; border: 0; color: var(--medot-text-strong, #e6edf3); padding: 0; }
 .rmva-troop-members-widget__sprite img { display: block; max-width: 120px; max-height: 160px; }
 .rmva-troop-members-widget {
   --rmva-troop-members-space-xs: 3px;
@@ -238,15 +238,15 @@ const dragMember = (index: number, event: PointerEvent): void => {
   --rmva-troop-members-font-md: 13px;
   --rmva-troop-members-radius-md: var(--ui-radius, 0px);
   --rmva-troop-members-radius-pill: var(--ui-radius, 0px);
-  --rmva-troop-members-bg-control: #0d1117;
-  --rmva-troop-members-bg-row: #161b22;
-  --rmva-troop-members-bg-button: #21262d;
-  --rmva-troop-members-border: #30363d;
-  --rmva-troop-members-text: #e6edf3;
-  --rmva-troop-members-muted: #8b949e;
-  --rmva-troop-members-accent: #58a6ff;
-  --rmva-troop-members-focus-ring: rgba(88, 166, 255, 0.18);
-  --rmva-troop-members-danger: #f85149;
+  --rmva-troop-members-bg-control: var(--medot-canvas, #0d1117);
+  --rmva-troop-members-bg-row: var(--medot-surface, #161b22);
+  --rmva-troop-members-bg-button: var(--medot-raised, #21262d);
+  --rmva-troop-members-border: var(--medot-border, #30363d);
+  --rmva-troop-members-text: var(--medot-text-strong, #e6edf3);
+  --rmva-troop-members-muted: var(--medot-muted, #8b949e);
+  --rmva-troop-members-accent: var(--medot-accent, #58a6ff);
+  --rmva-troop-members-focus-ring: rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
+  --rmva-troop-members-danger: var(--medot-danger, #f85149);
   display: flex;
   flex-direction: column;
   gap: var(--rmva-troop-members-space-md);
@@ -380,6 +380,6 @@ const dragMember = (index: number, event: PointerEvent): void => {
   }
 }
 .rmva-troop-members-widget__row { position: relative; padding-right: 38px; }
-.rmva-troop-members-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: #8b949e; font-size: 18px; line-height: 1; display: grid; place-items: center; }
-.rmva-troop-members-widget__button--danger:hover, .rmva-troop-members-widget__button--danger:focus-visible { background: #21262d; color: #f85149; outline: 1px solid #f85149; }
+.rmva-troop-members-widget__button--danger { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: var(--medot-muted, #8b949e); font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.rmva-troop-members-widget__button--danger:hover, .rmva-troop-members-widget__button--danger:focus-visible { background: var(--medot-raised, #21262d); color: var(--medot-danger, #f85149); outline: 1px solid var(--medot-danger, #f85149); }
 </style>

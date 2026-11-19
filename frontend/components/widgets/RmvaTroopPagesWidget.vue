@@ -218,16 +218,16 @@ const handleSpanChange = (index: number, event: Event): void => {
 </template>
 
 <style scoped>
-.rmva-troop-pages-widget__delete { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: #8b949e; font-size: 18px; cursor: pointer; }
-.rmva-troop-pages-widget__delete:hover, .rmva-troop-pages-widget__delete:focus-visible { color: #f85149; background: #21262d; outline: 1px solid #f85149; }
+.rmva-troop-pages-widget__delete { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--ui-radius, 0px); background: transparent; color: var(--medot-muted, #8b949e); font-size: 18px; cursor: pointer; }
+.rmva-troop-pages-widget__delete:hover, .rmva-troop-pages-widget__delete:focus-visible { color: var(--medot-danger, #f85149); background: var(--medot-raised, #21262d); outline: 1px solid var(--medot-danger, #f85149); }
 .rmva-troop-pages-widget__conditions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .rmva-troop-pages-widget__conditions label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.rmva-troop-pages-widget__conditions input { color: #e6edf3; background: #0d1117; border: 1px solid #30363d; padding: 6px; }
+.rmva-troop-pages-widget__conditions input { color: var(--medot-text-strong, #e6edf3); background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border, #30363d); padding: 6px; }
 .rmva-troop-pages-widget {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -237,14 +237,14 @@ const handleSpanChange = (index: number, event: Event): void => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
   padding: 7px 38px 7px 10px;
 }
 
 .rmva-troop-pages-widget__title {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-weight: 600;
 }
 
@@ -255,7 +255,7 @@ const handleSpanChange = (index: number, event: Event): void => {
 }
 
 .rmva-troop-pages-widget__label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 12px;
   font-weight: 600;
 }
@@ -263,9 +263,9 @@ const handleSpanChange = (index: number, event: Event): void => {
 .rmva-troop-pages-widget__select {
   box-sizing: border-box;
   min-width: 118px;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
   border-radius: var(--ui-radius, 0px);
   padding: 6px 10px;
   font-size: 13px;
@@ -275,18 +275,18 @@ const handleSpanChange = (index: number, event: Event): void => {
 }
 
 .rmva-troop-pages-widget__select:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-troop-pages-widget__meta {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
 }
 
 .rmva-troop-pages-widget__chip {
   border-radius: var(--ui-radius, 0px);
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 8px;
   font-size: 12px;
   font-weight: 600;
@@ -294,7 +294,7 @@ const handleSpanChange = (index: number, event: Event): void => {
 
 .rmva-troop-pages-widget__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }

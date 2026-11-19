@@ -76,14 +76,14 @@ function click(event: MouseEvent): void { if (!canvas.value || !map.value) retur
 
 <style scoped>
 .command-location { display: flex; flex-direction: column; gap: 6px; }
-button { padding: 8px 12px; background: #0d1117; color: #e6edf3; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); font: inherit; cursor: pointer; }
-button:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
-.location-dialog { width: min(1200px, calc(100vw - 40px)); height: min(850px, calc(100dvh - 40px)); box-sizing: border-box; padding: 0; background: #161b22; color: #e6edf3; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); }
+button { padding: 8px 12px; background: var(--medot-canvas, #0d1117); color: var(--medot-text-strong, #e6edf3); border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
+.location-dialog { width: min(1200px, calc(100vw - 40px)); height: min(850px, calc(100dvh - 40px)); box-sizing: border-box; padding: 0; background: var(--medot-surface, #161b22); color: var(--medot-text-strong, #e6edf3); border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); }
 .location-dialog[open] { display: flex; flex-direction: column; }
 .location-dialog::backdrop { background: rgba(0,0,0,.7); }
-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #30363d; flex: none; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--medot-border, #30363d); flex: none; }
 header strong { overflow-wrap: anywhere; }
 p { padding: 0 16px; flex: none; }
-.location-map { flex: 1; min-height: 0; overflow: auto; padding: 16px; background: #0d1117; }
-canvas { display: block; cursor: crosshair; image-rendering: pixelated; border: 1px solid #484f58; }
+.location-map { flex: 1; min-height: 0; overflow: auto; padding: 16px; background: var(--medot-canvas, #0d1117); }
+canvas { display: block; cursor: crosshair; image-rendering: pixelated; border: 1px solid var(--medot-border-strong, #484f58); }
 </style>

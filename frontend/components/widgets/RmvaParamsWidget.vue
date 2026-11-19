@@ -83,7 +83,7 @@ const handleInput = (index: number, event: Event): void => {
 
 <style scoped>
 .rmva-params-widget {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -98,18 +98,18 @@ const handleInput = (index: number, event: Event): void => {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
   padding: 8px 10px;
 }
 
 .rmva-params-widget__label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
 }
 
 .rmva-params-widget__value {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-weight: 600;
 }
 
@@ -117,9 +117,9 @@ const handleInput = (index: number, event: Event): void => {
   grid-column: 1 / -1;
   width: 100%;
   box-sizing: border-box;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  color: var(--medot-text-strong, #e6edf3);
   border-radius: var(--ui-radius, 0px);
   padding: 8px 10px;
   font-size: 13px;
@@ -128,13 +128,13 @@ const handleInput = (index: number, event: Event): void => {
 }
 
 .rmva-params-widget__input:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-params-widget__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }

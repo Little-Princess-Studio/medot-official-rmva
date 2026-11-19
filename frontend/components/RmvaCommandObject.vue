@@ -192,17 +192,17 @@ function channel(event: Event, key: string): void {
 .command-object { display: flex; flex-direction: column; gap: 8px; }
 .object-trigger { display:flex;align-items:center;gap:12px;flex-wrap:wrap; }
 .object-trigger .command-object__swatch { width:48px; }
-.object-dialog { width:min(900px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;background:#161b22;color:#e6edf3;border:1px solid #484f58;border-radius: var(--ui-radius, 0px); }
+.object-dialog { width:min(900px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;background:var(--medot-surface, #161b22);color:var(--medot-text-strong, #e6edf3);border:1px solid var(--medot-border-strong, #484f58);border-radius: var(--ui-radius, 0px); }
 .object-dialog[open] { display:flex;flex-direction:column; }
 .object-dialog::backdrop { background:rgba(0,0,0,.7); }
 header,footer { display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;flex:none; }
 footer { justify-content:flex-end; }
 .object-dialog__body { padding:16px;min-height:0;overflow:auto; }
-button { padding:8px 12px;font:inherit;background:#0d1117;color:#e6edf3;border:1px solid #484f58;border-radius: var(--ui-radius, 0px);cursor:pointer; }
+button { padding:8px 12px;font:inherit;background:var(--medot-canvas, #0d1117);color:var(--medot-text-strong, #e6edf3);border:1px solid var(--medot-border-strong, #484f58);border-radius: var(--ui-radius, 0px);cursor:pointer; }
 nav { display:flex;flex-wrap:wrap;gap:8px; }
 .effect-preview { width:100%;height:auto;border-radius: var(--ui-radius, 0px); }
 label { display: flex; align-items: center; gap: 8px; }
-input[type='number'] { width: 70px; color: #e6edf3; background: #0d1117; border: 1px solid #484f58; padding: 5px; }
-input[type='range'] { flex: 1; accent-color: #58a6ff; }
-.command-object__swatch { height: 28px; border: 1px solid #484f58; }
+input[type='number'] { width: 70px; color: var(--medot-text-strong, #e6edf3); background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border-strong, #484f58); padding: 5px; }
+input[type='range'] { flex: 1; accent-color: var(--medot-accent, #58a6ff); }
+.command-object__swatch { height: 28px; border: 1px solid var(--medot-border-strong, #484f58); }
 </style>

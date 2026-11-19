@@ -158,7 +158,7 @@ watch([graphicsDir, rtpPath], () => {
 .rmva-animation-widget {
   position: relative;
   display: inline-grid;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -166,10 +166,10 @@ watch([graphicsDir, rtpPath], () => {
   display: grid;
   width: min(224px, 100%);
   gap: 8px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
-  color: #e6edf3;
+  background: var(--medot-surface, #161b22);
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px;
   text-align: left;
   cursor: pointer;
@@ -179,14 +179,14 @@ watch([graphicsDir, rtpPath], () => {
 
 .rmva-animation-widget__trigger:hover,
 .rmva-animation-widget__trigger:focus-visible {
-  border-color: #58a6ff;
-  background: #21262d;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.18);
+  border-color: var(--medot-accent, #58a6ff);
+  background: var(--medot-raised, #21262d);
+  box-shadow: 0 0 0 2px rgb(var(--medot-accent-rgb, 88 166 255) / 0.18);
 }
 
 .rmva-animation-widget__trigger:hover .rmva-animation-widget__preview,
 .rmva-animation-widget__trigger:focus-visible .rmva-animation-widget__preview {
-  border-color: rgba(88, 166, 255, 0.7);
+  border-color: rgb(var(--medot-accent-rgb, 88 166 255) / 0.7);
 }
 
 .rmva-animation-widget__preview {
@@ -194,9 +194,9 @@ watch([graphicsDir, rtpPath], () => {
   align-items: center;
   justify-content: center;
   min-height: 96px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #0d1117;
+  background: var(--medot-canvas, #0d1117);
   overflow: hidden;
 }
 
@@ -214,14 +214,14 @@ watch([graphicsDir, rtpPath], () => {
 
 .rmva-animation-widget__empty,
 .rmva-animation-widget__picker-empty {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
 
 .rmva-animation-widget__name {
   overflow: hidden;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 12px;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -229,16 +229,16 @@ watch([graphicsDir, rtpPath], () => {
 }
 
 .rmva-animation-widget__name--empty {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-style: italic;
 }
 
 .rmva-animation-widget__change {
   justify-self: start;
-  border: 1px solid rgba(88, 166, 255, 0.45);
+  border: 1px solid rgb(var(--medot-accent-rgb, 88 166 255) / 0.45);
   border-radius: var(--ui-radius, 0px);
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 8px;
   font-size: 11px;
   font-weight: 700;
@@ -254,9 +254,9 @@ watch([graphicsDir, rtpPath], () => {
   width: min(280px, 84vw);
   max-height: 280px;
   overflow: auto;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
   box-shadow: none;
   padding: 6px;
 }
@@ -266,7 +266,7 @@ watch([graphicsDir, rtpPath], () => {
   border: 0;
   border-radius: var(--ui-radius, 0px);
   background: transparent;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   padding: 8px 10px;
   text-align: left;
   cursor: pointer;
@@ -276,12 +276,12 @@ watch([graphicsDir, rtpPath], () => {
 .rmva-animation-widget__picker-option:hover,
 .rmva-animation-widget__picker-option:focus-visible,
 .rmva-animation-widget__picker-option--selected {
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
 }
 
 .rmva-animation-widget__picker-option--none {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-style: italic;
 }
 

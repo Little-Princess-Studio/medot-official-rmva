@@ -248,7 +248,7 @@ const handlePositionSelect = (x: number, y: number): void => {
   grid-column: 1 / -1;
   width: 100%;
   box-sizing: border-box;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
 }
 
@@ -261,15 +261,15 @@ const handlePositionSelect = (x: number, y: number): void => {
 }
 
 .rmva-system-widget__title {
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 13px;
   font-weight: 700;
 }
 
 .rmva-system-widget__badge {
   border-radius: var(--ui-radius, 0px);
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: rgb(var(--medot-accent-rgb, 88 166 255) / 0.12);
+  color: var(--medot-accent, #58a6ff);
   padding: 3px 9px;
   font-size: 11px;
   font-weight: 700;
@@ -277,7 +277,7 @@ const handlePositionSelect = (x: number, y: number): void => {
 
 .rmva-system-widget__empty {
   margin: 0;
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 13px;
   font-style: italic;
 }
@@ -293,9 +293,9 @@ const handlePositionSelect = (x: number, y: number): void => {
   align-content: start;
   gap: 6px;
   min-width: 0;
-  border: 1px solid #30363d;
+  border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
-  background: #161b22;
+  background: var(--medot-surface, #161b22);
   padding: 10px;
 }
 
@@ -312,7 +312,7 @@ const handlePositionSelect = (x: number, y: number): void => {
 }
 
 .rmva-vehicle-widget__label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -320,7 +320,7 @@ const handlePositionSelect = (x: number, y: number): void => {
 }
 
 .rmva-vehicle-widget__sub-label {
-  color: #8b949e;
+  color: var(--medot-muted, #8b949e);
   font-size: 11px;
   font-weight: 600;
 }
@@ -328,7 +328,7 @@ const handlePositionSelect = (x: number, y: number): void => {
 .rmva-vehicle-widget__summary {
   margin: 0;
   overflow: hidden;
-  color: #e6edf3;
+  color: var(--medot-text-strong, #e6edf3);
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;

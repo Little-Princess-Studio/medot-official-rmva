@@ -169,15 +169,15 @@ function apply(commands: RmvaEventCommand[]): void {
 </template>
 
 <style scoped>
-.rmva-node-command { min-width: 180px; max-width: 260px; font-size: 12px; color: var(--text-primary, #c9d1d9); }
+.rmva-node-command { min-width: 180px; max-width: 260px; font-size: 12px; color: var(--text-primary, var(--medot-text, #c9d1d9)); }
 .rmva-node-command__summary { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 8px; }
 .rmva-node-command pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
-.rmva-node-command__text { box-sizing: border-box; width: 100%; resize: vertical; background: var(--bg-primary, #0d1117); border: 1px solid var(--border-color, #30363d); border-radius: var(--ui-radius, 0px); color: inherit; padding: 6px; font: inherit; margin-bottom: 6px; }
-button { min-height: 26px; padding: 3px 8px; border: 1px solid var(--border-color, #30363d); border-radius: var(--ui-radius, 0px); background: var(--bg-tertiary, #21262d); color: inherit; cursor: pointer; }
-button:hover { background: var(--bg-hover, #30363d); }
-button:focus-visible { outline: 2px solid var(--accent-color, #58a6ff); outline-offset: 2px; }
+.rmva-node-command__text { box-sizing: border-box; width: 100%; resize: vertical; background: var(--bg-primary, var(--medot-canvas, #0d1117)); border: 1px solid var(--border-color, var(--medot-border, #30363d)); border-radius: var(--ui-radius, 0px); color: inherit; padding: 6px; font: inherit; margin-bottom: 6px; }
+button { min-height: 26px; padding: 3px 8px; border: 1px solid var(--border-color, var(--medot-border, #30363d)); border-radius: var(--ui-radius, 0px); background: var(--bg-tertiary, var(--medot-raised, #21262d)); color: inherit; cursor: pointer; }
+button:hover { background: var(--bg-hover, var(--medot-border, #30363d)); }
+button:focus-visible { outline: 2px solid var(--accent-color, var(--medot-accent, #58a6ff)); outline-offset: 2px; }
 button:disabled { opacity: .5; cursor: default; }
-.rmva-node-command__dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 16px; border: 1px solid var(--border-color, #30363d); border-radius: var(--ui-radius, 0px); background: var(--bg-secondary, #161b22); color: var(--text-primary, #c9d1d9); overflow: auto; }
+.rmva-node-command__dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 16px; border: 1px solid var(--border-color, var(--medot-border, #30363d)); border-radius: var(--ui-radius, 0px); background: var(--bg-secondary, var(--medot-surface, #161b22)); color: var(--text-primary, var(--medot-text, #c9d1d9)); overflow: auto; }
 .rmva-node-command__dialog::backdrop { background: #0009; }
 header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 </style>

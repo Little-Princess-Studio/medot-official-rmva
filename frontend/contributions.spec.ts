@@ -16,6 +16,7 @@ import { createProjectFromTemplate, listProjectEngines, listTemplates } from '@c
 import { scaffoldRmva, scaffoldRmvaGodot } from './scaffold';
 import { rmvaAssetLandingProvider } from './assetLanding';
 import { insertWalkingWorkflow } from './templateCanvasWorkflows';
+import { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
 
 const fsMocks = vi.hoisted(() => ({
   mkdirMock: vi.fn(),
@@ -99,10 +100,21 @@ describe('rmva-support contributions', () => {
       ]);
       expect(manifest.contributes?.templateCanvasWorkflows).toEqual([
         {
+          id: 'rmva-tilemap', requiredModelCapabilities: ['image'], projectTemplateId: 'rmva',
+          kind: 'tilemap', insertion: 'wrap', label: 'assetCanvas.tilemap.title', description: 'assetCanvas.tilemap.description',
+          icon: 'mapStitch', factory: 'insertTilemapWorkflow'
+        },
+        {
+          id: 'rmva-desert-town', requiredModelCapabilities: ['image'], projectTemplateId: 'rmva',
+          kind: 'desert-town', insertion: 'wrap', label: 'assetCanvas.desertTown.title', description: 'assetCanvas.desertTown.description',
+          icon: 'mapStitch', factory: 'insertDesertTownWorkflow'
+        },
+        {
           id: 'walking-subgraph',
           requiredModelCapabilities: ['image', 'walking-video'],
           projectTemplateId: 'rmva',
           kind: 'subgraph',
+          insertion: 'factory',
           label: 'assetCanvas.subgraph.walking',
           description: 'assetCanvas.palette.descriptions.walkingSubgraph',
           icon: 'walkingSubgraph',
@@ -114,6 +126,7 @@ describe('rmva-support contributions', () => {
           requiredModelCapabilities: ['image', 'walking-video'],
           projectTemplateId: 'rmva',
           kind: 'preset',
+          insertion: 'factory',
           label: 'assetCanvas.walking.title',
           description: 'assetCanvas.palette.descriptions.walkingPreset',
           icon: 'walkingPreset',
@@ -224,7 +237,7 @@ describe('rmva-support contributions', () => {
       await registerRmvaSupportPlugin();
 
       expect(pluginRegistry.getTemplateCanvasWorkflows('rmva').map((workflow) => workflow.id))
-        .toEqual(['walking-subgraph', 'walking-preset']);
+        .toEqual(['rmva-tilemap', 'rmva-desert-town', 'walking-subgraph', 'walking-preset']);
       expect(pluginRegistry.getTemplateCanvasWorkflows('standard')).toEqual([]);
       expect(pluginRegistry.getTemplateCanvasWorkflows(undefined)).toEqual([]);
 
@@ -302,6 +315,7 @@ describe('rmva-support contributions', () => {
         scaffoldRmvaGodot,
         rmvaAssetLandingProvider,
         insertWalkingWorkflow,
+        insertTilemapWorkflow,
         registerRmvaProjectWorkflow: vi.fn()
       }));
       const loader = new PluginLoader(importRuntimeModuleMock);
@@ -331,7 +345,7 @@ describe('rmva-support contributions', () => {
       expect(pluginRegistry.getEditorSurface('event-editor')?.component).toBe('RmvaMapEventEditor');
       expect(pluginRegistry.getEditorSurface('palette')?.component).toBe('RmvaTilesetPalette');
       expect(pluginRegistry.getTemplateCanvasWorkflows('rmva').map((workflow) => workflow.id))
-        .toEqual(['walking-subgraph', 'walking-preset']);
+        .toEqual(['rmva-tilemap', 'rmva-desert-town', 'walking-subgraph', 'walking-preset']);
       expect(pluginRegistry.getTemplateCanvasWorkflow('rmva', 'walking-subgraph')?.factory)
         .toBe(insertWalkingWorkflow);
 

@@ -33,10 +33,10 @@ function input(event: Event): void {
 </template>
 
 <style scoped>
-.ruby-editor { position: relative; min-width: 0; height: 240px; background: #0d1117; border: 1px solid #484f58; border-radius: var(--ui-radius, 0px); overflow: hidden; }
-.ruby-editor:focus-within { outline: 2px solid #58a6ff; outline-offset: 2px; }
+.ruby-editor { position: relative; min-width: 0; height: 240px; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); overflow: hidden; }
+.ruby-editor:focus-within { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: 2px; }
 .ruby-editor pre, .ruby-editor textarea { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 10px 12px; box-sizing: border-box; border: 0; font: 13px/1.6 ui-monospace, Consolas, monospace; tab-size: 2; white-space: pre; }
 .ruby-editor pre { overflow: hidden; pointer-events: none; }
-.ruby-editor textarea { overflow: auto; resize: none; background: transparent; color: transparent; caret-color: #e6edf3; -webkit-text-fill-color: transparent; outline: none; }
+.ruby-editor textarea { overflow: auto; resize: none; background: transparent; color: transparent; caret-color: var(--medot-text-strong, #e6edf3); -webkit-text-fill-color: transparent; outline: none; }
 .ruby-editor textarea::selection { background: #388bfd66; }
 </style>

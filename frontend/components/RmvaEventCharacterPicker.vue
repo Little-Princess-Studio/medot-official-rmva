@@ -59,10 +59,10 @@ function backdrop(event: MouseEvent): void { if (event.target === dialog.value) 
   </dialog>
 </template>
 <style scoped>
-.character-picker { width:100%;padding:12px;display:flex;flex-direction:column;gap:12px;align-items:center;background:#0d1117;color:#e6edf3;border:1px solid #484f58;border-radius: var(--ui-radius, 0px);cursor:pointer; }
-dialog { width:min(640px,calc(100vw - 32px));max-height:85vh;overflow:auto;padding:20px;background:#161b22;color:#e6edf3;border:1px solid #484f58;border-radius: var(--ui-radius, 0px); }
+.character-picker { width:100%;padding:12px;display:flex;flex-direction:column;gap:12px;align-items:center;background:var(--medot-canvas, #0d1117);color:var(--medot-text-strong, #e6edf3);border:1px solid var(--medot-border-strong, #484f58);border-radius: var(--ui-radius, 0px);cursor:pointer; }
+dialog { width:min(640px,calc(100vw - 32px));max-height:85vh;overflow:auto;padding:20px;background:var(--medot-surface, #161b22);color:var(--medot-text-strong, #e6edf3);border:1px solid var(--medot-border-strong, #484f58);border-radius: var(--ui-radius, 0px); }
 dialog::backdrop { background:rgba(0,0,0,.65); }
 footer { display:flex;justify-content:flex-end;gap:8px;margin-top:16px; }
-footer button { padding:8px 16px;background:#21262d;color:#e6edf3;border:1px solid #484f58;border-radius: var(--ui-radius, 0px);cursor:pointer; }
-:focus-visible { outline:2px solid #58a6ff;outline-offset:2px; }
+footer button { padding:8px 16px;background:var(--medot-raised, #21262d);color:var(--medot-text-strong, #e6edf3);border:1px solid var(--medot-border-strong, #484f58);border-radius: var(--ui-radius, 0px);cursor:pointer; }
+:focus-visible { outline:2px solid var(--medot-accent, #58a6ff);outline-offset:2px; }
 </style>
