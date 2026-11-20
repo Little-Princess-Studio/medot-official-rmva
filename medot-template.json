@@ -3,6 +3,15 @@
   "pluginId": "rmva-support",
   "templateIds": ["rmva"],
   "frontend": "frontend/index.ts",
+  "offlineReaders": [
+    {
+      "readerId": "rmva-support.persisted",
+      "readerContractMajor": 1,
+      "kinds": ["map", "event", "database", "text"],
+      "dataFormatVersions": ["medot-json.v1"],
+      "readerEntry": "readers/persisted.ts"
+    }
+  ],
   "composition": {
     "kind": "template",
     "forTemplates": ["rmva"],
