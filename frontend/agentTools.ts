@@ -1,4 +1,6 @@
+import { registerTemplateSkills } from '@core/agent/templateSkills';
 import { createDatabaseDomainTools, registerTemplateToolProvider } from '@core/agent/templateTools';
+import { version } from '../package.json';
 import { createRmvaEventTools } from './agentEvents';
 
 export function registerRmvaAgentTools(): void {
@@ -13,4 +15,13 @@ export function registerRmvaAgentTools(): void {
     },
     items: { name: { type: 'string', required: true }, description: { type: 'string' }, note: { type: 'string' }, price: { type: 'number', min: 0 } }
   }), ...createRmvaEventTools(projectPath)]);
+  registerTemplateSkills('rmva-support', version, [{
+    id: 'native-event-pages',
+    name: 'RMVA event pages and database rows',
+    description: 'Read and validate VX Ace event pages, edit retained text or Switch 1 conditions, and patch supported database rows.',
+    instructions: () => import('./skills/native-event-pages/SKILL.md?raw').then(module => module.default),
+    references: {
+      'references/native-preservation.md': () => import('./skills/native-event-pages/references/native-preservation.md?raw').then(module => module.default)
+    }
+  }]);
 }
