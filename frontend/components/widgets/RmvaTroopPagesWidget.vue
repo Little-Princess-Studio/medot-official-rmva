@@ -4,8 +4,9 @@ import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
 import { useProjectStore } from '@core/store/useProjectStore';
 import { readRmvaState, independentGraph } from '../../projectWorkflow';
 import { pageGraph } from '../../database/eventPage';
-import { importEventCommands, type RmvaEventCommand } from '../../eventCommands';
-import { commandListToFlow, flowToCommandList } from '../../database/eventConvert';
+import type { RmvaEventCommand } from '../../eventCommands';
+import { isCommandList, troopPageKey } from '../../database/eventDatabaseDrafts';
+import { commitDatabaseCommands } from '../../database/eventDatabaseOwner';
 import RmvaDatabaseCommandEditor from './RmvaDatabaseCommandEditor.vue';
 import { i18n } from '@core/i18n';
 import type { FieldSchema } from '@core/schema/types';
@@ -20,6 +21,7 @@ const $t = i18n.global.t;
 const SPAN_LABEL: Readonly<Record<number, string>> = { 0: 'Battle', 1: 'Turn End', 2: 'Moment' };
 
 interface TroopPageRow {
+  key: string;
   index: number;
   pageNumber: number;
   span: number;
@@ -50,46 +52,30 @@ const deletePage = async (index: number): Promise<void> => {
   }
   const next = pages.value.map((page, i) => {
     const source = typeof page.__sourcePageIndex === 'number' ? page.__sourcePageIndex : i;
-    return { ...page, __sourcePageIndex: source, ...(page.__pageOrigin || source < 0 || !origins[source] ? {} : { __pageOrigin: origins[source] }) };
+    return { ...page, ...(rowContext ? { __pageKey: troopPageKey(page, i) } : {}), __sourcePageIndex: source, ...(page.__pageOrigin || source < 0 || !origins[source] ? {} : { __pageOrigin: origins[source] }) };
   });
   emit('update:modelValue', next.filter((_, i) => i !== index));
 };
-const editing = ref<{ index: number; commands: RmvaEventCommand[] } | null>(null);
+const selectedPage = ref<{ readonly rowId: string; readonly pageKey: string } | null>(null);
 const chinese = computed(() => i18n.global.locale.value === 'zh-CN');
 const addPage = (): void => {
-  emit('update:modelValue', [...pages.value.map((page, index) => ({ ...page, __sourcePageIndex: page.__sourcePageIndex ?? index })), { __sourcePageIndex: -1, span: 0, condition: { turnEnding: false, turnValid: false, turnA: 0, turnB: 0, enemyValid: false, enemyIndex: 0, enemyHp: 50, actorValid: false, actorId: 1, actorHp: 50, switchValid: false, switchId: 1 }, list: [], __commands: [] }]);
+  emit('update:modelValue', [...pages.value.map((page, index) => ({ ...page, __pageKey: troopPageKey(page, index), __sourcePageIndex: page.__sourcePageIndex ?? index })), { __pageKey: `new-${crypto.randomUUID()}`, __sourcePageIndex: -1, span: 0, condition: { turnEnding: false, turnValid: false, turnA: 0, turnB: 0, enemyValid: false, enemyIndex: 0, enemyHp: 50, actorValid: false, actorId: 1, actorHp: 50, switchValid: false, switchId: 1 }, list: [], __commands: [] }]);
 };
 const rowContext = inject(ROW_CONTEXT_KEY, undefined);
-const openCommands = async (index: number): Promise<void> => {
-  const project = useProjectStore();
-  const page = pages.value[index];
-  if (!isTroopPageValue(page)) return;
-  if (Array.isArray(page.__commands)) { editing.value = { index, commands: page.__commands }; return; }
-  if (project.project.projectPath) {
-    const { state } = await readRmvaState(project.project.projectPath);
-    const root = independentGraph(state.graphs['Troops.rvdata2']);
-    const rows = Array.isArray(root.items) ? root.items : [];
-    const troop = rows.map(value => pageGraph(value)).find(value => Number(value?.ivars?.['@id']) === Number(rowContext?.row.value.id));
-    const nativePages = troop?.ivars?.['@pages'];
-    const sourceIndex = typeof page.__sourcePageIndex === 'number' ? page.__sourcePageIndex : index;
-    const native = nativePages && typeof nativePages === 'object' && 'items' in nativePages && Array.isArray(nativePages.items) ? pageGraph(nativePages.items[sourceIndex]) : null;
-    const list = native?.ivars?.['@list'];
-    if (list && typeof list === 'object' && 'items' in list && Array.isArray(list.items)) {
-      editing.value = { index, commands: importEventCommands(list.items) }; return;
-    }
-  }
-  const commands: RmvaEventCommand[] = [];
-  for (const value of page.list ?? []) {
-    if (typeof value !== 'object' || value === null || !('code' in value) || typeof value.code !== 'number') continue;
-    commands.push({ code: value.code, indent: 'indent' in value ? Number(value.indent) : 0, parameters: 'parameters' in value && Array.isArray(value.parameters) ? value.parameters : [] });
-  }
-  editing.value = { index, commands: flowToCommandList(commandListToFlow(commands)) };
-};
-const saveCommands = (commands: RmvaEventCommand[]): void => {
-  if (!editing.value) return;
-  const index = editing.value.index;
-  emit('update:modelValue', pages.value.map((page, i) => i === index ? { ...page, list: commands, __commands: commands } : page));
-};
+const rowId = computed(() => {
+  const id = rowContext?.row.value.id;
+  return typeof id === 'string' || typeof id === 'number' ? String(id) : null;
+});
+const editing = computed(() => {
+  const target = selectedPage.value;
+  if (!target || target.rowId !== rowId.value) return null;
+  const { rowId: id, pageKey } = target;
+  const page = pages.value.find((page, index) => isTroopPageValue(page) && troopPageKey(page, index) === pageKey);
+  if (!isTroopPageValue(page) || !isCommandList(page.__commands)) return null;
+  const basis = JSON.stringify(page.__commands);
+  return { key: JSON.stringify([id, pageKey, basis]), id: `troop-${id}-${pageKey}`, commands: page.__commands,
+    save: (commands: RmvaEventCommand[]) => commitDatabaseCommands({ table: 'troops', ...target }, basis, commands) };
+});
 const conditionFields = [
   ['turnEnding', 'Turn end', '回合结束', 'boolean'], ['turnValid', 'Turn condition', '回合条件', 'boolean'], ['turnA', 'First turn', '起始回合', 'number'], ['turnB', 'Interval', '间隔回合', 'number'],
   ['enemyValid', 'Enemy HP condition', '敌人HP条件', 'boolean'], ['enemyIndex', 'Enemy index (0-based)', '敌人序号（从0开始）', 'number'], ['enemyHp', 'Enemy HP %', '敌人HP百分比', 'number'],
@@ -110,11 +96,12 @@ const rows = computed<TroopPageRow[]>(() => {
   return pages.value.flatMap((page, index) => {
     if (!isTroopPageValue(page)) return [];
     return [{
+      key: troopPageKey(page, index),
       index,
       pageNumber: index + 1,
       span: page.span,
       spanLabel: SPAN_LABEL[page.span] ?? `#${page.span}`,
-      commandCount: Array.isArray(page.list) ? page.list.length : 0
+      commandCount: isCommandList(page.__commands) ? page.__commands.length : Array.isArray(page.list) ? page.list.length : 0
     }];
   });
 });
@@ -146,14 +133,15 @@ const handleSpanChange = (index: number, event: Event): void => {
     </button>
     <RmvaDatabaseCommandEditor
       v-if="editing"
+      :key="editing.key"
       :commands="editing.commands"
-      :event-id="`troop-page-${editing.index}`"
-      @save="saveCommands"
-      @close="editing = null"
+      :event-id="editing.id"
+      :commit="editing.save"
+      @close="selectedPage = null"
     />
     <div
       v-for="row in rows"
-      :key="row.pageNumber"
+      :key="row.key"
       class="rmva-troop-pages-widget__row"
     >
       <button
@@ -189,7 +177,7 @@ const handleSpanChange = (index: number, event: Event): void => {
       <span class="rmva-troop-pages-widget__chip">{{ row.commandCount }} commands</span>
       <button
         type="button"
-        @click="openCommands(row.index)"
+        @click="selectedPage = rowId === null ? null : { rowId, pageKey: row.key }"
       >
         {{ chinese ? '编辑战斗事件' : 'Edit battle event' }}
       </button>

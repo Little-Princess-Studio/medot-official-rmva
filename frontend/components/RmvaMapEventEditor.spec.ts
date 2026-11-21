@@ -1,23 +1,40 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { nextTick } from 'vue';
+import { defineComponent, nextTick, type PropType } from 'vue';
+import type { EventLogicDraftView } from '@core/components/EventLogicEditor.vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RmvaMapEventEditor from './RmvaMapEventEditor.vue';
 import { useProjectStore, type MapEventPageSummary } from '@core/store/useProjectStore';
 import { newEventPage } from '../database/eventPage';
 
-const service = vi.hoisted(() => ({ loadEventData: vi.fn(), saveCurrent: vi.fn(async () => true) }));
-vi.mock('@core/services/EventFileService', () => ({ getEventService: () => service }));
+const service = vi.hoisted(() => ({ loadEventData: vi.fn(), registered: vi.fn() }));
+vi.mock('@core/services/EventFileService', () => ({ getEventService: () => service, getProjectEventService: () => service }));
 vi.mock('./RmvaEventPageSettings.vue', () => ({ default: { props: ['modelValue'], template: '<aside />' } }));
 
 vi.mock('@core/components/EventLogicEditor.vue', () => ({
-  default: {
+  default: defineComponent({
     name: 'EventLogicEditor',
-    props: { eventId: { type: String, required: true } },
+    props: { eventId: { type: String, required: true }, registerDraftView: { type: Function as PropType<(view: EventLogicDraftView) => () => void>, default: undefined } },
     emits: ['close'],
-    setup() { return { saveCurrent: service.saveCurrent }; },
+    async mounted() {
+      const { contentRevision } = await import('@core/agent/editOperations');
+      const revision = await contentRevision(await service.loadEventData(this.eventId));
+      let saving = false;
+      if (!this.registerDraftView) return;
+      this.registerDraftView({
+        canInstall: basis => typeof basis !== 'string' && basis.expectedRevision === revision
+          && basis.expectedViewRevision === this.eventId && saving === !!basis.saving,
+        install: Object.assign(() => undefined, { actions: {
+          inspect: () => ({ viewRevision: this.eventId, dirty: false, canUndo: false, canRedo: false }),
+          history: () => false,
+          save: async () => ({ changed: false, revision, persistence: 'none' as const }),
+          reserveInstall() { saving = true; return () => { saving = false; }; }
+        } })
+      });
+      service.registered(this.eventId);
+    },
     template: '<div data-editor="inner-event" :data-event-id="eventId"><slot name="page-controls" /></div>'
-  }
+  })
 }));
 
 function seedEvent(pages: MapEventPageSummary[]): void {
@@ -42,8 +59,8 @@ const twoPages: MapEventPageSummary[] = [
 describe('RmvaMapEventEditor', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    service.loadEventData.mockResolvedValue({ templateData: { page: newEventPage() } });
-    service.saveCurrent.mockResolvedValue(true);
+    service.registered.mockClear();
+    service.loadEventData.mockImplementation(async (id: string) => ({ metadata: { id }, templateData: { page: newEventPage() } }));
   });
 
   it('renders a page tab per page and forwards the active page id to the inner editor', () => {
@@ -64,10 +81,11 @@ describe('RmvaMapEventEditor', () => {
     store.activeEventId = 'map1-ev7-p0';
     const wrapper = mount(RmvaMapEventEditor, { props: { eventId: 'map1-ev7-p0' } });
     await flushPromises();
+    await vi.waitFor(() => expect(service.registered).toHaveBeenCalledWith('map1-ev7-p0'));
 
     await wrapper.findAll('[data-page-index]')[1].trigger('click');
 
-    expect(store.activeEventId).toBe('map1-ev7-p1');
+    await vi.waitFor(() => expect(store.activeEventId).toBe('map1-ev7-p1'));
   });
 
   it('shows the active page number and marks conditional pages', () => {

@@ -168,6 +168,7 @@ function* projectObjects(input: ReaderInput, files: ReaderInput['files']): Gener
       for (const rowId of Object.keys(table).sort()) {
         const row = record(table[rowId]);
         if (!row || !token(rowId)) throw new ReaderFailure('invalidProjection');
+        if (row.__deleted === true) continue;
         const nativeId = token(row.id) || (typeof row.id === 'number' && Number.isSafeInteger(row.id)) ? row.id : undefined;
         const hints = { tableId, rowId, ...(nativeId === undefined ? {} : { nativeId }) };
         const key = JSON.stringify([tableId, rowId]);

@@ -39,13 +39,14 @@ describe('RMVA saved projections', () => {
   });
 
   it('reads mapped actor records without claiming native data was parsed', async () => {
-    const actors = file('data/database/actors.json', { '17': { id: 17, name: 'Ralph', nickname: '', note: '', classId: 1, initialLevel: 1,
+    const actors = file('data/database/actors.json', { '9': { id: 9, name: 'Deleted Actor', __deleted: true }, '17': { id: 17, name: 'Ralph', nickname: '', note: '', classId: 1, initialLevel: 1,
       maxLevel: 99, characterName: 'Actor1', faceIndex: 0, equips: [1, 0, 0, 0, 0] } });
     // Deliberately JSON-shaped to prove dispatch is based on the saved path/format,
     // not on the raw file content looking parseable to JSON.parse.
     const raw = file('RMProject/Data/Actors.rvdata2', { '5': { id: 5, name: 'Not a projection' } });
     const result = await readValidated(input('database', raw, actors));
     expect(result.summaries).toMatchObject([{ locator: { objectKey: '["actors","17"]', hints: { nativeId: 17 } }, title: 'Ralph' }]);
+    expect(result.summaries).toHaveLength(1);
     expect(result.partialReasons).toEqual(['rmvaNativeUnsupported']);
     expect((await readValidated(input('database', raw))).summaries).toEqual([]);
     await expect(read({ ...input('database', raw), dataFormatVersion: 'rvdata2.v1' })).rejects.toMatchObject({ code: 'unsupportedInput' });

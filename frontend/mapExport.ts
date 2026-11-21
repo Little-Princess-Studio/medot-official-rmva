@@ -17,7 +17,8 @@ interface RubyHashNode extends JsonGraph {
   entries: [unknown, unknown][];
 }
 
-const TILE_LAYER_NAMES = ['z0', 'z1', 'z2', 'shadow'] as const;
+const NATIVE_PLANE_COUNT = 4;
+const PACKED_PLANE_INDEX = 3;
 const TILE_STRIDE = 48;
 const GLOBAL_TILE_STRIDE = 100000;
 const EVENT_ID_PATTERN = /^0*(\d+)$/;
@@ -43,10 +44,6 @@ function rubyHash(entries: [unknown, unknown][]): RubyHashNode {
   };
 }
 
-function findLayer(layers: RenderLayer[], name: (typeof TILE_LAYER_NAMES)[number]): RenderLayer | undefined {
-  return layers.find((layer) => layer.name === name);
-}
-
 function layerCell(layer: RenderLayer | undefined, x: number, y: number): number {
   const row = layer?.data[y];
   const value = row?.[x];
@@ -63,13 +60,13 @@ function rmvaTileId(globalId: number): number {
 function buildTableData(importedMap: ImportedMap): RubyObjectNode {
   const items: number[] = [];
 
-  for (let z = 0; z < TILE_LAYER_NAMES.length; z += 1) {
-    const layerName = TILE_LAYER_NAMES[z];
-    const layer = findLayer(importedMap.layers, layerName);
+  // RMVA locks plane order; layer names are editor metadata only.
+  for (let z = 0; z < NATIVE_PLANE_COUNT; z += 1) {
+    const layer = importedMap.layers[z];
     for (let y = 0; y < importedMap.height; y += 1) {
       for (let x = 0; x < importedMap.width; x += 1) {
         const value = layerCell(layer, x, y);
-        items.push(layerName === 'shadow' ? value : rmvaTileId(value));
+        items.push(z === PACKED_PLANE_INDEX ? value : rmvaTileId(value));
       }
     }
   }
@@ -77,7 +74,7 @@ function buildTableData(importedMap: ImportedMap): RubyObjectNode {
   return rubyObject('Table', {
     '@xsize': importedMap.width,
     '@ysize': importedMap.height,
-    '@zsize': TILE_LAYER_NAMES.length,
+    '@zsize': NATIVE_PLANE_COUNT,
     '@data': rubyArray(items)
   });
 }

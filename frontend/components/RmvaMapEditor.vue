@@ -12,14 +12,11 @@ import { resolveGraphicUrl } from '../graphicResolver';
 import { useEditorApi, type MapEvent } from '@core/store/editorApi';
 import { useProjectStore, type ToolType } from '@core/store/useProjectStore';
 import {
-  useMapHistory,
   snapshotMapEvent,
   captureEventDocuments,
-  restoreEventDocuments,
   removeEventDocuments,
-  type MapHistoryDirection,
-  type MapHistoryOp
 } from '@core/composables/useMapHistory';
+import { projectMapHistory } from '@core/services/mapHistoryOwner';
 import { useDatabaseStore } from '@core/store/useDatabaseStore';
 import { i18n } from '@core/i18n';
 import { useRmvaMapTools } from '../useRmvaMapTools';
@@ -98,12 +95,12 @@ const rectEnd = ref<GridCoords | null>(null);
 
 // Events are selected by a single click and opened by a double click. Keep the
 // selection local so selecting never opens the event editor modal.
-const selectedEventId = ref<string | null>(null);
+const selectedEventId = computed({ get: () => store.selectedMapEventId, set: value => { store.selectedMapEventId = value; } });
 const isDraggingEvent = ref(false);
 let eventDrag: EventDragState | null = null;
 let tileGestureOpen = false;
 
-const history = useMapHistory({ apply: applyHistoryOp });
+const history = computed(() => projectMapHistory());
 
 // Per-layer offscreen canvases (one per RMVA layer). Tile graphics are rendered
 // here ONCE; a paint re-renders only the changed region of the affected layer.
@@ -222,45 +219,21 @@ function writeTile(mapId: string, x: number, y: number, layer: number, value: nu
   const before = api.getTile(mapId, x, y, layer);
   if (before === value) return;
   api.setTile(mapId, x, y, layer, value);
-  history.record({ kind: 'tile', mapId, layer, x, y, before, after: value });
+  history.value.record({ kind: 'tile', mapId, layer, x, y, before, after: value });
 }
 
 /** Apply one recorded operation while undoing or redoing a gesture. */
-async function applyHistoryOp(op: MapHistoryOp, direction: MapHistoryDirection): Promise<void> {
-  if (op.kind === 'tile') {
-    const value = direction === 'undo' ? op.before : op.after;
-    api.setTile(op.mapId, op.x, op.y, op.layer, value);
-    const layer = rmvaLayers[op.layer];
-    if (layer) renderLayerRegion(layer, op.x - 1, op.y - 1, op.x + 2, op.y + 2);
-    scheduleComposite();
-    return;
-  }
-
-  const target = direction === 'undo' ? op.before : op.after;
-  if (target === null) {
-    api.deleteEvent(op.mapId, op.eventId);
-    if (selectedEventId.value === op.eventId) selectedEventId.value = null;
-    if (op.documents) await removeEventDocuments(op.documents);
-  } else {
-    const snapshot = snapshotMapEvent(target);
-    if (snapshot) api.upsertEvent(op.mapId, snapshot);
-    if (op.documents) await restoreEventDocuments(op.documents);
-  }
-  scheduleComposite();
-}
-
 // Full rebuild (re-render every layer offscreen, then composite) only when the
 // map, its tileset sheets, or the dimensions actually change — NOT on paint.
 // deep:false: layer.data is markRaw so deep traversal can't see tiles anyway.
 watch(
-  () => [store.currentMapId, generation.value, mapWidth.value, mapHeight.value],
+  () => [store.currentMapId, generation.value, mapWidth.value, mapHeight.value, store.resourceVersion],
   () => rebuildAllLayers()
 );
 
 watch(
   () => store.currentMapId,
   () => {
-    history.clear();
     selectedEventId.value = null;
     eventDrag = null;
     isDraggingEvent.value = false;
@@ -300,8 +273,8 @@ function handleHistoryKeydown(event: KeyboardEvent): void {
   if (document.querySelector('dialog[open]')) return;
   if (api.activeEventId.value !== null) return;
   event.preventDefault();
-  if (key === 'y' || event.shiftKey) void history.redo();
-  else void history.undo();
+  if (key === 'y' || event.shiftKey) void history.value.redo();
+  else void history.value.undo();
 }
 
 // Single-inflight composite scheduler: collapses a burst of paint/move events
@@ -657,7 +630,7 @@ function handleCanvasPointerDown(event: PointerEvent): void {
 
   isPainting.value = true;
   tileGestureOpen = true;
-  history.beginGesture(currentTool.value);
+  history.value.beginGesture(currentTool.value);
 
   if (currentTool.value === 'rectangle' && !isShadowLayer.value) {
     rectStart.value = coords;
@@ -670,7 +643,7 @@ function handleCanvasPointerDown(event: PointerEvent): void {
     fillAt(coords);
     isPainting.value = false;
     tileGestureOpen = false;
-    history.commitGesture();
+    history.value.commitGesture();
     return;
   }
 
@@ -707,7 +680,7 @@ function stopPainting(event?: PointerEvent): void {
   rectEnd.value = null;
   if (tileGestureOpen) {
     tileGestureOpen = false;
-    history.commitGesture();
+    history.value.commitGesture();
   }
   const canvas = canvasRef.value;
   if (canvas && event && canvas.hasPointerCapture(event.pointerId)) {
@@ -769,7 +742,7 @@ function finishEventDrag(): void {
   if (!drag.moved) return;
   const after = currentMap.value?.events?.[drag.eventId];
   if (!after) return;
-  history.record({
+  history.value.record({
     kind: 'event',
     mapId: store.currentMapId,
     eventId: drag.eventId,
@@ -797,7 +770,7 @@ function placeEvent(coords: GridCoords): MapEvent | null {
   Object.assign(event, { nativeEventId });
 
   api.upsertEvent(store.currentMapId, event);
-  history.record({
+  history.value.record({
     kind: 'event',
     mapId: store.currentMapId,
     eventId: event.eventId,
@@ -818,7 +791,7 @@ function deleteEventAt(coords: GridCoords): void {
     api.deleteEvent(store.currentMapId, event.eventId);
     if (selectedEventId.value === event.eventId) selectedEventId.value = null;
     if (isActiveEvent(event)) api.activeEventId.value = null;
-    history.record({
+    history.value.record({
       kind: 'event',
       mapId: store.currentMapId,
       eventId: event.eventId,

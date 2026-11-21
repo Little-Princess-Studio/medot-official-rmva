@@ -20,9 +20,14 @@ import { applyRmvaMapOrganization, readRmvaState, registerRmvaProjectWorkflow } 
 import { importMapInfosGraph } from './mapInfos';
 import { rmvaSchemas } from './schemas/schemas';
 import { registerRmvaAgentTools } from './agentTools';
+import { registerRmvaMapResizeOwner } from './mapResizeOwner';
+import { registerTemplateDatabaseSeed } from '@core/plugins/core/templateDatabaseSeeds';
+import { seedRmvaDatabaseRow } from './database/databaseRowSeed';
 
 export function registerRmvaRuntime(): void {
   registerRmvaProjectWorkflow();
+  registerRmvaMapResizeOwner();
+  registerTemplateDatabaseSeed('rmva-support', 'rmva', seedRmvaDatabaseRow);
   registerRmvaAgentTools();
 }
 
@@ -55,10 +60,9 @@ export const manifest: PluginManifest = {
   }
 };
 
-export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
+export async function registerRmvaSupportPlugin(): Promise<boolean> {
   ensureRmvaDatabaseWidgetsRegistered();
   ensureRmvaEventNodesRegistered('rmva-support');
-  registerRmvaRuntime();
   // RMVA projects reference read-only RTP graphics stored OUTSIDE the project,
   // so resolve that path on open for the tileset/material loaders to scan.
   registerProjectOpenHook('rmva-support', async ({ projectPath, templateId }) => {
@@ -92,7 +96,7 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
     },
     nodes: rmvaNodeDefinitions()
   };
-  return pluginRegistry.register(
+  const registered = await pluginRegistry.register(
     runtimeManifest,
     createRmvaEditorComponents(),
     new Map(),
@@ -103,6 +107,8 @@ export function registerRmvaSupportPlugin(): boolean | Promise<boolean> {
     new Map([['insertWalkingWorkflow', insertWalkingWorkflow], ['insertTilemapWorkflow', insertTilemapWorkflow], ['insertDesertTownWorkflow', insertDesertTownWorkflow]]),
     new Map([['scaffoldRmvaGodot', scaffoldRmvaGodot]])
   );
+  if (registered) registerRmvaRuntime();
+  return registered;
 }
 
 export default registerRmvaSupportPlugin;

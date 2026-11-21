@@ -1,23 +1,17 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue';
+import { computed, inject, ref } from 'vue';
 import { i18n } from '@core/i18n';
 import type { FieldSchema } from '@core/schema/types';
 import { ROW_CONTEXT_KEY } from '@core/schema/rowContext';
-import { getEventService } from '@core/services/EventFileService';
-import { commonEventId, commandListToEventDefinition, flowToCommandList } from '../../database/eventConvert';
+import { commonEventId } from '../../database/eventConvert';
+import { COMMON_EVENT_PAGE_KEY, commonCommands } from '../../database/eventDatabaseDrafts';
+import { commitDatabaseCommands } from '../../database/eventDatabaseOwner';
 import type { RmvaEventCommand } from '../../eventCommands';
 import RmvaDatabaseCommandEditor from './RmvaDatabaseCommandEditor.vue';
 
 const props = defineProps<{ field: FieldSchema; modelValue: unknown }>();
-const emit = defineEmits<{ (event: 'update:modelValue', value: unknown): void }>();
-const editing = ref<RmvaEventCommand[] | null>(null);
-const error = ref('');
-
 const $t = i18n.global.t;
 
-// Read the sibling `id` from row-context so we can open the matching
-// `common-<id>.event.json` flowchart the importer created. Degrades gracefully
-// (no button target) when used outside a SchemaForm (e.g. a unit test).
 const rowContext = inject(ROW_CONTEXT_KEY, undefined);
 
 const rowId = computed<string | null>(() => {
@@ -27,31 +21,16 @@ const rowId = computed<string | null>(() => {
   return null;
 });
 
-const commandCount = computed<number>(() => {
-  return Array.isArray(props.modelValue) ? props.modelValue.length : 0;
+const commands = computed(() => commonCommands(props.modelValue));
+const closedKey = ref<string | null>(null);
+const commandCount = computed(() => commands.value?.length ?? (Array.isArray(props.modelValue) ? props.modelValue.length : 0));
+const editor = computed(() => {
+  const id = rowId.value;
+  if (id === null || !commands.value) return null;
+  const basis = JSON.stringify(commands.value);
+  return { key: JSON.stringify([id, basis]), id: commonEventId(id), commands: commands.value,
+    save: (next: RmvaEventCommand[]) => commitDatabaseCommands({ table: 'common_events', rowId: id, pageKey: COMMON_EVENT_PAGE_KEY }, basis, next) };
 });
-
-
-const openFlowchart = async (): Promise<void> => {
-  if (rowId.value === null) return;
-  error.value = '';
-  try {
-    const document = await getEventService().loadEventData(commonEventId(rowId.value));
-    editing.value = document ? flowToCommandList(document.logic) : [];
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause); }
-};
-const save = async (commands: RmvaEventCommand[]): Promise<void> => {
-  if (!rowId.value) return;
-  try {
-    const id = commonEventId(rowId.value);
-    const service = getEventService();
-    const existing = await service.loadEventData(id);
-    const next = commandListToEventDefinition(id, String(rowContext?.row.value.name ?? id), commands, existing?.metadata);
-    await service.saveEventData(id, { ...existing, ...next, metadata: { ...next.metadata, name: String(rowContext?.row.value.name ?? id) } });
-    emit('update:modelValue', commands);
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause); throw cause; }
-};
-watch(rowId, () => { editing.value = null; void openFlowchart(); }, { immediate: true });
 </script>
 
 <template>
@@ -59,21 +38,22 @@ watch(rowId, () => { editing.value = null; void openFlowchart(); }, { immediate:
     class="rmva-common-event-widget"
     :data-field="field.name"
   >
-    <p
-      v-if="error"
-      role="alert"
-    >
-      {{ error }}
-    </p>
     <RmvaDatabaseCommandEditor
-      v-if="editing && rowId"
-      :key="rowId"
-      :commands="editing"
-      :event-id="commonEventId(rowId)"
+      v-if="editor && editor.key !== closedKey"
+      :key="editor.key"
+      :commands="editor.commands"
+      :event-id="editor.id"
       inline
-      :commit="save"
-      @close="editing = null"
+      :commit="editor.save"
+      @close="closedKey = editor.key"
     />
+    <button
+      v-else-if="editor"
+      type="button"
+      @click="closedKey = null"
+    >
+      {{ i18n.global.locale.value === 'zh-CN' ? '编辑事件指令' : 'Edit event commands' }}
+    </button>
     <span class="rmva-common-event-widget__count">{{ commandCount }} {{ $t('schemaWidgets.commonEvent.commands') }}</span>
     <p class="rmva-common-event-widget__hint">
       {{ i18n.global.locale.value === 'zh-CN' ? '使用与战斗事件相同的编辑器，可切换连接图和原版顺序视图。' : 'Use the same editor as battle events, with graph and legacy views.' }}
