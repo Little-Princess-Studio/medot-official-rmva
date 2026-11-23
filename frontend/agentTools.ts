@@ -45,5 +45,20 @@ export function registerRmvaAgentTools(): void {
     references: {
       'references/native-preservation.md': () => import('./skills/native-event-pages/references/native-preservation.md?raw').then(module => module.default)
     }
+  }, {
+    id: 'role-planner', name: 'RMVA 策划', description: '只读核对现状，制定玩法和验收场景。',
+    instructions: () => import('./skills/role-planner/SKILL.md?raw').then(module => module.default)
+  }, {
+    id: 'role-writer', name: 'RMVA 文案／剧本', description: '修改现有对白并区分已写入内容和文案提议。',
+    instructions: () => import('./skills/role-writer/SKILL.md?raw').then(module => module.default)
+  }, {
+    id: 'role-programmer', name: 'RMVA 程序', description: '按修订修改受支持的事件条件和数据库字段。',
+    instructions: () => import('./skills/role-programmer/SKILL.md?raw').then(module => module.default)
+  }, {
+    id: 'role-artist', name: 'RMVA 美术', description: '按模板规格制作画布候选，并在需要时等待人工审阅。',
+    instructions: () => import('./skills/role-artist/SKILL.md?raw').then(module => module.default)
+  }, {
+    id: 'role-qa', name: 'RMVA QA', description: '独立读回工程证据并提交复核结论。',
+    instructions: () => import('./skills/role-qa/SKILL.md?raw').then(module => module.default)
   }]);
 }
