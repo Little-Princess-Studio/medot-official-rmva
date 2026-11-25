@@ -8,12 +8,15 @@ import { createRmvaExportTools } from './agentExportTools';
 import { createRmvaEventGraphTools } from './agentEventGraphTools';
 import { createRmvaEventPageTools } from './agentEventPageTools';
 import { createRmvaDatabaseCommandTools } from './agentDatabaseCommandTools';
+import { createRmvaVerificationTools } from './agentVerificationTools';
+import { registerRmvaVerificationRunners } from './verificationRunners';
 import { RmvaDatabaseCommandError } from './database/eventDatabaseDrafts';
 import { registerRmvaDatabaseCommandSeed } from './database/eventDatabaseSeed';
 import { RMVA_TABLE_IDS } from './mapper';
 
 export function registerRmvaAgentTools(): void {
   registerRmvaDatabaseCommandSeed();
+  registerRmvaVerificationRunners();
   registerTemplateToolProvider('rmva-support', (projectPath) => [...createDatabaseDomainTools('rmva-support.database', projectPath, {
     actors: {
       name: { type: 'string', required: true }, nickname: { type: 'string' }, note: { type: 'string' },
@@ -31,7 +34,7 @@ export function registerRmvaAgentTools(): void {
       }
       return tool.invoke(args, context);
     }
-  })), ...createRmvaEventPageTools(projectPath), ...createRmvaMapTools(projectPath), ...createRmvaExportTools(projectPath), ...createRmvaDatabaseCommandTools(projectPath)]);
+  })), ...createRmvaEventPageTools(projectPath), ...createRmvaMapTools(projectPath), ...createRmvaExportTools(projectPath), ...createRmvaDatabaseCommandTools(projectPath), ...createRmvaVerificationTools(projectPath)]);
   registerTemplateSkills('rmva-support', version, [{
     id: 'project-analysis',
     name: 'RMVA project analysis',
