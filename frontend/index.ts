@@ -20,6 +20,7 @@ import { applyRmvaMapOrganization, readRmvaState, registerRmvaProjectWorkflow } 
 import { importMapInfosGraph } from './mapInfos';
 import { rmvaSchemas } from './schemas/schemas';
 import { registerRmvaAgentTools } from './agentTools';
+import { registerRmvaVerificationRunners } from './verificationRunner';
 import { registerRmvaMapResizeOwner } from './mapResizeOwner';
 import { registerTemplateDatabaseSeed } from '@core/plugins/core/templateDatabaseSeeds';
 import { seedRmvaDatabaseRow } from './database/databaseRowSeed';
@@ -29,6 +30,7 @@ export function registerRmvaRuntime(): void {
   registerRmvaMapResizeOwner();
   registerTemplateDatabaseSeed('rmva-support', 'rmva', seedRmvaDatabaseRow);
   registerRmvaAgentTools();
+  registerRmvaVerificationRunners();
 }
 
 export { importRmvaFiles, importRmvaProject, RMVA_DATABASE_FILES } from './importer';
