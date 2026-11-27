@@ -229,6 +229,42 @@ export async function planRmvaLanding(
   }
 
   for (const asset of assets) {
+    if (
+      target.id === 'tilesets' &&
+      asset.role === 'sidecar' &&
+      asset.mimeType === 'application/json' &&
+      /\.(tileset|atlas)\.json$/i.test(asset.fileName)
+    ) {
+      const fileName = asset.fileName;
+      const destinationPath = normalizePath(joinPaths(destinationDir, fileName));
+      const exactMatch = projectIndex.byFileName.get(fileName);
+      const preconditions: AssetLandingPrecondition[] = [];
+      if (exactMatch !== undefined) {
+        conflicts.push({
+          id: conflictId('projectOverwrite', asset.id),
+          kind: 'projectOverwrite',
+          severity: 'confirm',
+          assetId: asset.id,
+          destinationPath,
+          existingPath: exactMatch,
+          message: `Replaces ${fileName} in ${target.root}/${target.subfolder}.`
+        });
+        preconditions.push({
+          kind: 'pathHashEquals',
+          path: exactMatch,
+          sha256: await sha256Hex(exactMatch)
+        });
+      }
+      writes.push({
+        assetId: asset.id,
+        destinationPath,
+        displayPath: `${target.root}/${target.subfolder}/${fileName}`,
+        contents: asset.bytes,
+        preconditions
+      });
+      continue;
+    }
+
     if (!target.acceptedMimeTypes.includes(asset.mimeType)) {
       conflicts.push({
         id: conflictId('unsupportedMimeType', asset.id),

@@ -178,6 +178,7 @@ const COMPLEX_FIELD_DESCRIPTORS: Partial<Record<RmvaTableId, ComplexFieldDescrip
     { field: 'pages', ivar: '@pages', shape: 'troopPages', scalars: [] }
   ],
   tilesets: [
+    { field: 'tilesetNames', ivar: '@tileset_names', shape: 'scalarArray', scalarKind: 'string', scalars: [] },
     { field: 'flags', ivar: '@flags', shape: 'table', scalars: [] }
   ],
   system: [

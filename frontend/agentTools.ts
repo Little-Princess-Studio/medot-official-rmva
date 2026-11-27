@@ -8,6 +8,7 @@ import { createRmvaExportTools } from './agentExportTools';
 import { createRmvaEventGraphTools } from './agentEventGraphTools';
 import { createRmvaEventPageTools } from './agentEventPageTools';
 import { createRmvaDatabaseCommandTools } from './agentDatabaseCommandTools';
+import { createRmvaTilesetTools } from './agentTilesetTools';
 import { createRmvaVerificationTools } from './agentVerificationTools';
 import { registerRmvaVerificationRunners } from './verificationRunners';
 import { RmvaDatabaseCommandError } from './database/eventDatabaseDrafts';
@@ -20,7 +21,9 @@ export function registerRmvaAgentTools(): void {
   registerTemplateToolProvider('rmva-support', (projectPath) => [...createDatabaseDomainTools('rmva-support.database', projectPath, {
     actors: {
       name: { type: 'string', required: true }, nickname: { type: 'string' }, note: { type: 'string' },
-      initialLevel: { type: 'number', min: 1, max: 99 }, maxLevel: { type: 'number', min: 1, max: 99 }
+      initialLevel: { type: 'number', min: 1, max: 99 }, maxLevel: { type: 'number', min: 1, max: 99 },
+      characterName: { type: 'string' }, characterIndex: { type: 'number', min: 0, max: 7 },
+      faceName: { type: 'string' }, faceIndex: { type: 'number', min: 0, max: 7 }
     },
     skills: {
       name: { type: 'string', required: true }, description: { type: 'string' }, note: { type: 'string' },
@@ -34,7 +37,7 @@ export function registerRmvaAgentTools(): void {
       }
       return tool.invoke(args, context);
     }
-  })), ...createRmvaEventPageTools(projectPath), ...createRmvaMapTools(projectPath), ...createRmvaExportTools(projectPath), ...createRmvaDatabaseCommandTools(projectPath), ...createRmvaVerificationTools(projectPath)]);
+  })), ...createRmvaEventPageTools(projectPath), ...createRmvaMapTools(projectPath), ...createRmvaTilesetTools(projectPath), ...createRmvaExportTools(projectPath), ...createRmvaDatabaseCommandTools(projectPath), ...createRmvaVerificationTools(projectPath)]);
   registerTemplateSkills('rmva-support', version, [{
     id: 'project-analysis',
     name: 'RMVA project analysis',

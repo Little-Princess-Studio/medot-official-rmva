@@ -15,7 +15,8 @@ import { scaffoldRmva, scaffoldRmvaGodot } from './scaffold';
 import { rmvaAssetLandingProvider } from './assetLanding';
 import { insertWalkingWorkflow } from './templateCanvasWorkflows';
 import { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
-import { insertDesertTownWorkflow } from '@medot/asset-workflows/desert-town';
+import { insertInteriorSceneLayeringWorkflow, insertOutdoorSceneLayeringWorkflow } from '@medot/asset-workflows/scene-layering';
+import { insertFastWalkingWorkflow } from '@medot/asset-workflows/fast-walking';
 import { applyRmvaMapOrganization, readRmvaState, registerRmvaProjectWorkflow } from './projectWorkflow';
 import { importMapInfosGraph } from './mapInfos';
 import { rmvaSchemas } from './schemas/schemas';
@@ -49,7 +50,8 @@ export { scaffoldRmva, scaffoldRmvaGodot };
 export { rmvaAssetLandingProvider } from './assetLanding';
 export { insertWalkingWorkflow } from './templateCanvasWorkflows';
 export { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
-export { insertDesertTownWorkflow };
+export { insertInteriorSceneLayeringWorkflow, insertOutdoorSceneLayeringWorkflow };
+export { insertFastWalkingWorkflow };
 export { registerRmvaProjectWorkflow };
 
 export const manifest: PluginManifest = {
@@ -104,7 +106,13 @@ export async function registerRmvaSupportPlugin(): Promise<boolean> {
     createRmvaCommandHandlers(),
     new Map([['scaffoldRmva', scaffoldRmva]]),
     new Map([['rmvaAssetLandingProvider', rmvaAssetLandingProvider]]),
-    new Map([['insertWalkingWorkflow', insertWalkingWorkflow], ['insertTilemapWorkflow', insertTilemapWorkflow], ['insertDesertTownWorkflow', insertDesertTownWorkflow]]),
+    new Map([
+      ['insertWalkingWorkflow', insertWalkingWorkflow],
+      ['insertFastWalkingWorkflow', insertFastWalkingWorkflow],
+      ['insertTilemapWorkflow', insertTilemapWorkflow],
+      ['insertOutdoorSceneLayeringWorkflow', insertOutdoorSceneLayeringWorkflow],
+      ['insertInteriorSceneLayeringWorkflow', insertInteriorSceneLayeringWorkflow]
+    ]),
     new Map([['scaffoldRmvaGodot', scaffoldRmvaGodot]])
   );
   if (registered) registerRmvaRuntime();
