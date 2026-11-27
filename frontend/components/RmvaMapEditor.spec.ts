@@ -1,11 +1,13 @@
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick, ref, type Ref } from 'vue';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RmvaMapEditor from './RmvaMapEditor.vue';
 import { useRmvaMapTools } from '../useRmvaMapTools';
 import type { EditorApi, EditorLayer, MapEvent, ToolType } from '@core/store/editorApi';
 import { useProjectStore } from '@core/store/useProjectStore';
+
+enableAutoUnmount(afterEach);
 
 const editorApiMocks = vi.hoisted(() => ({
   useEditorApi: vi.fn()

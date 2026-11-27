@@ -1,4 +1,6 @@
+import { invoke } from '@tauri-apps/api/core';
 import { dumpRvdata2Batch } from './templateBridge';
+import type { NativeAuthority } from '@core/agent/orchestration/nativeAuthority';
 import type { DatabaseDocument } from '@core/database/models';
 import { patchComplexFields } from './database/dbComplexExport';
 import { patchTableGraph } from './database/dbTableExport';
@@ -19,6 +21,11 @@ import {
 } from './verifier';
 
 export type { FidelityResult } from './verifier';
+
+export interface RmvaExportAuthority {
+  readonly authority: NativeAuthority;
+  readonly projectRoot: string;
+}
 
 export type RmvaDatabaseExportInput = {
   readonly sourceDir: string;
@@ -65,7 +72,8 @@ export async function exportRmvaProject(
   importedMaps: readonly ImportedRmvaMap[],
   mapInfos: ImportedRmvaMapInfos,
   outputDir: string,
-  database: RmvaDatabaseExportInput
+  database: RmvaDatabaseExportInput,
+  scope?: RmvaExportAuthority
 ): Promise<FidelityResult> {
   const dir = normalizePath(outputDir);
   const sourceDir = normalizePath(database.sourceDir);
@@ -130,7 +138,21 @@ export async function exportRmvaProject(
     targets.push({ sourcePath: `${sourceDir}/Data/${fileName}`, sourceGraph: graph, outputPath, kind: 'database' });
   }
 
-  await dumpRvdata2Batch(files, dir);
+  if (scope) {
+    await invoke('agent_scoped_export', {
+      authority: scope.authority,
+      request: {
+        projectRoot: scope.projectRoot,
+        nativeSourceRoot: sourceDir,
+        outputRoot: dir,
+        templateId: 'rmva',
+        method: 'dump_rvdata2_serialize',
+        files: files.map(({ path, jsonGraph }) => ({ path, payload: { jsonGraph } }))
+      }
+    });
+  } else {
+    await dumpRvdata2Batch(files, dir);
+  }
 
   return verifyExportedFiles(
     targets,

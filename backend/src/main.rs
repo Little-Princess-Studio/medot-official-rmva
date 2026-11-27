@@ -63,6 +63,12 @@ struct ParseParams {
 }
 
 #[derive(Debug, Deserialize)]
+struct PackScriptsParams {
+    baseline: Vec<u8>,
+    sections: Vec<medot_template_rmva::ScriptSection>,
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DetectRtpParams {
     rtp_name: String,
@@ -118,10 +124,9 @@ fn dispatch(method: &str, params: serde_json::Value) -> Result<serde_json::Value
                 .map_err(|e| rpc_error("script_export_failed", e))
         }
         "pack_scripts" => {
-            let sections: Vec<medot_template_rmva::ScriptSection> =
-                serde_json::from_value(params["sections"].clone())
-                    .map_err(|e| rpc_error("invalid_params", e.to_string()))?;
-            medot_template_rmva::pack_script_bytes(&sections)
+            let params: PackScriptsParams = serde_json::from_value(params)
+                .map_err(|e| rpc_error("invalid_params", e.to_string()))?;
+            medot_template_rmva::pack_script_bytes(&params.baseline, &params.sections)
                 .map(|bytes| serde_json::json!(bytes))
                 .map_err(|e| rpc_error("script_pack_failed", e))
         }

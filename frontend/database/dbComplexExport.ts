@@ -1102,7 +1102,8 @@ function patchTroopPagesField(
   result: ComplexPatchResult
 ): void {
   const items = rawArrayItems(deref(ivars[descriptor.ivar], idMap));
-  if (items && Array.isArray(rowValue) && rowValue.some(row => isRecord(row) && typeof row.__sourcePageIndex === 'number')) {
+  if (items && Array.isArray(rowValue) && rowValue.some(row => isRecord(row) && typeof row.__sourcePageIndex === 'number')
+    && (rowValue.length !== items.length || rowValue.some((row, index) => !isRecord(row) || row.__sourcePageIndex !== index))) {
     const mapped: unknown[] = [];
     const rows: Record<string, unknown>[] = [];
     for (const row of rowValue) {
@@ -1158,7 +1159,7 @@ function patchTroopPagesField(
       result.blockers.push(path);
       return;
     }
-    // `@span` is the only editable field; ignore read-only list/condition edits.
+    // The command owner supplies origin-bearing __commands; the flattened list is display-only.
     const condition = deref(page.ivars['@condition'], idMap);
     if (isRecord(row.condition) && isRecord(condition) && isRecord(condition.ivars)) {
       const target = condition.ivars;
@@ -1175,7 +1176,11 @@ function patchTroopPagesField(
       }
       const list = exportEventCommands(commands);
       const target = page.ivars;
-      writes.push(() => { target['@list'] = { __class: 'Array', items: list }; });
+      const origin = deref(target['@list'], idMap);
+      writes.push(() => {
+        if (isRecord(origin) && origin.__class === 'Array' && Array.isArray(origin.items)) origin.items = list;
+        else target['@list'] = { __class: 'Array', items: list };
+      });
     }
     if (!Object.prototype.hasOwnProperty.call(row, 'span')) continue;
     const span = row.span;

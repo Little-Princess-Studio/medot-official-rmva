@@ -1,11 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computed, createApp, defineComponent, nextTick, provide, type App } from 'vue';
-import { createPinia, setActivePinia } from 'pinia';
+import { createPinia } from 'pinia';
 import RmvaCommonEventWidget from './RmvaCommonEventWidget.vue';
 import { ROW_CONTEXT_KEY, type RowContext } from '@core/schema/rowContext';
 import { createTestI18n } from '@core/i18n/testing';
-const service = vi.hoisted(() => ({ loadEventData: vi.fn(async () => null), saveEventData: vi.fn(async () => undefined) }));
-vi.mock('@core/services/EventFileService', () => ({ getEventService: () => service }));
+import { commonCommandDraft } from '../../database/eventDatabaseDrafts';
 vi.mock('./RmvaDatabaseCommandEditor.vue', () => ({ default: { props: ['eventId', 'commands'], template: '<div data-testid="database-command-editor" :data-event-id="eventId" />' } }));
 
 const mountedApps: App[] = [];
@@ -39,10 +38,6 @@ function mountWidget(modelValue: unknown, row: Record<string, unknown> | null) {
 }
 
 describe('RmvaCommonEventWidget', () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
-
   afterEach(() => {
     for (const app of mountedApps) app.unmount();
     for (const root of mountedRoots) root.remove();
@@ -55,8 +50,8 @@ describe('RmvaCommonEventWidget', () => {
     expect(root.textContent).toContain('3');
   });
 
-  it('loads the event automatically without an open button', async () => {
-    const { root } = mountWidget([], { id: 7 });
+  it('opens the authoritative row draft automatically without an open button', async () => {
+    const { root } = mountWidget(commonCommandDraft([{ code: 0, indent: 0, parameters: [] }]), { id: 7 });
     const button = root.querySelector<HTMLButtonElement>('[data-testid="open-common-event-flowchart"]');
     expect(button).toBeNull();
     await nextTick(); await nextTick();
@@ -70,16 +65,15 @@ describe('RmvaCommonEventWidget', () => {
     expect(root.querySelector('[data-testid="database-command-editor"]')).toBeNull();
   });
 
-  it('loads the common event into the shared editor on mount', async () => {
+  it('does not open an editable empty draft when native command origins are unavailable', async () => {
     const { root } = mountWidget([], { id: 12 });
     await nextTick();
     await nextTick();
-    expect(service.loadEventData).toHaveBeenCalledWith('common-12');
-    expect(root.querySelector('[data-testid="database-command-editor"]')?.getAttribute('data-event-id')).toBe('common-12');
+    expect(root.querySelector('[data-testid="database-command-editor"]')).toBeNull();
   });
 
   it('accepts a string row id', async () => {
-    const { root } = mountWidget([], { id: '5' });
+    const { root } = mountWidget(commonCommandDraft([{ code: 0, indent: 0, parameters: [] }]), { id: '5' });
     await nextTick();
     await nextTick();
     expect(root.querySelector('[data-testid="database-command-editor"]')?.getAttribute('data-event-id')).toBe('common-5');

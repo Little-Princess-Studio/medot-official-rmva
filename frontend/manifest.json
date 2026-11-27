@@ -316,7 +316,7 @@
             { "id": "new", "label": "New VX Ace game", "description": "Create native RGSS3 database and map defaults. Add a licensed runtime to run the game." },
             { "id": "import", "label": "Import existing game", "description": "Copy the complete selected VX Ace game into RMProject and edit the copy.", "requiresDirectory": true }
           ],
-          "capabilities": { "customConditions": false, "lockedLayers": true, "transactionalSave": true, "mapLayerNames": ["z0", "z1", "z2", "shadow"], "walkingSpriteSample": true, "characterArtSample": true }
+          "capabilities": { "customConditions": false, "lockedLayers": true, "protectedTileLayers": [3], "transactionalSave": true, "mapLayerNames": ["z0", "z1", "z2", "shadow"], "walkingSpriteSample": true, "characterArtSample": true }
         }
       ],
       "projectEngines": [

@@ -36,8 +36,8 @@ export interface RmvaScriptSection {
 export async function exportRmvaScripts(path: string): Promise<readonly RmvaScriptSection[]> {
   return callTemplate('export_scripts', { path });
 }
-export async function packRmvaScripts(sections: readonly RmvaScriptSection[]): Promise<Uint8Array> {
-  return new Uint8Array(await callTemplate<number[]>('pack_scripts', { sections }));
+export async function packRmvaScripts(baseline: Uint8Array, sections: readonly RmvaScriptSection[]): Promise<Uint8Array> {
+  return new Uint8Array(await callTemplate<number[]>('pack_scripts', { baseline: Array.from(baseline), sections }));
 }
 
 export interface RmvaDefaultProject {
