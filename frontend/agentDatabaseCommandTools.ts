@@ -112,7 +112,7 @@ export function createRmvaDatabaseCommandTools(projectPath: string): ToolDefinit
           }), edges: flow.edges.filter(edge => ids.has(edge.source)),
           nextOffset: offset + pageLimit < flow.nodes.length ? offset + pageLimit : null };
       } },
-    { ...tool, name: `${namespace}.edit`, effect: 'edit', audience: 'specialist', audited: true, persistence: 'draftApplied',
+    { ...tool, name: `${namespace}.edit`, effect: 'edit', audience: 'specialist', audited: true, persistence: 'draftApplied', batchPlan: 'allow',
       description: 'Apply an atomic native graph batch, or edit text and typed parameters by sequence commandIndex. Both use the same native command validator and shared database undo/redo. Supply the exact page revision from read; save with the normal project save.',
       inputSchema: { anyOf: [
         dbCommandObject({ ...dbCommandTarget, expectedRevision: dbCommandRevision, operationId: string, commands: dbGraphBatch }, [...required, 'expectedRevision', 'commands']),

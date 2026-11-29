@@ -9,6 +9,8 @@ import { allocateEventId } from './eventIdentity';
 import { importRmvaMapGraph } from './importer';
 import { normalizeRmvaMapProperties, readRmvaMapPropertiesFromGraph, RMVA_MAP_PROPERTIES_KEY } from './mapProperties';
 import { readRmvaState } from './projectWorkflow';
+import { globalIdToRmvaTileId } from './rmvaAutotile';
+import { pageGraph } from './database/eventPage';
 import {
   applyRmvaEventCommand, clone, DOCUMENT_KEY, documentIds, integer, lookup, nameValue, nativeFile,
   nativeMapReservations, patchMap, reorderMapSiblings,
@@ -117,6 +119,102 @@ export function createRmvaNativeMapOwner(projectPath: string, transactions: Rmva
     publish(fields, commit);
   }
 
+  function evaluateMapPlayability(
+    mapId: string,
+    nativeMapId: number,
+    map: GameProject['maps'][string],
+    documents: Readonly<Record<string, EventDefinition | null>>,
+    playerStart: PlayerStart | null
+  ) {
+    const z0 = map.layers[0]?.data;
+    const z1 = map.layers[1]?.data;
+    const z2 = map.layers[2]?.data;
+    const tileAt = (layer: readonly (readonly number[])[] | undefined, x: number, y: number): number => {
+      const globalId = layer?.[y]?.[x] ?? 0;
+      return globalIdToRmvaTileId(globalId);
+    };
+    const tilesetRow = database.getRow('tilesets', String(map.tilesetId ?? 1));
+    const flagsObj = tilesetRow?.flags;
+    const flagsData = flagsObj && typeof flagsObj === 'object' && 'data' in flagsObj && Array.isArray((flagsObj as { data?: unknown }).data)
+      ? (flagsObj as { data: unknown[] }).data : undefined;
+    const isCellPassable = (x: number, y: number): boolean | null => {
+      if (x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
+      const topDown = [tileAt(z2, x, y), tileAt(z1, x, y), tileAt(z0, x, y)];
+      if (!flagsData) {
+        // Fallback when tileset flags table is unavailable: RMVA A1 ocean autotiles (2048..2143) are impassable.
+        const ground = topDown[2];
+        if (ground === 0) return false;
+        if (ground >= 2048 && ground < 2144) return false;
+        return null;
+      }
+      for (const rawId of topDown) {
+        if (rawId <= 0) continue;
+        const flag = Number(flagsData[rawId] ?? 0);
+        if ((flag & 0x10) !== 0) continue; // star / above-character tile does not affect passage
+        return (flag & 0x0f) !== 0x0f;
+      }
+      return false;
+    };
+
+    const distinctZ0 = new Set<number>();
+    let nonEmptyZ1Z2 = 0;
+    const sampleStepX = Math.max(1, Math.floor(map.width / 32));
+    const sampleStepY = Math.max(1, Math.floor(map.height / 32));
+    for (let y = 0; y < map.height; y += sampleStepY) {
+      for (let x = 0; x < map.width; x += sampleStepX) {
+        distinctZ0.add(tileAt(z0, x, y));
+        if (tileAt(z1, x, y) > 0 || tileAt(z2, x, y) > 0) nonEmptyZ1Z2++;
+      }
+    }
+    const onlyDefaultOcean = distinctZ0.size === 1 && nonEmptyZ1Z2 === 0 && (() => {
+      const only = [...distinctZ0][0] ?? 0;
+      return only >= 2048 && only < 2144;
+    })();
+
+    const warnings: string[] = [];
+    if (onlyDefaultOcean) {
+      warnings.push(`Map ${mapId} is still uniformly filled with default impassable ocean autotiles (tilesetId=${map.tilesetId ?? 1}); paint walkable floor/terrain before claiming a playable scene.`);
+    }
+
+    let playerStartWalkable: boolean | null = null;
+    if (playerStart && playerStart.startMapId === nativeMapId) {
+      playerStartWalkable = isCellPassable(playerStart.startX, playerStart.startY);
+      const adjacentWalkable = [
+        [playerStart.startX + 1, playerStart.startY],
+        [playerStart.startX - 1, playerStart.startY],
+        [playerStart.startX, playerStart.startY + 1],
+        [playerStart.startX, playerStart.startY - 1]
+      ].some(([nx, ny]) => isCellPassable(nx, ny) !== false);
+      if (playerStartWalkable === false || !adjacentWalkable) {
+        warnings.push(`Player start (${playerStart.startX}, ${playerStart.startY}) on map ${mapId} is on an impassable tile or surrounded by impassable tiles; the player cannot move.`);
+      }
+    }
+
+    const eventsMissingGraphic: string[] = [];
+    const eventEntries = Object.entries(map.events);
+    for (const [eventId, event] of eventEntries) {
+      const hasVisibleGraphic = documentIds(event).some((docId) => {
+        const doc = documents[docId];
+        const page = pageGraph(doc?.templateData?.page);
+        const graphic = pageGraph(page?.ivars?.['@graphic'], page);
+        const charName = typeof graphic?.ivars?.['@character_name'] === 'string' ? graphic.ivars['@character_name'].trim() : '';
+        const tileId = Number(graphic?.ivars?.['@tile_id'] ?? 0);
+        return charName.length > 0 || tileId > 0;
+      });
+      if (!hasVisibleGraphic) eventsMissingGraphic.push(eventId);
+    }
+    if (eventEntries.length > 0 && eventsMissingGraphic.length > 0) {
+      warnings.push(`${eventsMissingGraphic.length}/${eventEntries.length} events on map ${mapId} have no visible sprite or tile graphic (${eventsMissingGraphic.slice(0, 8).join(', ')}).`);
+    }
+
+    return {
+      onlyDefaultOcean,
+      playerStartWalkable,
+      eventsMissingGraphic,
+      warnings
+    };
+  }
+
   return {
     async read(context?: ToolInvocationContext) {
       current(context);
@@ -127,6 +225,7 @@ export function createRmvaNativeMapOwner(projectPath: string, transactions: Rmva
         mapId, nativeMapId: ids[mapId], name: map.name, width: map.width, height: map.height,
         parentId: map.parentId, order: map.order, expanded: map.expanded,
         properties: normalizeRmvaMapProperties(map.formatData?.[RMVA_MAP_PROPERTIES_KEY]), tilesetId: map.tilesetId,
+        playability: evaluateMapPlayability(mapId, ids[mapId], map, snapshot.documents, snapshot.playerStart),
         events: Object.entries(map.events).map(([eventId, event]) => ({ eventId, x: event.x, y: event.y, documentIds: documentIds(event) }))
       })) };
     },

@@ -179,7 +179,7 @@ export function createRmvaEventGraphTools(projectPath: string): ToolDefinition[]
           edges: document.logic.edges.filter(edge => ids.has(edge.source)).map(({ id, source, sourceHandle, target, targetHandle }) => ({ id, source, sourceHandle, target, targetHandle })),
           nextOffset: offset + pageLimit < document.logic.nodes.length ? offset + pageLimit : null };
       } },
-    { ...metadata, name: `${namespace}.apply`, effect: 'edit', persistence: 'draftApplied', audience: 'specialist', audited: true,
+    { ...metadata, name: `${namespace}.apply`, effect: 'edit', persistence: 'draftApplied', audience: 'specialist', audited: true, batchPlan: 'allow',
       description: 'Apply 1–32 VX Ace event graph edits atomically. Every node must remain reachable; use disconnect/connect in one batch to splice a native sibling order or branch. Only one incoming `in` and one outgoing edge per output; branch markers must exist. updateParams uses native field indices (discriminators first); setChoices maps branch bodies by slot and sets cancel action (5 adds a cancel branch). A clean open editor receives the edit in its own undo history; otherwise a closed page uses map undo history. Save/export separately.',
       inputSchema: object({ documentId: documentIdSchema, expectedRevision: revisionSchema, operationId: { type: 'string' }, commands: batch }, ['documentId', 'expectedRevision', 'commands']),
       async invoke(args, context) {

@@ -468,14 +468,15 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
 <style scoped>
 .rmva-palette__regions { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; padding: 8px; }
 .rmva-palette__regions button { padding: 0; min-height: 28px; color: #fff; border: 1px solid var(--medot-border-strong, #484f58); border-radius: var(--ui-radius, 0px); cursor: pointer; }
-.rmva-palette__regions button[aria-pressed='true'] { outline: 2px solid #fff; outline-offset: -3px; }
+.rmva-palette__regions button:first-child { color: var(--medot-text-strong, #e6edf3); }
+.rmva-palette__regions button[aria-pressed='true'] { outline: 2px solid var(--medot-text-strong, #e6edf3); outline-offset: -3px; }
 .rmva-palette {
   display: flex;
   flex-direction: column;
   height: 100%;
   padding: 20px;
   box-sizing: border-box;
-  color: #e2e8f0;
+  color: var(--medot-text-strong, #e6edf3);
 }
 
 .rmva-palette h3 {
@@ -485,7 +486,7 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
   font-weight: 600;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  color: #f8fafc;
+  color: var(--medot-heading, #f0f6fc);
   border-bottom: 1px solid var(--medot-border, #30363d);
 }
 
@@ -532,7 +533,7 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
 }
 
 .rmva-palette__tool.active {
-  color: #fff;
+  color: var(--medot-text-strong, #e6edf3);
   background: var(--medot-border, #30363d);
   border-color: var(--medot-subtle, #6e7681);
   box-shadow: inset 0 1px 2px var(--medot-canvas, #0d1117);

@@ -354,6 +354,17 @@ describe('dbComplexExport — tilesets.flags Table', () => {
     expect(result.blockers).toEqual(['tilesets.1.flags']);
     expect(flagsData.items).toEqual([0, 15, 16, 0]);
   });
+
+  it('patches tilesetNames string array in place when slots change', () => {
+    const namesArr: JsonGraph = { __class: 'Array', __id: 44, items: ['A1', 'A2', '', 'A4', 'A5', 'B', 'C', '', ''] };
+    const tileset: JsonGraph = { __class: 'RPG::Tileset', __id: 45, ivars: { '@id': 1, '@name': 'Inside', '@tileset_names': namesArr } };
+    const table: JsonGraph = { __class: 'Array', __id: 46, items: [null, tileset] };
+    const rows = { '1': { id: '1', tilesetNames: ['A1', 'A2', '', 'A4', 'A5', 'B', 'C', 'Carriage_D', 'Carriage_E'] } };
+    const result = patchComplexFields('tilesets', table, rows);
+    expect(result.blockers).toEqual([]);
+    expect(result.patchedFields).toBe(1);
+    expect(namesArr.items).toEqual(['A1', 'A2', '', 'A4', 'A5', 'B', 'C', 'Carriage_D', 'Carriage_E']);
+  });
 });
 
 describe('dbComplexExport — animations timings (nested Color/AudioFile)', () => {

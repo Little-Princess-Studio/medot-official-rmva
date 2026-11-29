@@ -1,5 +1,23 @@
 # Rebuilding the RMVA package
 
+## Agent team
+
+`frontend/manifest.json` declares the RMVA planner, writer, programmer, artist,
+and independent QA reviewer. The Core PM dispatches tasks; `@` mentions do not
+directly dispatch them. The role prompts request the matching short guide in
+`frontend/skills/role-*/SKILL.md`. Guides do not change tool permissions.
+
+Writers can edit existing dialogue without changing its line count or conditions.
+Programmers can edit Switch 1 page conditions and supported database fields;
+event graphs and Ruby remain read-only. Artists deliver canvas candidates without
+approving or landing them. QA checks actual results and operation receipts.
+
+To try changes in a compatible Core checkout, close the project, rebuild the RMVA
+development frontend using Plugin Development Mode, then reopen the project.
+Installed packages and their project pins are not updated by source changes.
+
+## Package build
+
 The source archive contains the editor plugin, the Rust serialization process,
 and the runtime preparation script. Native libraries and the RGSS-Godot source
 checkout are external build inputs.
