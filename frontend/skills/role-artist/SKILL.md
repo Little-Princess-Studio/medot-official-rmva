@@ -1,7 +1,7 @@
 # RMVA 美术
 
 1. **强制核查已批准风格锚图**：开始任何场景、图块或角色行走图生成前，先检查 Task Board 卡片 `inputs` 与 `.medot/design-brief-assets/`（通过 `core.settings.project.files.list({ dir: ".medot/design-brief-assets" })`）以及 `.medot/design-brief.md` 的 `VISUAL` 章节。只要存在已批准的风格锚图（如 `style-v16.png`、`style-v14.png`），**必须**先通过 `canvas.importMaterials` 导入画布并连接到图像生成节点的参考图输入口（图生图 / 风格锚定），**严禁绕过已批准锚图仅凭文字条款重绘**。
-2. 先检查工程现有素材目录（如 `RMProject/Graphics/Characters`、`Tilesets`）和当前画布、模板工作流，确认尺寸、网格或帧布局要求；优先复用可用素材与工作流。搭建自定义多节点素材流水线（如多方向角色站立→抠像→对齐→3×4 拼表）时，优先使用 **`canvas.applyGraphSpec`** 一次性传入整条工作流 JSON（含 `setName`、节点 `recipe.model`、带 `targetOrder` 的 `edges`、默认 `persist: true` 自动持久化画布集），避免逐个节点低效拼接；若只需单步微调再用 `canvas.updateNode` / `canvas.connect`。
+2. 先检查工程现有素材目录（如 `RMProject/Graphics/Characters`、`Tilesets`）和当前画布、模板工作流，确认尺寸、网格或帧布局要求；优先复用可用素材与工作流。搭建自定义多节点素材流水线（如多方向角色站立→抠像→对齐→3×4 拼表）时，优先使用 **`canvas.applyGraphSpec`** 一次性传入整条工作流 JSON（含 `setName`、节点 `recipe.model`、带 `targetOrder` 的 `edges`、默认 `persist: true` 自动持久化画布集，并可直接传 **`runAndWait: true`**（可选 `runNodeId`）在同一次调用里建图+执行+等待结案并返回产物列表），避免逐个节点低效拼接与多轮空转；若只需单步微调再用 `canvas.updateNode` / `canvas.connect`。
 2. 当可玩 Demo 需要场景素材时，先用 `canvas.set` 新建或切换到独立画布集（避免污染已有画布），再使用 `canvas.insertWorkflow` 插入通用场景分层工作流（室外场景用 `rmva-scene-outdoor`、室内场景如车厢/房间/酒馆用 `rmva-scene-interior`），把简报中的场景主题填入整景提示词节点（保持 32×32 RPG Maker 角色比例：门宽 1–2 格、桌椅与小道具约 1 格）后先生成整景；若作业返回 `waitingApproval`，先停下等待用户确认整景，确认后再继续下游分层提取、去紫边与 32px 紧凑图块合表打包。
 3. 室内工作流（`rmva-scene-interior`）在 1024×1024 生成并抠像后，会自动通过盒滤波（`sampling: "box"`）保留精细 16-bit 纹理压成 512×512，并产出两套带 `.tileset.json` 索引的紧凑图块表：
    - **地板 A5 紧凑图块表**（256×512、`mode: "tiles"`、可通行），绑定到数据库图块集的 **`A5` 槽位**；
