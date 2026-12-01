@@ -289,7 +289,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
               objectRef: { projectId: canonicalProjectIdentity(projectPath), kind: 'rmvaTileset', id: tilesetId },
               before: { revision: currentRev, fields: { tilesetNames: existing.tilesetNames } },
               after: { revision: afterRev, fields: { tilesetNames: nextNames } },
-              persistence: 'draftApplied',
+              persistence: 'memory',
               read: async () => {
                 const cur = database.getRow('tilesets', tilesetId) as TilesetRowLike | undefined;
                 return cur ? { revision: await revision(), fields: { tilesetNames: cur.tilesetNames } } : null;
@@ -401,7 +401,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
       persistence: 'draftApplied',
       batchPlan: 'allow',
       description:
-        'Deterministically stamp the full original scene layout from bound A5 (floor) and/or B/C/D/E (compact object) tileset sidecars onto a map in one atomic operation. Optionally clears existing layers first and protects specified walkable cells (e.g. playerStart) from blocked objects. Requires expectedRevision from map.read (not rmva-support.map.authoring.read).',
+        'Deterministically stamp the full original scene layout from bound A5 (floor) and/or B/C/D/E (compact object) tileset sidecars onto a map in one atomic operation. Optionally clears existing layers first and protects specified walkable cells (e.g. playerStart) from blocked objects. Requires expectedRevision from map.tiles.read (NOT map.read or rmva-support.map.authoring.read).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -474,7 +474,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
             assertCurrent(context);
             const currentRev = await contentRevision(map);
             if (args.expectedRevision !== currentRev) {
-              throw new Error('Map revision changed; read map again');
+              throw new Error(`Map revision changed (expected ${currentRev.slice(0, 12)}... from map.tiles.read, got ${String(args.expectedRevision).slice(0, 12)}...). Call map.tiles.read({ mapId: "${mapId}" }) — NOT map.read or rmva-support.map.authoring.read — to get the exact tile-layer revision.`);
             }
             const nextLayers = map.layers.map((layer) => ({
               ...layer,
@@ -555,7 +555,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
               objectRef: { projectId: canonicalProjectIdentity(projectPath), kind: 'map', id: mapId },
               before: { revision: currentRev, fields: { layers: map.layers } },
               after: { revision: afterRev, fields: { layers: nextLayers } },
-              persistence: 'draftApplied',
+              persistence: 'memory',
               read: async () => {
                 const cur = project.maps[mapId];
                 return cur ? { revision: await contentRevision(cur), fields: { layers: cur.layers } } : null;
@@ -594,7 +594,14 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
           objectPlacementsStamped,
           objectCellsStamped,
           skippedProtectedCells: skippedProtected,
-          operation
+          operation: {
+            operationId: operation.operationId,
+            tool: operation.tool,
+            state: operation.state,
+            persistence: operation.persistence,
+            beforeRevision: operation.before.revision,
+            afterRevision: operation.after.revision
+          }
         };
       }
     },
@@ -609,7 +616,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
       persistence: 'draftApplied',
       batchPlan: 'allow',
       description:
-        'Place one or more semantic prefabs (by prefab id or semantic name from .tileset.json) onto a map at target (x, y, layer) coordinates without needing raw tile IDs. Also supports filling a rectangle with a 1x1 floor prefab. Requires expectedRevision from map.read (not rmva-support.map.authoring.read).',
+        'Place one or more semantic prefabs (by prefab id or semantic name from .tileset.json) onto a map at target (x, y, layer) coordinates without needing raw tile IDs. Also supports filling a rectangle with a 1x1 floor prefab. Requires expectedRevision from map.tiles.read (NOT map.read or rmva-support.map.authoring.read).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -688,7 +695,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
             assertCurrent(context);
             const currentRev = await contentRevision(map);
             if (args.expectedRevision !== currentRev) {
-              throw new Error('Map revision changed; read map again');
+              throw new Error(`Map revision changed (expected ${currentRev.slice(0, 12)}... from map.tiles.read, got ${String(args.expectedRevision).slice(0, 12)}...). Call map.tiles.read({ mapId: "${mapId}" }) — NOT map.read or rmva-support.map.authoring.read — to get the exact tile-layer revision.`);
             }
             const nextLayers = map.layers.map((layer) => ({
               ...layer,
@@ -733,7 +740,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
               objectRef: { projectId: canonicalProjectIdentity(projectPath), kind: 'map', id: mapId },
               before: { revision: currentRev, fields: { layers: map.layers } },
               after: { revision: afterRev, fields: { layers: nextLayers } },
-              persistence: 'draftApplied',
+              persistence: 'memory',
               read: async () => {
                 const cur = project.maps[mapId];
                 return cur ? { revision: await contentRevision(cur), fields: { layers: cur.layers } } : null;
@@ -762,7 +769,14 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
           sheetName,
           stampsApplied: stamps.length,
           cellsWritten,
-          operation
+          operation: {
+            operationId: operation.operationId,
+            tool: operation.tool,
+            state: operation.state,
+            persistence: operation.persistence,
+            beforeRevision: operation.before.revision,
+            afterRevision: operation.after.revision
+          }
         };
       }
     },
