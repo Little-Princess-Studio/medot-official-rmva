@@ -3,6 +3,7 @@
   "pluginId": "rmva-support",
   "templateIds": ["rmva"],
   "frontend": "frontend/index.ts",
+  "dependencies": ["medot-official-map-editor"],
   "offlineReaders": [
     {
       "readerId": "rmva-support.persisted",

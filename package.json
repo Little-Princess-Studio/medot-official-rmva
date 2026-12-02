@@ -1,6 +1,6 @@
 {
   "name": "@medot/official-rmva",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "type": "module",
   "description": "Official RMVA template frontend and process package for Medot Editor.",
