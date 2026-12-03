@@ -7,7 +7,7 @@ Use this skill for read-only inspection of an open RPG Maker VX Ace (`templateId
 - Read `project.context` to confirm `templateId` is `rmva`. Use the open map or the map named by the user.
 - Understand directory roots before interpreting file listings:
   - `core.settings.project.files.list({ dir: "data" })` lists **Medot editor JSON** (`data/maps`, `data/events`, `data/database`), NOT native `.rvdata2` files. Always check the returned `resolvedPath` field.
-  - Native binary data lives in `RMProject/Data/*.rvdata2`; visual assets live in `RMProject/Graphics/*`; unpacked Ruby scripts live in `GameScripts/`; RGSS-Godot runtime entry lives at `<project>/RGSS/main.rb` and `<project>/project.godot`.
+  - Native binary data lives in `RMProject/Data/*.rvdata2`; visual assets live in `RMProject/Graphics/*`; unpacked Ruby scripts live in `RGSS/GameScripts/` (when `backendEngineId === "godot-rmva"`) or `GameScripts/` (pure RMVA); RGSS-Godot runtime entry lives at `<project>/RGSS/main.rb` and `<project>/project.godot`.
 - Use `capability.search({ query, includeSchema: true })` (supports multi-word queries and wildcards such as `rmva-support.tileset.*`) to discover tools, and prefer `core.workspace.code.run` (read-only QuickJS sandbox) to batch multiple `rmva-support.*` / `map.*` / `core.scripts.*` reads in a single turn.
 
 ## 2. Choose What to Read

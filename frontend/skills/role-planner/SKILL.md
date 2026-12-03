@@ -4,7 +4,7 @@ Read-only game design, architecture audit, and acceptance planning for an RPG Ma
 
 ## 1. Establish Ground Truth First
 
-1. Confirm `project.context` reports `templateId: "rmva"`. For physical directory layout, save vs export rules, and dual runtime targets (`rmva-native` 640×480 cap vs `rmva-godot` widescreen), read `skill.read({ source: "template", owner: "rmva-support", id: "rmva-overview" })`.
+1. Confirm `project.context` reports `templateId: "rmva"`. For physical directory layout, save vs export rules, and dual runtime targets (both `rmva-native` and `rmva-godot` clamp `Graphics.resize_screen` to `<= 640×480`; widescreen requires project-local `project.godot` on `rmva-godot`), read `skill.read({ source: "template", owner: "rmva-support", id: "rmva-overview" })`.
 2. Check `.medot/design-brief.md` via `core.settings.project.files.read` if the task objective omits design direction, art style, or acceptance targets.
 3. Prefer `core.workspace.code.run` (read-only QuickJS sandbox) to batch multiple `map.*`, `rmva-support.*`, and `core.scripts.*` reads in a single turn instead of serial tool calls.
 

@@ -22,8 +22,8 @@ Before generating any scene, tileset, or character sprite:
 ## 4. Tileset Landing, Binding & Deterministic Map Painting
 
 - `rmva-scene-interior` / `tilesetPack` downscales 1024×1024 using box filtering (`sampling: "box"`) to preserve crisp 16-bit pixel detail at 512×512 and outputs two compact sheets **with `.tileset.json` sidecars**:
-  - **Floor A5 compact sheet** (256×512, `mode: "tiles"`, `defaultBlocked: false` for walkable tiles) → bind to tileset slot **`A5`**.
-  - **Walls / furniture / props compact sheet** (512×512, `twoColumn8x16`, cross-layer deduplicated) → bind to tileset slot **`B`** or **`C`**.
+  - **Floor A5 compact sheet** (256×512, `mode: "tiles"`) → bind to tileset slot **`A5`** via `rmva-support.tileset.bindSheet` with `defaultBlocked: false` so floor tiles are walkable.
+  - **Walls / furniture / props compact sheet** (512×512, `twoColumn8x16`, cross-layer deduplicated) → bind to tileset slot **`B`** or **`C`** via `rmva-support.tileset.bindSheet` with `defaultBlocked: true`.
 - Once outputs are ready, land both PNG + `.tileset.json` sidecars into `Graphics/Tilesets` with `canvas.landOutput(commit: true)` (note: manually copied PNGs without `.tileset.json` sidecars cannot drive `stampLayout` or `stampPrefab`), then complete the map-painting loop:
   1. Call `rmva-support.tileset.bindSheet` to bind `A5` (floors) and `B`/`C` (objects) with accurate passability flags.
   2. Optionally call `rmva-support.tileset.labelPrefabs` to assign semantic names to `prefab-1..N` (e.g. `wall_window`, `booth_green`, `dining_table`) for reuse across maps.

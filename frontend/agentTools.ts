@@ -41,7 +41,7 @@ export function registerRmvaAgentTools(): void {
   registerTemplateSkills('rmva-support', version, [{
     id: 'rmva-overview',
     name: 'RMVA template architecture & playbook',
-    description: 'Authoritative RMVA project layout (data/ JSON vs RMProject/Data/*.rvdata2 vs RGSS/main.rb), save vs export rules, dual runtime targets (rmva-native 640x480 cap vs rmva-godot widescreen), and full role/tool map.',
+    description: 'Authoritative RMVA project layout (data/ JSON vs RMProject/Data/*.rvdata2 vs RGSS/GameScripts vs RGSS/main.rb), save vs export rules, dual runtime targets (both clamp Graphics.resize_screen to 640x480; widescreen requires project.godot on rmva-godot), window matching rules, and role-scoped tool map.',
     instructions: () => import('./skills/rmva-overview/SKILL.md?raw').then(module => module.default)
   }, {
     id: 'project-analysis',

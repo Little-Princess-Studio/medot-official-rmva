@@ -24,10 +24,10 @@ Gameplay logic, map authoring, event graphs, database fields, Ruby script patchi
 
 ## 4. Ruby Scripts (`RMProject/Data/Scripts.rvdata2`)
 
-1. Inspect with `core.scripts.files.list` and `core.scripts.order.read`. If the script workspace is not initialized yet, run `core.scripts.prepare` to unpack `RMProject/Data/Scripts.rvdata2` into `GameScripts/`.
+1. Inspect with `core.scripts.files.list` and `core.scripts.order.read`. If the script workspace is not initialized yet, run `core.scripts.prepare` to unpack `RMProject/Data/Scripts.rvdata2` into `RGSS/GameScripts/` (when `backendEngineId === "godot-rmva"`) or `GameScripts/` (pure RMVA).
 2. Search and read via `core.scripts.search`, `core.scripts.files.read`, and `core.scripts.files.diff`.
 3. Apply patches with `core.scripts.files.edit` and `core.scripts.order.{insert,move,rename,delete}`, then repack into `RMProject/Data/Scripts.rvdata2` with `core.scripts.package`.
-4. **Resolution constraint**: Vanilla `rmva-native` (`Game.exe` / RGSS300) enforces a hard **640×480** cap on `Graphics.resize_screen`. Widescreen calls such as `Graphics.resize_screen(1024, 416)` only take effect on **`rmva-godot`**.
+4. **Resolution constraint**: Both `rmva-native` (RGSS300) AND `rmva-godot` (`Scripts/Graphics.cs`) clamp `Graphics.resize_screen(width, height)` to **`<= 640×480`**. Never use `Graphics.resize_screen` for widescreen (such as `1024×416`); on `rmva-godot`, widescreen viewport/window size must be configured in project-local `project.godot` `[display]` via `core.settings.project.targetFiles.edit` (under user approval).
 
 ## 5. Saving, Exporting & Self-Verification
 

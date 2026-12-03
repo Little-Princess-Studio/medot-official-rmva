@@ -18,17 +18,20 @@ Independent read-back verification, playability auditing, event simulation, and 
 ## 3. Dual Runtime Target Selection (`rmva-native` vs `rmva-godot`)
 
 Call `core.runtime.preflight` first to inspect registered targets and obtain exact `targetRevision` values:
-- **`rmva-native`** (vanilla `RMProject/Game.exe` / RGSS300): Enforces a hard **640×480** engine cap on `Graphics.resize_screen` (default 544×416); larger sizes are ignored by RGSS300. Use only for vanilla VX Ace compatibility or ≤640×480 targets.
-- **`rmva-godot`** (embedded RGSS-Godot .NET): **No 640×480 cap**; supports custom widescreen resolutions such as `1024×416` or `1280×720` and widescreen parallax scenes. Use `core.runtime.targets.select` (or pass `targetId: "rmva-godot"` directly to `launch`) when verifying widescreen or RGSS-Godot builds.
+- **`rmva-native`** (vanilla `RMProject/Game.exe` / RGSS300; window title `"Medot Game"` or `Title=` in `RMProject/Game.ini`): Enforces a hard **640×480** engine cap on `Graphics.resize_screen` (default 544×416).
+- **`rmva-godot`** (embedded RGSS-Godot .NET; window title `"RGSS-Godot(DEBUG)"` in debug builds or `"RGSS-Godot"` in release builds): `Graphics.resize_screen` is **also clamped to `<= 640×480`** in `Scripts/Graphics.cs`; custom widescreen resolutions (e.g. `1024×416`) come from `project.godot` `[display]` settings, not `Graphics.resize_screen`. Use `core.runtime.targets.select` (or pass `targetId: "rmva-godot"` directly to `launch`) when verifying `rmva-godot` builds.
 
-## 4. Live Interactive Playtest Loop (Launch → Input → Capture → Inspect → Stop)
+## 4. Live Interactive Playtest Loop (Launch → Acquire → Input → Capture → Inspect → Stop)
 
 1. **Launch read-only**: Call `core.runtime.launch({ targetId, targetRevision, skipSave: true })` to obtain `pid` and `jobId`. **Always pass `skipSave: true`**—QA is a read-only role and omitting `skipSave: true` fails with `write_permission_required`.
-2. **Acquire window session**: Call `verify.computerUse.acquire({ pid, jobId, reason })` to obtain `sessionId`.
+2. **Pre-check provider & acquire window session**:
+   - Call `verify.computerUse.status` to confirm the active provider (on Windows, `core.native-window-capture` supports `wait`, `screenshot`, `keyPress` with `holdMs`/`repeat`, `click`, and `typeText`).
+   - Call `verify.computerUse.acquire({ pid, jobId, reason })` to obtain `sessionId`. **Omit `windowTitle`** unless disambiguating, because passing a mismatched title substring causes `No visible window matched target (pid=Some(...), title=Some("..."))`.
+   - If `step` returns `No visible window matched target (pid=Some(...), title=None)`, the window is either not visible yet (wait 1500–3000ms first) or the process exited/crashed.
 3. **Drive interaction and capture frames** with `verify.computerUse.step`:
    - Wait for window render: `{ kind: "wait", ms: 2000 }`
    - Capture PNG to `.medot/verification/`: `{ kind: "screenshot", label: "title-screen" }`
-   - Send keyboard input (no dirty autostart flags needed):
+   - When the provider supports `keyPress`, drive gameplay directly (if a provider lacks `keyPress`, report the capability gap and stop—never ask for dirty autostart Ruby hooks):
      - Start game / confirm: `{ kind: "keyPress", keys: ["Enter"] }`
      - Hold direction key to move player / verify parallax scrolling: `{ kind: "keyPress", keys: ["Right"], holdMs: 600 }`
      - Repeat menu navigation: `{ kind: "keyPress", keys: ["Down"], repeat: 2 }`
