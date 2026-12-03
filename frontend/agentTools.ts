@@ -39,32 +39,47 @@ export function registerRmvaAgentTools(): void {
     }
   })), ...createRmvaEventPageTools(projectPath), ...createRmvaMapTools(projectPath), ...createRmvaTilesetTools(projectPath), ...createRmvaExportTools(projectPath), ...createRmvaDatabaseCommandTools(projectPath), ...createRmvaVerificationTools(projectPath)]);
   registerTemplateSkills('rmva-support', version, [{
+    id: 'rmva-overview',
+    name: 'RMVA template architecture & playbook',
+    description: 'Authoritative RMVA project layout (data/ JSON vs RMProject/Data/*.rvdata2 vs RGSS/main.rb), save vs export rules, dual runtime targets (rmva-native 640x480 cap vs rmva-godot widescreen), and full role/tool map.',
+    instructions: () => import('./skills/rmva-overview/SKILL.md?raw').then(module => module.default)
+  }, {
     id: 'project-analysis',
     name: 'RMVA project analysis',
     description: 'Read-only analysis of the open VX Ace project: count maps and event pages, inspect dialogue and references, and cross-check database rows, Ruby scripts, and assets.',
     instructions: () => import('./skills/project-analysis/SKILL.md?raw').then(module => module.default)
   }, {
     id: 'native-event-pages',
-    name: 'RMVA event pages and database rows',
-    description: 'Read and validate VX Ace event pages, apply native event graph batches, edit Switch 1 conditions, and patch supported database rows.',
+    name: 'RMVA event pages, graphs, and database rows',
+    description: 'Edit VX Ace map authoring/events/graphs, Show Text dialogue, Switch 1 conditions, event graphics, common/troop commands, and supported database rows with exact revisions.',
     instructions: () => import('./skills/native-event-pages/SKILL.md?raw').then(module => module.default),
     references: {
       'references/native-preservation.md': () => import('./skills/native-event-pages/references/native-preservation.md?raw').then(module => module.default)
     }
   }, {
-    id: 'role-planner', name: 'RMVA 策划', description: '只读核对现状，制定玩法和验收场景。',
+    id: 'role-planner',
+    name: 'RMVA Planner',
+    description: 'Read-only audit of maps, events, database, scripts, and assets to produce unambiguous gameplay specs and verifiable acceptance scenarios.',
     instructions: () => import('./skills/role-planner/SKILL.md?raw').then(module => module.default)
   }, {
-    id: 'role-writer', name: 'RMVA 文案／剧本', description: '修改现有对白并区分已写入内容和文案提议。',
+    id: 'role-writer',
+    name: 'RMVA Writer',
+    description: 'Edit existing Show Text dialogue in place via rmva-support.dialogue.edit while preserving line counts, control codes, and native command runs.',
     instructions: () => import('./skills/role-writer/SKILL.md?raw').then(module => module.default)
   }, {
-    id: 'role-programmer', name: 'RMVA 程序', description: '按修订修改受支持的事件条件和数据库字段。',
+    id: 'role-programmer',
+    name: 'RMVA Programmer',
+    description: 'Author map properties/playerStart/events/graphs/NPC graphics/database, unpack & repack Scripts.rvdata2, save to RMProject/Data via core.project.save, and run dual-target launch checks.',
     instructions: () => import('./skills/role-programmer/SKILL.md?raw').then(module => module.default)
   }, {
-    id: 'role-artist', name: 'RMVA 美术', description: '按模板规格制作画布候选，并在需要时等待人工审阅。',
+    id: 'role-artist',
+    name: 'RMVA Artist',
+    description: 'Generate style-anchored scene & character assets via RMVA workflows (rmva-scene-interior/outdoor, rmva-walking-fast), land tileset sheets + .tileset.json sidecars, bind slots, and stamp maps.',
     instructions: () => import('./skills/role-artist/SKILL.md?raw').then(module => module.default)
   }, {
-    id: 'role-qa', name: 'RMVA QA', description: '独立读回工程证据并提交复核结论。',
+    id: 'role-qa',
+    name: 'RMVA QA',
+    description: 'Independently verify playability and event simulation, select rmva-native vs rmva-godot, launch read-only with skipSave:true, and run interactive keyPress/click/screenshot verification.',
     instructions: () => import('./skills/role-qa/SKILL.md?raw').then(module => module.default)
   }]);
 }

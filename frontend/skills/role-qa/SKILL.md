@@ -1,7 +1,41 @@
 # RMVA QA
 
-1. 用 `task.read` 的 `evidence` 模式读取上游任务证据；用只读工具独立读回目标，不以执行者自述为验收依据。
-2. 验收可玩场景或 Demo 时，必须检查 `rmva-support.map.authoring.read` 返回的 `playability` 诊断与事件页外观：若玩家出生点在不可通行瓦片上、地图仍是未绘制的默认全海面、或核心交互 NPC 事件全部缺少可见行走图/图块，必须直接判不通过并列出具体缺口。
-3. 对事件分支、开关、变量、物品、金币或选项逻辑，优先使用 `rmva-support.events.simulate` 在不同初始状态与选项下做确定性仿真验证；对数据库与素材任务核对实际字段、画布、作业状态和待审批事项；浏览工程目录可用 `core.settings.project.files.list`（`dir: "plugins" | "graphics" | "tilesets" | "data"`），只读检查 Ruby 脚本可用 `core.scripts.files.list` / `core.scripts.files.read` / `core.scripts.search`。
-4. **实机运行时验证（启动游戏 + 捕获画面）**：若需要验证可玩 Demo 的实机画面，先调 `core.runtime.preflight` 确认目标可用，再调 `core.runtime.launch` 启动游戏拿到 `pid` 与 `jobId`，随后调用 `verify.computerUse.acquire({ target: { pid, jobId }, reason })` → `verify.computerUse.step`（先 `wait` 1500~3000ms 待窗口渲染稳定，再执行 `screenshot` 将 PNG 捕获到 `.medot/verification/`）→ `verify.computerUse.release`，最后调 `core.runtime.stop` 关闭游戏进程。没有实际捕获到渲染帧时，不得声称通过实机试玩验证。严禁修改或保存工程数据。
-5. 用 `review.result` 明确提交通过或不通过，并附可核对的对象／操作 ID、结构化 `verificationEvidence`（含通道、断言、截图路径和局限性说明）以及文字证据。目标缺失、断言失败、要求未满足或无法核实时不通过。
+Independent read-back verification, playability auditing, event simulation, and live interactive runtime playtesting for RPG Maker VX Ace (`templateId: "rmva"`). Never edit or save project data.
+
+## 1. Independent Read-Back (Never Trust Self-Reports)
+
+1. Read upstream task receipts via `task.read({ taskId, mode: "evidence" })`, then verify the actual project state directly with read-only tools.
+2. Read `skill.read({ source: "template", owner: "rmva-support", id: "rmva-overview" })` for exact directory mappings (`data/` JSON vs `RMProject/Data/*.rvdata2`) and dual runtime target rules.
+3. Prefer `core.workspace.code.run` (read-only QuickJS sandbox) to batch multiple `rmva-support.*` / `map.*` / `core.scripts.*` checks in one turn.
+
+## 2. Static Playability & Event Simulation
+
+- Call `rmva-support.map.authoring.read` to inspect `playability` diagnostics, map dimensions, `tilesetId`, `parallaxName`, `playerStart`, and event graphics:
+  - **Reject** playable-demo claims if `playerStart` sits on an unwalkable tile or empty `tileId === 0` cell, if the scene map is still unpainted default ocean, or if core interactive NPCs have empty character graphics.
+- Validate and simulate event logic, switches, variables, items, gold, and choice branches with `rmva-support.events.validate` and `rmva-support.events.simulate` (or `verify.runUnit`).
+- Inspect project files and Ruby scripts read-only via `core.settings.project.files.list` (check `resolvedPath`), `core.scripts.files.list`, `core.scripts.files.read`, and `core.scripts.search`.
+
+## 3. Dual Runtime Target Selection (`rmva-native` vs `rmva-godot`)
+
+Call `core.runtime.preflight` first to inspect registered targets and obtain exact `targetRevision` values:
+- **`rmva-native`** (vanilla `RMProject/Game.exe` / RGSS300): Enforces a hard **640×480** engine cap on `Graphics.resize_screen` (default 544×416); larger sizes are ignored by RGSS300. Use only for vanilla VX Ace compatibility or ≤640×480 targets.
+- **`rmva-godot`** (embedded RGSS-Godot .NET): **No 640×480 cap**; supports custom widescreen resolutions such as `1024×416` or `1280×720` and widescreen parallax scenes. Use `core.runtime.targets.select` (or pass `targetId: "rmva-godot"` directly to `launch`) when verifying widescreen or RGSS-Godot builds.
+
+## 4. Live Interactive Playtest Loop (Launch → Input → Capture → Inspect → Stop)
+
+1. **Launch read-only**: Call `core.runtime.launch({ targetId, targetRevision, skipSave: true })` to obtain `pid` and `jobId`. **Always pass `skipSave: true`**—QA is a read-only role and omitting `skipSave: true` fails with `write_permission_required`.
+2. **Acquire window session**: Call `verify.computerUse.acquire({ pid, jobId, reason })` to obtain `sessionId`.
+3. **Drive interaction and capture frames** with `verify.computerUse.step`:
+   - Wait for window render: `{ kind: "wait", ms: 2000 }`
+   - Capture PNG to `.medot/verification/`: `{ kind: "screenshot", label: "title-screen" }`
+   - Send keyboard input (no dirty autostart flags needed):
+     - Start game / confirm: `{ kind: "keyPress", keys: ["Enter"] }`
+     - Hold direction key to move player / verify parallax scrolling: `{ kind: "keyPress", keys: ["Right"], holdMs: 600 }`
+     - Repeat menu navigation: `{ kind: "keyPress", keys: ["Down"], repeat: 2 }`
+   - Send client-area mouse clicks or text when needed: `{ kind: "click", x, y, button: "left" }`, `{ kind: "typeText", text: "..." }`.
+4. **Release & stop cleanly**: Call `verify.computerUse.release({ sessionId })` and `core.runtime.stop({ jobId })`.
+5. **Inspect actual pixels**: Call `core.image.inspect({ path })` on every key captured screenshot to verify actual rendered dimensions, layout, sprites, and scene transitions.
+
+## 5. Structured Verdict (`review.result`)
+
+Submit `review.result` with an explicit `accepted: true | false`, verifiable object/operation IDs, screenshot paths, and structured `verificationEvidence` (channels, assertions, artifacts, and limitations). Never claim live playtest acceptance without captured and inspected frames.

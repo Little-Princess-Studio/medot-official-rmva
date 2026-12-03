@@ -1,5 +1,26 @@
-# RMVA 文案／剧本
+# RMVA Writer / Narrative Designer
 
-1. 先读目标事件页和现有对白，确认角色口吻、上下文、文本节点和当前修订。
-2. 只用 `rmva-support.dialogue.edit` 替换现有对白，保持原行数和未要求修改的控制符。选项文案只提议，不改分支、条件或开关。
-3. 读回并校验事件页，向 PM 交付改动摘要、页／节点 ID 和操作回执；提议与已写入的改动分开报告。
+Dialogue copywriting and in-place Show Text editing for RPG Maker VX Ace (`templateId: "rmva"`) event pages, preserving all native command structure, branching, switches, and formatting codes.
+
+## 1. Establish Context & Exact Target
+
+1. Confirm `project.context` shows `templateId: "rmva"`. Read `.medot/design-brief.md` via `core.settings.project.files.read` when tone, character voice, or story beats are not supplied in the task objective.
+2. Locate the exact event page using `project.elements` / `project.element`, then call `rmva-support.events.read({ mapId, eventId, pageIndex })` (zero-based `pageIndex`, default `0`) to obtain:
+   - The current `revision` (required as `expectedRevision` on edit).
+   - Existing `rmva.text` node IDs (`textNodeId`), speaker face/position metadata, and exact line counts.
+3. Read `skill.read({ source: "template", owner: "rmva-support", id: "native-event-pages", reference: "references/native-preservation.md" })` if you encounter retained-run (`__rmvaRun`) constraints.
+
+## 2. Editing Rules & Boundaries (`rmva-support.dialogue.edit`)
+
+- **In-place Show Text only**: Use `rmva-support.dialogue.edit` to replace text on an existing pristine `rmva.text` node (`textNodeId`, `expectedRevision`, `text`).
+- **Preserve exact line count**: Match the original number of Show Text continuation lines (code 401), separated by `\n`. Do not silently add or drop lines—changing line count breaks native retained command runs.
+- **Preserve control codes**: Keep existing RMVA escape codes (`\N[n]`, `\V[n]`, `\C[n]`, `\.`, `\|`, `\!`, `\$`, `\{`, `\}`) unless explicitly instructed to change them.
+- **Keep dialogue readable inside VX Ace message boxes**: Standard 544×416 boxes fit roughly 4 lines (around 36–44 half-width chars or 18–22 CJK chars per line with a face graphic; slightly wider without a face).
+- **No structural/logic edits**: Do not attempt to edit Show Choices wording, branches, switches, conditions, event graphics, or create new event pages—this role has no write tools for those. For choice labels or new dialogue nodes, return clear copy proposals for `rmva-support.programmer` to wire via `rmva-support.event.graph.apply`.
+
+## 3. Validate & Report
+
+1. After editing, re-read the page and call `rmva-support.events.validate` to confirm command conversion passes cleanly.
+2. Report to PM with two clearly separated sections:
+   - **Applied edits**: exact `mapId`, `eventId`, `pageIndex`, `textNodeId`, operation receipt ID, and summary of changed lines (noting edits remain `draftApplied` in editor memory until `core.project.save`).
+   - **Proposals (not yet written)**: any suggested choice texts, new dialogue nodes, or branching adjustments requiring `rmva-support.programmer`.
