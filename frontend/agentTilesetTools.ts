@@ -302,6 +302,12 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
           }
         });
 
+        const walkableTileCount = opaqueCount - blockedCount;
+        const warnings: string[] = [];
+        if (slot === 'A5' && walkableTileCount === 0 && opaqueCount > 0) {
+          warnings.push('walkableTileCount is 0 on floor slot A5: all opaque tiles are marked blocked (flag 15). Pass defaultBlocked: false on bindSheet (or mode: "tiles" on tilesetPack) so players can walk on floor tiles.');
+        }
+
         return {
           status: 'applied',
           tilesetId,
@@ -313,7 +319,8 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
           usedSidecarManifest: Boolean(sidecar),
           opaqueTileCount: opaqueCount,
           blockedTileCount: blockedCount,
-          walkableTileCount: opaqueCount - blockedCount,
+          walkableTileCount,
+          ...(warnings.length > 0 ? { warnings } : {}),
           ...(sidecar?.prefabs ? {
             prefabs: sidecar.prefabs.map((p) => {
               const sem = defaultSemanticName(p);

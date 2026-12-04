@@ -30,7 +30,7 @@ An RMVA project with `backendEngineId: "godot-rmva"` registers **two** runtime t
 | Target ID | Runtime | Default Window Title | `Graphics.resize_screen` Behavior | Custom Widescreen (`> 640×480`) |
 | --- | --- | --- | --- | --- |
 | `rmva-native` | Original RPG Maker VX Ace (`RMProject/Game.exe`, RGSS300) | `Medot Game` (or `Title=` in `RMProject/Game.ini`) | **Clamped to `<= 640×480`** (default `544×416`) | Not supported by vanilla RGSS300. |
-| `rmva-godot` | Embedded RGSS-Godot (.NET / Godot 4.6) | `RGSS-Godot(DEBUG)` (debug build) or `RGSS-Godot` (release build; from `project.godot` `config/name`) | **Also clamped to `<= 640×480`** in `Scripts/Graphics.cs` (`Math.Clamp(width, 1, 640)`, `Math.Clamp(height, 1, 480)`) | Supported **only by editing project-local `project.godot`** `[display]` settings (requires user approval via `core.settings.project.targetFiles.edit`). |
+| `rmva-godot` | Embedded RGSS-Godot (.NET / Godot 4.6) | `RGSS-Godot (DEBUG)` (debug build, note the space before `(DEBUG)`) or `RGSS-Godot` (release build; from `project.godot` `config/name`) | **Also clamped to `<= 640×480`** in `Scripts/Graphics.cs` (`Math.Clamp(width, 1, 640)`, `Math.Clamp(height, 1, 480)`) AND overwrites `root.Size = size` (shrinking the OS window back to `<= 640×480` even if `project.godot` sets `window_*_override`) | Supported **only by editing project-local `project.godot`** `[display]` settings with no script calling `Graphics.resize_screen` (requires user approval via `core.settings.project.targetFiles.edit`). |
 
 **Hard rule**: Never use `Graphics.resize_screen(width, height)` for widescreen (such as `1024×416`)—both `rmva-native` and `rmva-godot` silently clamp it to `<= 640×480` (e.g. `1024×416` becomes `640×416`). To configure widescreen on `rmva-godot`, edit project-local `project.godot`:
 
@@ -71,13 +71,13 @@ PM's catalog is intentionally read-only + coordination (`task.dispatch`, `task.r
 
 ## 5. Window Matching & Computer Use Rules (QA Live Playtest)
 
-- **Window matching**: `runtime_capture_window` / `runtime_send_window_input` filter visible OS windows by `pid` AND optional case-insensitive substring `windowTitle`.
-  - Prefer passing `{ pid, jobId, reason }` to `verify.computerUse.acquire` and **omit `windowTitle`** unless disambiguating—passing a mismatched `windowTitle` (such as `"Release"` when the window title is `"Medot Game"` or `"RGSS-Godot(DEBUG)"`) causes `No visible window matched target (pid=Some(...), title=Some("..."))`.
-  - Error `No visible window matched target (pid=Some(...), title=None)` means the process has not yet opened a visible window (wait 1500–3000ms after `launch` before capturing) or has already exited/crashed.
-  - After `acquire`, you can check `verify.computerUse.status` to inspect the active session's `target`.
+- **Window matching**: `runtime_capture_window` / `runtime_send_window_input` filter visible OS windows by `pid` (matching the launched process **and its descendant child processes**, since Godot console launchers spawn a child window process) AND optional case-insensitive substring `windowTitle`.
+  - Prefer passing `{ pid, jobId, reason }` to `verify.computerUse.acquire` and **omit `windowTitle`** unless disambiguating—passing a mismatched `windowTitle` (such as `"Release"` or `"RGSS-Godot(DEBUG)"` without the space when the actual title is `"RGSS-Godot (DEBUG)"` or `"Medot Game"`) causes `No visible window matched target (pid=Some(...), title=Some("..."))`.
+  - Error `No visible window matched target (pid=Some(...), title=None)` means either the process tree has not yet opened a visible window (wait 1500–3000ms after `launch` before capturing), the process has already exited/crashed, or an older backend binary without descendant-PID matching missed a launcher's child window (in that fallback case, acquiring with `windowTitle: "RGSS-Godot (DEBUG)"` without `pid` disambiguates).
+  - Note: `verify.computerUse.status` only echoes the `target` object originally passed to `acquire` (it does not populate `windowTitle` if you omitted it); the actual matched window title and window PID are returned in the first `screenshot` step result.
 - **Verify input capabilities incrementally before scripting around them**:
   1. Call `verify.computerUse.status` and run a minimal `wait` (1500–3000ms) + `screenshot` step first to confirm the target window is visible and capturable.
-  2. The built-in Windows provider (`core.native-window-capture`) declares `wait`, `screenshot`, `keyPress` (with `holdMs`/`repeat`), `click`, and `typeText` via `runtime_send_window_input`. Test one `keyPress` (e.g. `["Enter"]`) + `screenshot` to confirm input takes effect on the target build before running longer sequences.
+  2. The built-in Windows provider (`core.native-window-capture`) declares `wait`, `screenshot`, `keyPress` (with `holdMs`/`repeat`), `click`, and `typeText` via `runtime_send_window_input`. Test one `keyPress` (e.g. `["Enter"]`) + `screenshot` to confirm input takes effect on the current editor build before running longer sequences (if `runtime_send_window_input` reports `Command not found`, the desktop Tauri Rust backend needs a rebuild/restart).
   3. If `keyPress` returns unsupported or fails against a window, stop and report the capability gap—**never write dirty autostart Ruby hooks** (unpacked scripts are not loaded unless `core.scripts.package` runs, and mistimed `Scene_Title#start` hooks cause double scene transitions that are harder to debug than missing input).
 
 ## 6. Common Pitfalls to Avoid
