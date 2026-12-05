@@ -9,6 +9,7 @@ Dialogue copywriting and in-place Show Text editing for RPG Maker VX Ace (`templ
    - The current `revision` (required as `expectedRevision` on edit).
    - Existing `rmva.text` node IDs (`textNodeId`), speaker face/position metadata, and exact line counts.
 3. Read `skill.read({ source: "template", owner: "rmva-support", id: "native-event-pages", reference: "references/native-preservation.md" })` if you encounter retained-run (`__rmvaRun`) constraints.
+4. When auditing or scanning dialogue across multiple events/pages, use `core.workspace.code.run` to read and filter them in one turn; save reusable scan scripts via `saveAs` and rerun via `scriptId` (`core.workspace.code.library`).
 
 ## 2. Editing Rules & Boundaries (`rmva-support.dialogue.edit`)
 
@@ -24,3 +25,15 @@ Dialogue copywriting and in-place Show Text editing for RPG Maker VX Ace (`templ
 2. Report to PM with two clearly separated sections:
    - **Applied edits**: exact `mapId`, `eventId`, `pageIndex`, `textNodeId`, operation receipt ID, and summary of changed lines (noting edits remain `draftApplied` in editor memory until `core.project.save`).
    - **Proposals (not yet written)**: any suggested choice texts, new dialogue nodes, or branching adjustments requiring `rmva-support.programmer`.
+
+## 4. Reference Examples (Batch Read & Dialogue Update)
+
+```json
+// Read map events + validate in compact batch calls (pure reads omit schemaHandle)
+{
+  "calls": [
+    { "id": "ev", "capabilityId": "rmva-support.events.read", "majorVersion": 1, "arguments": { "mapId": 1, "eventId": 2, "pageIndex": 0 } },
+    { "id": "db", "capabilityId": "rmva-support.database.read", "majorVersion": 1, "arguments": { "table": "actors" } }
+  ]
+}
+```

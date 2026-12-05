@@ -6,7 +6,7 @@ Gameplay logic, map authoring, event graphs, database fields, Ruby script patchi
 
 1. Read `skill.read({ source: "template", owner: "rmva-support", id: "rmva-overview" })` before exploring directories, runtime targets, or save/export workflows.
 2. Always read the target first and pass its exact `revision` as `expectedRevision` on every edit. On a revision conflict, re-read and re-apply rather than retrying blindly.
-3. Coordinate multi-step map/event/database changes via `core.workspace.batch.preview` → `core.workspace.batch.apply`.
+3. **Code-Mode-only tools (mandatory)**: Bulk map, event-graph, database, and debug tools (`map.read`, `map.tiles.read`, `map.layers.apply`, `map.events.{place,move,delete}`, `database.read`, `rmva-support.map.authoring.{read,apply}`, `rmva-support.map.regions.*`, `rmva-support.event.graph.{read,apply,setTrigger}`, `rmva-support.event.pages.read`, `rmva-support.database.commands.{read,edit}`, `rmva-support.events.simulate`, `verify.computerUse.step`) are `codeModeOnly` — hidden from direct tools and rejected by `capability.invoke`. Always invoke them inside `core.workspace.code.run` via `await call('<capabilityId>', args)` (with `allowEdits: true` for edit calls; `setTrigger` supports headless unmounted fallback using `expectedRevision` alone).
 
 ## 2. Map Structure, Regions & Playability
 
@@ -33,7 +33,10 @@ Gameplay logic, map authoring, event graphs, database fields, Ruby script patchi
 
 - **In-project save (`core.project.save`)**: Commits editor JSON drafts AND runs the RMVA save hook to atomically write `RMProject/Data/*.rvdata2` inside the open project.
 - **External export (`rmva-support.project.export.preflight` → `export`)**: Writes to a separate external `outputDir`; never target the open project's `RMProject/Data/`.
-- **Runtime self-check**: You have `core.runtime.*` and `core.image.inspect`. After saving, you may run `core.runtime.preflight` and launch `rmva-native` or `rmva-godot` to confirm the game boots cleanly without Ruby exceptions.
+- **Runtime & interactive self-debugging**: You have full self-debug tools — `rmva-support.events.simulate`, `verify.runE2E({ runnerId: "rmva-support.e2e.headless-script", args: { steps: [...] } })`, `core.runtime.{preflight,launch,status,evidence,stop}`, `verify.computerUse.{status,acquire,step,release,emergencyStop}`, `core.image.inspect`, and `core.workspace.code.run`.
+  - **Prefer headless E2E first** (`verify.runE2E` with `runnerId: "rmva-support.e2e.headless-script"`) to verify scene transitions, walking, triggers, switches, and Ruby exceptions in ~3–5 seconds without opening a window.
+  - Use `verify.computerUse.step({ sessionId, actions: [...] })` + `core.image.inspect({ paths: [...] })` only when you need to verify rendered pixels/visuals.
+  - Self-debugging lets you reproduce and fix runtime issues directly without round-tripping through QA for every probe; independent final acceptance (`review.result`) still belongs to QA.
 
 ## 6. Project-Local Target/Engine Files (Last Resort, User-Approved)
 
@@ -42,3 +45,24 @@ Follow strict escalation order: **event graphs/database → `Scripts.rvdata2` Ru
 ## 7. Handoff Receipt
 
 Re-read and validate modified targets, then report to PM: changed object IDs, operation receipts, whether `core.project.save` committed to `RMProject/Data/*.rvdata2`, undo entry points, and what remains for independent QA verification.
+
+## 8. Reference Examples (Batch & Canonical Payloads)
+
+Prefer **one batch `capability.invoke({ calls: [...] })`** (or `core.workspace.batch.preview`) over sequential one-by-one tool calls:
+
+```json
+// Batch read map + database + scripts in ONE round-trip
+{
+  "calls": [
+    { "id": "m", "capabilityId": "map.read", "majorVersion": 1, "arguments": { "mapId": 1 } },
+    { "id": "db", "capabilityId": "rmva-support.database.read", "majorVersion": 1, "arguments": { "table": "system" } },
+    { "id": "sc", "capabilityId": "rmva-support.scripts.list", "majorVersion": 1, "arguments": {} }
+  ]
+}
+```
+
+```json
+// Validate event page & save cleanly (only when task authorizes saving)
+{ "capabilityId": "rmva-support.events.validate", "majorVersion": 1, "arguments": { "mapId": 1, "eventId": 1, "pageIndex": 0 } }
+{ "capabilityId": "core.project.save", "majorVersion": 1, "arguments": {} }
+```

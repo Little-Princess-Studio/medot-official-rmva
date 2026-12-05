@@ -6,7 +6,7 @@ Independent read-back verification, playability auditing, event simulation, and 
 
 1. Read upstream task receipts via `task.read({ taskId, mode: "evidence" })`, then verify the actual project state directly with read-only tools.
 2. Read `skill.read({ source: "template", owner: "rmva-support", id: "rmva-overview" })` for exact directory mappings (`data/` JSON vs `RMProject/Data/*.rvdata2`) and dual runtime target rules.
-3. Prefer `core.workspace.code.run` (read-only QuickJS sandbox) to batch multiple `rmva-support.*` / `map.*` / `core.scripts.*` checks in one turn.
+3. **Code-Mode-only tools (mandatory)**: `rmva-support.map.authoring.read`, `rmva-support.map.regions.read`, `rmva-support.event.graph.read`, `rmva-support.event.pages.read`, `rmva-support.database.commands.read`, `map.read`, `map.tiles.read`, `database.read`, `rmva-support.events.simulate`, and `verify.computerUse.step` are `codeModeOnly` — hidden from direct tools and rejected by `capability.invoke`. Always invoke them inside `core.workspace.code.run` via `await call('<capabilityId>', args)` and return only structured findings.
 
 ## 2. Static Playability & Event Simulation
 
@@ -15,7 +15,20 @@ Independent read-back verification, playability auditing, event simulation, and 
 - Validate and simulate event logic, switches, variables, items, gold, and choice branches with `rmva-support.events.validate` and `rmva-support.events.simulate` (or `verify.runUnit`).
 - Inspect project files and Ruby scripts read-only via `core.settings.project.files.list` (check `resolvedPath`), `core.scripts.files.list`, `core.scripts.files.read`, and `core.scripts.search`.
 
-## 3. Dual Runtime Target Selection (`rmva-native` vs `rmva-godot`)
+## 3. Headless RGSS-Godot E2E Testing (PREFERRED for Logic, Movement, Events & Regressions)
+
+**Do NOT launch a visible window + Computer Use when you only need to verify logic, scene transitions, menu blocking, walking, event triggers, switches, dialogue text, or Ruby exceptions!**
+
+Use `verify.runE2E({ runnerId: "rmva-support.e2e.headless-script", args: { bootFrames: 90, steps: [...] } })`:
+- Runs `godot --headless` against the saved RMVA project in ~3–5 seconds without stealing window focus or dropping the first keyPress.
+- Supported `steps` entries (up to 40):
+  - `{ kind: "snapshot", label: "title" }` — returns `scene`, `map`, `x`, `y`, `dir`, `busy`, `switches`, `msg`.
+  - `{ kind: "keyPress", key: "Enter" | "Escape" | "Right" | "Left" | "Up" | "Down" | "Z" | "X", holdFrames?: 6, repeat?: 1, label?: "..." }`.
+  - `{ kind: "waitFrames", frames: 60, label?: "..." }`.
+  - `{ kind: "ruby", code: "raise 'menu opened' if SceneManager.scene.is_a?(Scene_Menu); $game_player.x", label?: "..." }` — runs deterministic RGSS3 assertions inside the live Ruby VM and returns exact values or exceptions.
+- Reserve Computer Use (`verify.computerUse.*`) strictly for **visual / pixel / layout / art inspection** (and pass `paths: [...]` up to 6 PNGs to `core.image.inspect` instead of inspecting 1 image per turn).
+
+## 4. Dual Runtime Target Selection (`rmva-native` vs `rmva-godot`) & Visual Playtest (Pixel/Art Only)
 
 Call `core.runtime.preflight` first to inspect registered targets and obtain exact `targetRevision` values:
 - **`rmva-native`** (vanilla `RMProject/Game.exe` / RGSS300; window title `"Medot Game"` or `Title=` in `RMProject/Game.ini`): Enforces a hard **640×480** engine cap on `Graphics.resize_screen` (default 544×416).
@@ -29,19 +42,52 @@ Call `core.runtime.preflight` first to inspect registered targets and obtain exa
    - Call `verify.computerUse.acquire({ pid, jobId, reason })` to obtain `sessionId` (the backend matches `pid` and its descendant child processes). **Omit `windowTitle`** unless disambiguating, because passing a mismatched title substring (such as `"RGSS-Godot(DEBUG)"` without the space) causes `No visible window matched target (pid=Some(...), title=Some("..."))`.
    - Note that `verify.computerUse.status` only echoes the `target` passed to `acquire`; the actual matched window title and window PID are returned by the first `screenshot` step.
    - Run a minimal `wait` (1500–3000ms) + `screenshot` step first; if it returns `No visible window matched target (pid=Some(...), title=None)`, the window is either not visible yet, the process exited/crashed, or an older backend without descendant-PID matching missed a Godot launcher's child process.
-3. **Drive interaction and capture frames** with `verify.computerUse.step`:
-   - Wait for window render: `{ kind: "wait", ms: 2000 }`
-   - Capture PNG to `.medot/verification/`: `{ kind: "screenshot", label: "title-screen" }`
-   - Test one `keyPress` (e.g. `{ kind: "keyPress", keys: ["Enter"] }`) + `screenshot` to confirm input works on the running build before longer sequences; if `keyPress` fails or returns `Command not found`, report the capability gap and stop—never ask for dirty autostart Ruby hooks:
+3. **Batch interaction and frame capture in ONE turn** with `verify.computerUse.step({ sessionId, actions: [...] })` (or `core.workspace.code.run` for branching/retry loops):
+   - **Never send `wait`, `screenshot`, `keyPress`, `wait`, `screenshot` as separate LLM turns.** Pack the whole sequence into `actions: [...]` in a single `verify.computerUse.step` call (up to 24 actions per call):
+     - Wait for render: `{ kind: "wait", ms: 2000 }`
+     - Capture PNG to `.medot/verification/`: `{ kind: "screenshot", label: "title-screen" }`
      - Start game / confirm: `{ kind: "keyPress", keys: ["Enter"] }`
      - Hold direction key to move player / verify parallax scrolling: `{ kind: "keyPress", keys: ["Right"], holdMs: 600 }`
      - Repeat menu navigation: `{ kind: "keyPress", keys: ["Down"], repeat: 2 }`
-   - Send client-area mouse clicks or text when needed: `{ kind: "click", x, y, button: "left" }`, `{ kind: "typeText", text: "..." }`.
-4. **Release & stop cleanly**: Call `verify.computerUse.release({ sessionId })` and `core.runtime.stop({ jobId })`.
-5. **Inspect actual pixels**: Call `core.image.inspect({ path })` on every key captured screenshot to verify actual rendered dimensions, layout, sprites, and scene transitions.
+     - Open menu probe: `{ kind: "keyPress", keys: ["Escape"] }`
+     - Mouse click / text input: `{ kind: "click", x, y, button: "left" }`, `{ kind: "typeText", text: "..." }`.
+   - For adaptive debug scripts (e.g., retry `Enter` if frame byte size did not change, then read `core.runtime.evidence` for Ruby exceptions and stop the runtime), write a single `core.workspace.code.run` script calling `await call("verify.computerUse.step", ...)`, `await call("core.runtime.evidence", ...)`, `await call("verify.computerUse.release", ...)`, and `await call("core.runtime.stop", ...)`.
+4. **Inspect engine logs & stop cleanly**: Call `core.runtime.evidence({ jobId })` to inspect captured stdout/stderr (`outputTail`, `hasErrors`, `events`) for Ruby exceptions or Godot errors. **CRITICAL reporting rule**: if `core.runtime.evidence` returns `reason: "engineEvidenceProviderUnavailable"`, report explicitly that the log provider was unavailable (e.g. desktop app not yet restarted after Rust update) — **never** equate "unable to read logs" with "no engine errors"; state them as two separate facts. Release (`verify.computerUse.release({ sessionId })`) and stop (`core.runtime.stop({ jobId })`) inside your `core.workspace.code.run` script (no `schemaHandle` needed!) or as direct calls (when using `capability.invoke`, execute tools require `schemaHandle` from `capability.describe`).
+5. **Confirm scene transition on first keyPress**: After sending `Enter` on a title screen (use `repeat: 2` or `3` with `holdMs: 120` until the desktop app is restarted with the updated `focus_window` build), always verify that the post-input screenshot actually changed (different byte size/content from the title frame) before concluding that the map rendered black or froze.
+6. **Inspect actual pixels**: Call `core.image.inspect({ path })` directly on every key captured screenshot returned by your script to verify actual rendered dimensions, layout, sprites, and scene transitions.
+7. **DEFAULT TO CODE MODE + REUSE SCRIPTS**: Do NOT run multi-step QA checks or capture sequences one tool call per turn. Write ONE `core.workspace.code.run` script that combines `verify.computerUse.step({ sessionId, actions: [...] })` + `core.runtime.evidence({ jobId })` + `verify.computerUse.release({ sessionId })` + `core.runtime.stop({ jobId })`, pass `saveAs: { id, description, inputHint }` on first verified run, and rerun via `core.workspace.code.run({ scriptId, input })` on future QA tasks.
 
 ## 5. Structured Verdict (`review.result`)
 
 - **QA delivers via `review.result`, never `board.submit`**: QA's catalog intentionally excludes `board.submit` (Task Board review flow is driven by `review.result` + your final report). Do not search for or attempt `board.submit`.
 - **Standard visual acceptance SOP**: `core.runtime.preflight` → `core.runtime.launch({ targetId, targetRevision, skipSave: true })` → `verify.computerUse.acquire({ pid, jobId, reason })` (omit `windowTitle`; backend matches descendant child processes) → `wait` (1500–3000ms) + `screenshot` → `keyPress` + `screenshot` → `core.image.inspect` on every key native-resolution frame → `release` & `stop`. Metadata alone is not visual proof.
 - Submit `review.result` with an explicit `accepted: true | false`, verifiable object/operation IDs, screenshot paths, and structured `verificationEvidence` (channels, assertions, artifacts, and limitations). Never claim live playtest acceptance without captured and inspected frames.
+
+## 6. Reference Examples (Code-First Live Runtime Capture & Measurement)
+
+```json
+// 1. Launch runtime without overwriting unsaved drafts
+{ "targetId": "rmva-godot", "targetRevision": "<from core.runtime.preflight>", "skipSave": true }
+
+// 2. Acquire computer-use session (omit windowTitle so backend matches child PIDs)
+{ "pid": 12345, "jobId": "<jobId>", "reason": "Capture title screen, map, and menu probe in one Code Mode script" }
+
+// 3. RECOMMENDED: Run the entire capture + evidence + release + stop flow in ONE core.workspace.code.run call (and save it for reuse!)
+{
+  "input": { "sessionId": "<sessionId>", "jobId": "<jobId>" },
+  "saveAs": {
+    "id": "rmva-live-map-esc-probe",
+    "description": "Capture title, enter map, probe Esc menu, read runtime evidence, release and stop",
+    "tags": ["qa", "rmva", "capture"],
+    "inputHint": "{ sessionId, jobId }"
+  },
+  "source": "const { sessionId, jobId } = input;\nconst batch = await call('verify.computerUse.step', {\n  sessionId,\n  actions: [\n    { kind: 'wait', ms: 2000, label: 'wait-title' },\n    { kind: 'screenshot', label: 'frame1-title' },\n    { kind: 'keyPress', keys: ['Enter'], holdMs: 120, repeat: 2, label: 'press-enter' },\n    { kind: 'wait', ms: 1800, label: 'wait-map' },\n    { kind: 'screenshot', label: 'frame2-map' },\n    { kind: 'keyPress', keys: ['Escape'], holdMs: 120, label: 'press-esc' },\n    { kind: 'wait', ms: 800, label: 'wait-menu' },\n    { kind: 'screenshot', label: 'frame3-menu' }\n  ]\n});\nconst ev = await call('core.runtime.evidence', { jobId });\nawait call('verify.computerUse.release', { sessionId });\nawait call('core.runtime.stop', { jobId });\nreturn { status: batch.status, captures: (batch.captures ?? []).map(c => ({ label: c.label, path: c.path })), evidenceStatus: ev.status, evidenceReason: ev.reason ?? null, hasErrors: ev.hasErrors ?? false };"
+}
+
+// 4. On future QA tasks, rerun the saved script in ONE call:
+{ "scriptId": "rmva-live-map-esc-probe", "input": { "sessionId": "<sessionId>", "jobId": "<jobId>" } }
+
+// 5. Inspect pixels & deterministically measure sprite height directly outside code.run
+{ "path": ".medot/verification/frame2-map.png" }
+{ "sourcePath": "RMProject/Graphics/Characters/$hero.png", "grid": { "cols": 3, "rows": 4 }, "alphaThreshold": 16, "referenceHeight": 416 }
+```

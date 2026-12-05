@@ -356,7 +356,10 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
         type: 'object',
         properties: {
           tilesetId: { type: 'string', minLength: 1, maxLength: 32 },
-          slot: { type: 'string', enum: ['A5', 'B', 'C', 'D', 'E'] }
+          slot: { type: 'string', enum: ['A5', 'B', 'C', 'D', 'E'] },
+          category: { type: 'string', minLength: 1, maxLength: 64 },
+          offset: { type: 'integer', minimum: 0 },
+          limit: { type: 'integer', minimum: 1, maximum: 200 }
         },
         required: ['tilesetId', 'slot'],
         additionalProperties: false
@@ -373,6 +376,27 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
         if (!sidecar?.prefabs) {
           return { tilesetId, slot: args.slot, sheetName, hasSidecar: false, prefabs: [], placementCount: 0 };
         }
+        const categoryFilter = typeof args.category === 'string' && args.category.trim() ? args.category.trim().toLowerCase() : undefined;
+        const offset = typeof args.offset === 'number' && Number.isSafeInteger(args.offset) && args.offset >= 0 ? args.offset : 0;
+        const limit = typeof args.limit === 'number' && Number.isSafeInteger(args.limit) && args.limit >= 1 ? Math.min(200, args.limit) : 60;
+        const mapped = sidecar.prefabs.map((p) => {
+          const sem = defaultSemanticName(p);
+          return {
+            id: p.id,
+            name: sem.name,
+            category: sem.category,
+            description: p.description ?? '',
+            layerIndex: p.layerIndex ?? 0,
+            layerName: p.layerName,
+            blocked: p.blocked,
+            footprint: { w: p.cell.w, h: p.cell.h },
+            occurrenceCount: p.occurrenceCount
+          };
+        });
+        const filtered = categoryFilter
+          ? mapped.filter((p) => p.category.toLowerCase() === categoryFilter)
+          : mapped;
+        const page = filtered.slice(offset, offset + limit);
         return {
           tilesetId,
           slot: args.slot,
@@ -380,20 +404,9 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
           baseTileId,
           hasSidecar: true,
           placementCount: sidecar.placements?.length ?? 0,
-          prefabs: sidecar.prefabs.map((p) => {
-            const sem = defaultSemanticName(p);
-            return {
-              id: p.id,
-              name: sem.name,
-              category: sem.category,
-              description: p.description ?? '',
-              layerIndex: p.layerIndex ?? 0,
-              layerName: p.layerName,
-              blocked: p.blocked,
-              footprint: { w: p.cell.w, h: p.cell.h },
-              occurrenceCount: p.occurrenceCount
-            };
-          })
+          totalMatching: filtered.length,
+          ...(offset + page.length < filtered.length ? { nextOffset: offset + page.length } : {}),
+          prefabs: page
         };
       }
     },
@@ -407,6 +420,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
       audience: 'specialist',
       persistence: 'draftApplied',
       batchPlan: 'allow',
+      codeModeOnly: true,
       description:
         'Deterministically stamp the full original scene layout from bound A5 (floor) and/or B/C/D/E (compact object) tileset sidecars onto a map in one atomic operation. Optionally clears existing layers first and protects specified walkable cells (e.g. playerStart) from blocked objects. Requires expectedRevision from map.tiles.read (NOT map.read or rmva-support.map.authoring.read).',
       inputSchema: {
@@ -622,6 +636,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
       audience: 'specialist',
       persistence: 'draftApplied',
       batchPlan: 'allow',
+      codeModeOnly: true,
       description:
         'Place one or more semantic prefabs (by prefab id or semantic name from .tileset.json) onto a map at target (x, y, layer) coordinates without needing raw tile IDs. Also supports filling a rectangle with a 1x1 floor prefab. Requires expectedRevision from map.tiles.read (NOT map.read or rmva-support.map.authoring.read).',
       inputSchema: {

@@ -10,10 +10,57 @@ Before generating any scene, tileset, or character sprite:
 
 ## 2. Asset Inventory, Model Check & Graph Authoring
 
-1. Check existing files under `RMProject/Graphics/Characters`, `Tilesets`, and `Parallaxes` (via `core.settings.project.files.list` and `core.image.inspect`) and existing Canvas Sets (`canvas.set({ action: "list" })`); reuse verified assets and workflows whenever possible.
+1. Check existing files under `RMProject/Graphics/Characters`, `Tilesets`, and `Parallaxes` (via `core.settings.project.files.list` and `core.image.inspect`) and existing Canvas Sets (`canvas.set({ action: "list" })`); reuse verified assets and workflows whenever possible. For multi-directory asset/canvas inventory audits, batch the read calls in ONE `core.workspace.code.run` script (save reusable inventory scripts via `saveAs`, rerun via `scriptId`, browse via `core.workspace.code.library`).
+2. **Code-Mode-only tools**: Atomic canvas graph edits (`canvas.createNode`, `canvas.updateNode`, `canvas.connect`, `canvas.disconnect`, `canvas.removeNode`) and map/tileset painting tools (`map.read`, `rmva-support.map.authoring.*`, `rmva-support.map.regions.*`, `rmva-support.tileset.stampLayout`, `rmva-support.tileset.stampPrefab`) are `codeModeOnly` — never call them directly or via `capability.invoke`. Use `canvas.applyGraphSpec` / `canvas.insertWorkflow` for building graphs in one call, or run those tools inside `core.workspace.code.run({ allowEdits: true, source })`.
 2. Before building or running any generation node, call `canvas.models` (and optionally `canvas.checkModel`) to read registered `provider` and `model` IDs and confirm readiness—never guess model identifiers.
-3. For custom multi-node pipelines, prefer **`canvas.applyGraphSpec`** to submit the entire graph JSON in one atomic call (`setName`, node `recipe.model`, `edges` with `targetOrder`, default `clearFirst: false`, default `persist: true`, and `runAndWait: true` with optional `runNodeId` to build, execute, wait, and return artifacts in one round-trip).
-4. For targeted graph fixes, use `canvas.updateNode` (accepts **exactly one** field per call: `label`, `position`, `text`, `recipe`, `params`, or `boundary`), `canvas.connect`, `canvas.disconnect`, and `canvas.removeNode`, then call `canvas.persist` so draft edits survive restarts. Use `canvas.selectVariant` / `canvas.selectArtifact` to switch candidates and `canvas.approveCandidate` for ordinary (non-human-appearance-gated) candidates.
+3. **NEVER build 2+ node pipelines one node at a time**: ALWAYS use **`canvas.applyGraphSpec`** (one atomic JSON call with `setName`, `nodes`, `edges`, automatic layout, `persist: true`, and optional `runAndWait: true`) or **`canvas.insertWorkflow`** for standard presets. Reserve `canvas.createNode` / `canvas.connect` strictly for single-node tweaks on an already built graph.
+4. For targeted single-node fixes, use `canvas.updateNode` (accepts **exactly one** field per call: `label`, `position`, `text`, `recipe`, `params`, or `boundary`), `canvas.connect`, `canvas.disconnect`, and `canvas.removeNode` (incremental writes auto-persist after 500ms, or call `canvas.persist` immediately). Use `canvas.selectVariant` / `canvas.selectArtifact` to switch candidates and `canvas.approveCandidate` for ordinary (non-human-appearance-gated) candidates.
+
+### Reference Example: Atomic `canvas.applyGraphSpec` Call
+
+```json
+{
+  "setName": "hero-walk-sprite",
+  "clearFirst": false,
+  "persist": true,
+  "runAndWait": true,
+  "runNodeId": "out",
+  "nodes": [
+    { "id": "anchor", "kind": "material", "label": "Style Anchor", "path": ".medot/design-brief-assets/style-v1.png" },
+    { "id": "prompt", "kind": "text", "label": "Prompt", "text": "16-bit pixel art 3x4 walking sprite sheet, solid magenta #ff00ff background" },
+    {
+      "id": "gen",
+      "kind": "generation",
+      "label": "Generate Sheet",
+      "recipe": { "provider": "<from canvas.models>", "model": "<from canvas.models>", "size": "1024x1024", "prompt": "..." }
+    },
+    { "id": "key", "kind": "transform", "label": "Chroma Key", "transformKind": "chromaKey", "params": { "tolerance": 28 } },
+    { "id": "resize", "kind": "transform", "label": "Resize 96x128", "transformKind": "frameAdjust", "params": { "width": 96, "height": 128, "sampling": "box" } },
+    { "id": "out", "kind": "transform", "label": "$hero", "transformKind": "outputImage" }
+  ],
+  "edges": [
+    { "source": "anchor", "target": "gen", "targetOrder": 0 },
+    { "source": "prompt", "target": "gen" },
+    { "source": "gen", "target": "key" },
+    { "source": "key", "target": "resize" },
+    { "source": "resize", "target": "out" }
+  ]
+}
+```
+
+### Reference Example: Measurement, Landing & Map Stamping
+
+```json
+// 1. Measure sprite height deterministically (cols×rows grid, median height + formula)
+{ "sourcePath": "RMProject/Graphics/Characters/$hero.png", "grid": { "cols": 3, "rows": 4 }, "alphaThreshold": 16, "referenceHeight": 416 }
+
+// 2. Land output node (filename comes ONLY from output node `label`; do NOT pass path/fileName)
+{ "nodeId": "<out-node-id>", "targetId": "<from canvas.landingTargets>", "commit": true }
+
+// 3. Bind landed tileset sheets + stamp layout deterministically
+{ "tilesetId": 1, "slot": "A5", "sheetName": "FloorSheet", "defaultBlocked": false }
+{ "mapId": 1, "layoutPath": "RMProject/Graphics/Tilesets/FloorSheet.tileset.json", "keepClearCells": [{ "x": 8, "y": 6 }] }
+```
 
 ## 3. Scene Layering Workflows (`rmva-scene-outdoor` / `rmva-scene-interior`)
 

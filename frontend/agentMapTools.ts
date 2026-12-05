@@ -57,10 +57,10 @@ function createNativeAuthoringTools(projectPath: string): ToolDefinition[] {
     return owner.readReceipt(ref.mapIds, ref.documentIds, ref.playerStart === 'system');
   });
   return [
-    { ...metadata, name: `${namespace}.read`, effect: 'read', audience: 'readers', persistence: 'none',
+    { ...metadata, name: `${namespace}.read`, effect: 'read', audience: 'readers', persistence: 'none', codeModeOnly: true,
       description: 'Read the current VX Ace authoring revision, map identities, properties, player start, event locations, and stable event page document IDs.',
       inputSchema: object({}, []), async invoke(_args, context) { return owner.read(context); } },
-    { ...metadata, name: `${namespace}.apply`, effect: 'edit', audited: true, audience: 'specialist', persistence: 'draftApplied', batchPlan: 'allow',
+    { ...metadata, name: `${namespace}.apply`, effect: 'edit', audited: true, audience: 'specialist', persistence: 'draftApplied', batchPlan: 'allow', codeModeOnly: true,
       description: 'Apply 1–32 ordered VX Ace map, event placement, or page commands at the revision from authoring.read. Reorder with map.reorder: supply parentId (empty for roots) and every direct child editor ID exactly once in orderedMapIds. Resize from the top-left across all four native planes; a crop cannot hide an event or the player start. Set the player start using an editor map ID and tile coordinates. Patch Map Properties fields; if supplied, encounters replace the ordered list. Deleting a leaf map removes its MapInfos entry without erasing its native file. Page commands use stable document IDs and leave at least one page. Uses one shared undo; save or export separately.',
       inputSchema: object({
         expectedRevision: { type: 'string', pattern: '^[a-f0-9]{64}$' }, operationId: { type: 'string' },

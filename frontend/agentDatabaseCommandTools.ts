@@ -82,7 +82,7 @@ export function createRmvaDatabaseCommandTools(projectPath: string): ToolDefinit
         const entries = [...catalog()].map(([type, entry]) => ({ ...rmvaGraphNodeSummary(entry.node, { code: entry.code, indent: 0, parameters: entry.defaults }), type, name: entry.name, id: undefined, position: undefined }));
         return { entries: entries.slice(offset, offset + pageLimit), nextOffset: offset + pageLimit < entries.length ? offset + pageLimit : null };
       } },
-    { ...tool, name: `${namespace}.read`, effect: 'read', audience: 'readers',
+    { ...tool, name: `${namespace}.read`, effect: 'read', audience: 'readers', codeModeOnly: true,
       description: 'List page keys of a common event or troop by table and rowId. Include pageKey to read graph nodes and edges with sequence commandIndex values. Subsequent offsets require the exact revision from the first page.',
       inputSchema: dbCommandObject({ ...dbCommandTarget, offset: dbCommandOffset, expectedRevision: dbCommandRevision }, ['table', 'rowId']),
       async invoke(args, context) {
@@ -112,7 +112,7 @@ export function createRmvaDatabaseCommandTools(projectPath: string): ToolDefinit
           }), edges: flow.edges.filter(edge => ids.has(edge.source)),
           nextOffset: offset + pageLimit < flow.nodes.length ? offset + pageLimit : null };
       } },
-    { ...tool, name: `${namespace}.edit`, effect: 'edit', audience: 'specialist', audited: true, persistence: 'draftApplied', batchPlan: 'allow',
+    { ...tool, name: `${namespace}.edit`, effect: 'edit', audience: 'specialist', audited: true, persistence: 'draftApplied', batchPlan: 'allow', codeModeOnly: true,
       description: 'Apply an atomic native graph batch, or edit text and typed parameters by sequence commandIndex. Both use the same native command validator and shared database undo/redo. Supply the exact page revision from read; save with the normal project save.',
       inputSchema: { anyOf: [
         dbCommandObject({ ...dbCommandTarget, expectedRevision: dbCommandRevision, operationId: string, commands: dbGraphBatch }, [...required, 'expectedRevision', 'commands']),

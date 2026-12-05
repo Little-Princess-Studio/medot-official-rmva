@@ -105,25 +105,64 @@ export function createRmvaEventGraphTools(projectPath: string): ToolDefinition[]
   const metadata = { owner: 'rmva-support', majorVersion: 1, scope: 'project' } as const;
   const viewActions = (['undo', 'redo', 'save', 'setTrigger'] as const).map((action): ToolDefinition => ({
     ...metadata, name: `${namespace}.${action}`, effect: 'edit', persistence: 'draftApplied', audience: 'specialist',
+    ...(action === 'setTrigger' ? { batchPlan: 'allow' as const, codeModeOnly: true as const } : {}),
     description: action === 'save'
       ? 'Save the exact open page through its editor, including unsaved page settings. A clean page stages no edit. Project save is separate.'
-      : action === 'setTrigger' ? 'Set the exact open map event page trigger (0 action, 1 player touch, 2 event touch, 3 autorun, 4 parallel). Changes the sidebar draft; save the page to stage it.'
+      : action === 'setTrigger' ? 'Set the exact map event page trigger (0 action, 1 player touch, 2 event touch, 3 autorun, 4 parallel). When the page is mounted in the editor, pass `expectedViewRevision` (from `read`) and follow with `save`; when the page is NOT mounted, you may omit `expectedViewRevision` and update the draft directly using `expectedRevision` alone.'
         : `${action === 'undo' ? 'Undo' : 'Redo'} one step of the exact open page editor history. Closed page transactions use map history.`,
-    inputSchema: object({ documentId: documentIdSchema, expectedRevision: revisionSchema, expectedViewRevision: revisionSchema,
-      ...(action === 'setTrigger' ? { trigger: integer(0,4) } : {}) },
-    ['documentId', 'expectedRevision', 'expectedViewRevision', ...(action === 'setTrigger' ? ['trigger'] : [])]),
+    inputSchema: object({
+      documentId: documentIdSchema,
+      expectedRevision: revisionSchema,
+      expectedViewRevision: revisionSchema,
+      ...(action === 'setTrigger' ? { trigger: integer(0, 4) } : {})
+    },
+    action === 'setTrigger'
+      ? ['documentId', 'expectedRevision', 'trigger']
+      : ['documentId', 'expectedRevision', 'expectedViewRevision']),
     async invoke(args, context) {
       const { expectedRevision, expectedViewRevision } = args;
-      if (typeof expectedRevision !== 'string' || typeof expectedViewRevision !== 'string') throw new Error('Invalid event editor revision');
+      if (typeof expectedRevision !== 'string') throw new Error('Invalid event editor revision');
       const { id, page, document } = await load(args.documentId, context);
       const revision = await contentRevision(document);
       const view = rmvaEventGraphView(project, provider, id);
       const editor = view?.install.actions?.inspect();
       const pageRevision = editor && await contentRevision([id, page, editor.viewRevision]);
+
+      // Headless / unmounted fallback for setTrigger: when no editor view is mounted for this page
+      // and expectedViewRevision is omitted, mutate the draft directly using expectedRevision.
+      if (action === 'setTrigger' && (!view || store.activeEventId !== id) && expectedViewRevision === undefined) {
+        const { trigger } = args;
+        if (!page || typeof trigger !== 'number' || !Number.isInteger(trigger) || trigger < 0 || trigger > 4) {
+          throw new Error('A VX Ace map event page and native trigger 0–4 are required');
+        }
+        if (revision !== expectedRevision) {
+          throw new Error('VX Ace event revision changed; read before editing');
+        }
+        const native = pageGraph(document.templateData?.page);
+        if (!native) throw new Error('The native page settings are not loaded');
+        if (native.ivars?.['@trigger'] === trigger) {
+          return { documentId: id, changed: false, revision, persistence: 'none' };
+        }
+        const target: EventDefinition = {
+          ...document,
+          templateData: {
+            ...document.templateData,
+            page: { ...native, ivars: { ...native.ivars, '@trigger': trigger } }
+          }
+        };
+        const after = await contentRevision(target);
+        await persistDraft(id, document, page, target, revision, after, context);
+        return { documentId: id, changed: true, revision: after, persistence: 'draftApplied' };
+      }
+
+      if (typeof expectedViewRevision !== 'string') throw new Error('Invalid event editor revision');
       const basis = { expectedRevision, expectedViewRevision: editor?.viewRevision ?? '' };
       const assertCurrent = (saving?: true) => {
         current(context);
-        if (!view || store.activeEventId !== id || rmvaEventGraphView(project, provider, id) !== view
+        if (!view || store.activeEventId !== id) {
+          throw new Error(`No editor view is mounted for documentId='${id}'. Call locator.fromElement (kind:"page") -> locator.reveal first, then read again to obtain editor.viewRevision.`);
+        }
+        if (rmvaEventGraphView(project, provider, id) !== view
           || JSON.stringify(page) !== JSON.stringify(location(id))) throw new Error('The exact VX Ace page editor changed');
         if (!view.canInstall({ ...basis, saving })) throw new Error('The VX Ace page editor is busy or stale');
       };
@@ -156,7 +195,7 @@ export function createRmvaEventGraphTools(projectPath: string): ToolDefinition[]
         const entries = [...catalog()].map(([type, entry]) => ({ ...rmvaGraphNodeSummary(entry.node, { code: entry.code, indent: 0, parameters: entry.defaults }), type, name: entry.name, id: undefined, position: undefined }));
         return { entries: entries.slice(offset, offset + pageLimit), nextOffset: offset + pageLimit < entries.length ? offset + pageLimit : null };
       } },
-    { ...metadata, name: `${namespace}.read`, effect: 'read', persistence: 'none', audience: 'readers',
+    { ...metadata, name: `${namespace}.read`, effect: 'read', persistence: 'none', audience: 'readers', codeModeOnly: true,
       description: 'Read live VX Ace event draft topology and editable native fields. Use documentId from project discovery. Use expectedRevision from this read for subsequent offsets and edits.',
       inputSchema: object({ documentId: documentIdSchema, offset: integer(0,2048), expectedRevision: revisionSchema }, ['documentId']),
       async invoke(args, context) {
@@ -175,11 +214,12 @@ export function createRmvaEventGraphTools(projectPath: string): ToolDefinition[]
         if (JSON.stringify(page) !== JSON.stringify(location(id))) throw new Error('VX Ace event page changed');
         return { documentId: id, page, revision, openInEditor: store.activeEventId === id,
           editor: editor && { ...editor, viewRevision },
+          ...(!editor ? { editorHint: 'Editor view is not mounted for this page. To call setTrigger/save/undo/redo, first call locator.fromElement (kind:"page") -> locator.reveal, then call read again to get editor.viewRevision.' } : {}),
           nodes: selected.map(node => rmvaGraphNodeSummary(node, projection.commands[projection.nodeCommandIndices.get(node.id) ?? -1])),
           edges: document.logic.edges.filter(edge => ids.has(edge.source)).map(({ id, source, sourceHandle, target, targetHandle }) => ({ id, source, sourceHandle, target, targetHandle })),
           nextOffset: offset + pageLimit < document.logic.nodes.length ? offset + pageLimit : null };
       } },
-    { ...metadata, name: `${namespace}.apply`, effect: 'edit', persistence: 'draftApplied', audience: 'specialist', audited: true, batchPlan: 'allow',
+    { ...metadata, name: `${namespace}.apply`, effect: 'edit', persistence: 'draftApplied', audience: 'specialist', audited: true, batchPlan: 'allow', codeModeOnly: true,
       description: 'Apply 1–32 VX Ace event graph edits atomically. Every node must remain reachable; use disconnect/connect in one batch to splice a native sibling order or branch. Only one incoming `in` and one outgoing edge per output; branch markers must exist. updateParams uses native field indices (discriminators first); setChoices maps branch bodies by slot and sets cancel action (5 adds a cancel branch). A clean open editor receives the edit in its own undo history; otherwise a closed page uses map undo history. Save/export separately.',
       inputSchema: object({ documentId: documentIdSchema, expectedRevision: revisionSchema, operationId: { type: 'string' }, commands: batch }, ['documentId', 'expectedRevision', 'commands']),
       async invoke(args, context) {
