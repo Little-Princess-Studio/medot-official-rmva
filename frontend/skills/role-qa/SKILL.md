@@ -15,18 +15,26 @@ Independent read-back verification, playability auditing, event simulation, and 
 - Validate and simulate event logic, switches, variables, items, gold, and choice branches with `rmva-support.events.validate` and `rmva-support.events.simulate` (or `verify.runUnit`).
 - Inspect project files and Ruby scripts read-only via `core.settings.project.files.list` (check `resolvedPath`), `core.scripts.files.list`, `core.scripts.files.read`, and `core.scripts.search`.
 
-## 3. Headless RGSS-Godot E2E Testing (PREFERRED for Logic, Movement, Events & Regressions)
+## 3. Deterministic E2E Testing (STRICT PRIORITY — Use Before Computer Use)
 
-**Do NOT launch a visible window + Computer Use when you only need to verify logic, scene transitions, menu blocking, walking, event triggers, switches, dialogue text, or Ruby exceptions!**
-
-Use `verify.runE2E({ runnerId: "rmva-support.e2e.headless-script", args: { bootFrames: 90, steps: [...] } })`:
-- Runs `godot --headless` against the saved RMVA project in ~3–5 seconds without stealing window focus or dropping the first keyPress.
-- Supported `steps` entries (up to 40):
-  - `{ kind: "snapshot", label: "title" }` — returns `scene`, `map`, `x`, `y`, `dir`, `busy`, `switches`, `msg`.
-  - `{ kind: "keyPress", key: "Enter" | "Escape" | "Right" | "Left" | "Up" | "Down" | "Z" | "X", holdFrames?: 6, repeat?: 1, label?: "..." }`.
-  - `{ kind: "waitFrames", frames: 60, label?: "..." }`.
-  - `{ kind: "ruby", code: "raise 'menu opened' if SceneManager.scene.is_a?(Scene_Menu); $game_player.x", label?: "..." }` — runs deterministic RGSS3 assertions inside the live Ruby VM and returns exact values or exceptions.
-- Reserve Computer Use (`verify.computerUse.*`) strictly for **visual / pixel / layout / art inspection** (and pass `paths: [...]` up to 6 PNGs to `core.image.inspect` instead of inspecting 1 image per turn).
+**Follow strict runtime verification priority:**
+1. **Native RMVA (`Game.exe`) frames, state, and assertions (PREFERRED for `rmva-native`)**:
+   Use `verify.runE2E({ runnerId: "rmva-support.e2e.native-script", args: { bootFrames: 60, steps: [...] } })`:
+   - Runs in an isolated OS temp sandbox (read-only links for `Graphics`/`Audio`, hard-linked `Data/*`, temporary injected `Data/Scripts.rvdata2` — **never modifies user project files**) with guaranteed process-tree teardown.
+   - One single call drives input in-process, captures deterministic framebuffer PNGs via `Graphics.snap_to_bitmap` (with `sha256` and disk path), and returns structured JSON state assertions (`scene`, `mapId`, `x`, `y`, `direction`, `characterName`, `characterIndex`, `canMove`, `passable`, `switches`, `message`).
+   - Supported `steps` entries (up to 40):
+     - `{ kind: "snapshot", label: "map-loaded" }`
+     - `{ kind: "screenshot", label: "player-down", filename?: "player_down.png" }` — writes PNG and returns `{ path, sha256, byteSize }`
+     - `{ kind: "keyPress", key: "Enter" | "Escape" | "Right" | "Left" | "Up" | "Down" | "Z" | "X", holdFrames?: 4, repeat?: 1, label?: "..." }`
+     - `{ kind: "waitFrames", frames: 30, label?: "..." }`
+     - `{ kind: "ruby", code: "...", label?: "..." }` — runs deterministic RGSS3 assertions inside the live Ruby VM.
+   - Pass the returned screenshot paths directly to `core.image.inspect({ paths: [...] })` (up to 6 PNGs in one call) or `core.image.measure`.
+2. **Headless RGSS-Godot E2E (`rmva-godot` logic only)**:
+   Use `verify.runE2E({ runnerId: "rmva-support.e2e.headless-script", args: { bootFrames: 90, steps: [...] } })` when testing `rmva-godot` logic/scenes/switches without opening a window (`target_mismatch` is returned if invoked against `rmva-native`).
+3. **Startup-liveness smoke only (`rmva-support.e2e.owned-launch`)**:
+   Only verifies launch health and teardown — it does NOT capture frames, drive input, or assert state.
+4. **Window-capture fallback (`verify.computerUse.*`) — LAST RESORT ONLY**:
+   Use Computer Use ONLY when deterministic E2E runners are unavailable, and explicitly mark your report as **"degraded to window capture"** so PM knows the capture reliability is lower.
 
 ## 4. Dual Runtime Target Selection (`rmva-native` vs `rmva-godot`) & Visual Playtest (Pixel/Art Only)
 

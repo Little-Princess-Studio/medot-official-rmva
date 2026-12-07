@@ -1,4 +1,5 @@
-import { exists, mkdir, readTextFile, remove } from '@tauri-apps/plugin-fs';
+import { invoke } from '@tauri-apps/api/core';
+import { exists, mkdir, readFile, readTextFile, remove } from '@tauri-apps/plugin-fs';
 import { safeWriteFile } from '@core/services/persistence';
 import { registerVerificationRunner, type VerificationRunnerOutcome } from '@core/plugins/core/verificationRunners';
 import type { VerificationAssertion } from '@core/agent/orchestration/verificationEvidence';
@@ -7,6 +8,9 @@ import { launchOwnedProjectTarget, listProjectRunTargets } from '@core/services/
 import { joinPaths } from '@core/utils/path';
 import { flowToCommandList } from './database/eventConvert';
 import { simulateRmvaCommandList, type RmvaSimulationStateInput } from './database/eventSimulator';
+import { buildNativeRmvaE2ERubyDriver, injectNativeE2EDriverSection, type NativeE2EStep } from './nativeE2EDriver';
+import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
+import { exportRmvaScripts, packRmvaScripts } from './templateBridge';
 
 interface HeadlessE2EStep {
   readonly kind: 'waitFrames' | 'keyPress' | 'ruby' | 'snapshot';
@@ -234,7 +238,7 @@ export function registerRmvaVerificationRunners(): void {
     kind: 'e2e',
     templateId: 'rmva',
     pluginId: 'rmva-support',
-    description: 'Launches the saved RMVA runtime target (RGSS-Godot or Game.exe) in read-only mode via owned process supervision and guarantees process-tree teardown on completion or timeout.',
+    description: 'Startup-liveness smoke launcher only (RGSS-Godot or Game.exe): spawns the saved RMVA project read-only with guaranteed process-tree teardown. Does NOT capture frames, drive input, or run assertions — use `rmva-support.e2e.native-script` (for native Game.exe frames/state) or `rmva-support.e2e.headless-script` (for Godot headless logic).',
     async run(request): Promise<VerificationRunnerOutcome> {
       const manifestPresent = await exists(joinPaths(request.projectPath, 'editor_project.json'));
       if (!manifestPresent) {
@@ -320,8 +324,22 @@ export function registerRmvaVerificationRunners(): void {
     kind: 'e2e',
     templateId: 'rmva',
     pluginId: 'rmva-support',
-    description: 'Runs a deterministic headless Godot E2E test script (`godot --headless -s <temp.gd>`) against the saved RMVA project without modifying project files or stealing window focus. Supports `args.steps`: `waitFrames`, `keyPress`, `snapshot` (scene/map/player x,y/switches/message), and `ruby` assertions.',
+    description: 'Godot-only (`rmva-godot` target): runs a deterministic headless Godot E2E test script (`godot --headless -s <temp.gd>`) against the saved RMVA project without modifying project files or stealing window focus. Supports `args.steps`: `waitFrames`, `keyPress`, `snapshot`, and `ruby` assertions. For native Game.exe frames and assertions, use `rmva-support.e2e.native-script`.',
     async run(request): Promise<VerificationRunnerOutcome> {
+      if (request.target && request.target !== 'rmva-godot') {
+        return {
+          status: 'unavailable',
+          reason: 'target_mismatch',
+          summary: `Runner 'rmva-support.e2e.headless-script' only supports target 'rmva-godot' (got '${request.target}'). Use 'rmva-support.e2e.native-script' for native Game.exe.`,
+          evidence: {
+            channel: 'e2e',
+            targetRef: `rmva:headless:${request.target}`,
+            passed: false,
+            assertions: [{ label: 'runner target matches rmva-godot', passed: false, expected: 'rmva-godot', actual: request.target }],
+            limitations: ['Use rmva-support.e2e.native-script for target rmva-native.']
+          }
+        };
+      }
       const manifestPresent = await exists(joinPaths(request.projectPath, 'editor_project.json'));
       if (!manifestPresent) {
         return {
@@ -476,6 +494,203 @@ export function registerRmvaVerificationRunners(): void {
             hasErrors: evidenceSnapshot.hasErrors,
             events: evidenceSnapshot.events
           } : {})
+        }
+      };
+    }
+  });
+
+  registerVerificationRunner({
+    id: 'rmva-support.e2e.native-script',
+    label: 'RMVA Native Game.exe Deterministic E2E & Screenshot Runner',
+    kind: 'e2e',
+    templateId: 'rmva',
+    pluginId: 'rmva-support',
+    description: 'Native RMVA (`rmva-native` / `Game.exe` / RGSS3) deterministic in-process E2E & framebuffer screenshot runner. Runs in an isolated OS temp sandbox (read-only links for Graphics/Audio, hard-linked Data/*, injected temporary Scripts.rvdata2 — user project is never modified) with guaranteed process-tree teardown. Supports `args.steps`: `waitFrames`, `keyPress`, `snapshot` (scene/mapId/x/y/direction/characterName/characterIndex/canMove/passable/switches/message), `screenshot` (in-process Graphics.snap_to_bitmap PNG + sha256), and `ruby` assertions.',
+    async run(request): Promise<VerificationRunnerOutcome> {
+      if (request.target && request.target !== 'rmva-native') {
+        return {
+          status: 'unavailable',
+          reason: 'target_mismatch',
+          summary: `Runner 'rmva-support.e2e.native-script' only supports target 'rmva-native' (got '${request.target}'). Use 'rmva-support.e2e.headless-script' for Godot headless.`,
+          evidence: {
+            channel: 'e2e',
+            targetRef: `rmva:native:${request.target}`,
+            passed: false,
+            assertions: [{ label: 'runner target matches rmva-native', passed: false, expected: 'rmva-native', actual: request.target }],
+            limitations: ['Use rmva-support.e2e.headless-script for target rmva-godot.']
+          }
+        };
+      }
+      const manifestPresent = await exists(joinPaths(request.projectPath, 'editor_project.json'));
+      if (!manifestPresent) {
+        return {
+          status: 'unavailable',
+          reason: 'savedProjectRequired',
+          summary: 'Native E2E runner requires an already-saved project on disk.',
+          evidence: {
+            channel: 'e2e',
+            targetRef: `rmva:native:${request.projectPath}`,
+            passed: false,
+            assertions: [{ label: 'saved project manifest exists', passed: false }]
+          }
+        };
+      }
+      const targets = await listProjectRunTargets(request.project);
+      const nativeTarget = targets.find((t) => t.id === 'rmva-native' && !t.unavailableReason && t.executable);
+      if (!nativeTarget) {
+        return {
+          status: 'unavailable',
+          reason: 'rmvaNativeTargetUnavailable',
+          summary: 'Native E2E runner requires a configured `rmva-native` (`Game.exe`) runtime target.',
+          evidence: {
+            channel: 'e2e',
+            targetRef: 'rmva:native:rmva-native',
+            passed: false,
+            assertions: [{ label: 'rmva-native target configured', passed: false }],
+            limitations: ['Configure RMVA Game.exe before running native E2E scripts.']
+          }
+        };
+      }
+
+      const nativeRoot = await resolveRmvaProjectRoot(request.projectPath);
+      const scriptsPath = joinPaths(nativeRoot, 'Data', 'Scripts.rvdata2');
+      if (!await exists(scriptsPath)) {
+        return {
+          status: 'unavailable',
+          reason: 'scriptsArchiveMissing',
+          summary: `Native E2E runner could not find ${scriptsPath}.`,
+          evidence: {
+            channel: 'e2e',
+            targetRef: 'rmva:native:rmva-native',
+            passed: false,
+            assertions: [{ label: 'Data/Scripts.rvdata2 exists', passed: false }]
+          }
+        };
+      }
+
+      const rawSteps = Array.isArray(request.args?.steps) ? (request.args.steps as NativeE2EStep[]) : [];
+      const steps: NativeE2EStep[] = rawSteps.length > 0
+        ? rawSteps.slice(0, 40)
+        : [
+          { kind: 'snapshot', label: 'title-ready' },
+          { kind: 'keyPress', key: 'Enter', holdFrames: 4, repeat: 1, label: 'enter-new-game' },
+          { kind: 'waitFrames', frames: 60, label: 'wait-map-load' },
+          { kind: 'snapshot', label: 'map-loaded' },
+          { kind: 'screenshot', label: 'map-loaded' }
+        ];
+      const bootFrames = typeof request.args?.bootFrames === 'number' ? request.args.bootFrames : 60;
+
+      const baseline = await readFile(scriptsPath);
+      const sections = await exportRmvaScripts(scriptsPath);
+      const driverSource = buildNativeRmvaE2ERubyDriver({
+        steps,
+        resultRelativePath: '__medot_e2e_result.json',
+        screenshotsRelativeDir: '__medot_e2e_shots',
+        bootFrames
+      });
+      const patchedSections = injectNativeE2EDriverSection(sections, driverSource);
+      const patchedScriptsBytes = await packRmvaScripts(baseline, patchedSections);
+
+      const execName = nativeTarget.executable.split(/[\\/]/).pop() || 'Game.exe';
+      const runId = `native-e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const artifactsDir = joinPaths(request.projectPath, '.medot', 'verification', 'native-e2e', runId);
+
+      interface NativeSandboxRunResponse {
+        readonly exited: boolean;
+        readonly timedOut: boolean;
+        readonly exitCode: number | null;
+        readonly durationMs: number;
+        readonly resultJson: string | null;
+        readonly screenshots: readonly { readonly name: string; readonly path: string; readonly byteSize: number; readonly sha256: string }[];
+        readonly outputTail: string;
+      }
+
+      const sandboxResult = await invoke<NativeSandboxRunResponse>('project_native_sandbox_run', {
+        request: {
+          projectRoot: request.projectPath,
+          sourceDir: nativeRoot,
+          executableName: execName,
+          args: [...nativeTarget.args],
+          overrideFiles: [
+            { relativePath: 'Data/Scripts.rvdata2', bytes: Array.from(patchedScriptsBytes) }
+          ],
+          resultRelativePath: '__medot_e2e_result.json',
+          screenshotsRelativeDir: '__medot_e2e_shots',
+          outputArtifactsDir: artifactsDir,
+          timeoutMs: Math.max(5_000, request.timeoutMs - 1_000)
+        }
+      });
+
+      let parsedResult: { ok?: boolean; error?: string | null; frames?: number; steps?: Array<Record<string, unknown>> } | null = null;
+      if (sandboxResult.resultJson) {
+        try {
+          parsedResult = JSON.parse(sandboxResult.resultJson) as { ok?: boolean; error?: string | null; frames?: number; steps?: Array<Record<string, unknown>> };
+        } catch {
+          parsedResult = null;
+        }
+      }
+
+      const shotByName = new Map(sandboxResult.screenshots.map((s) => [s.name, s]));
+      const stepRecords = (parsedResult?.steps ?? []).map((s) => {
+        if (s.kind === 'screenshot' && typeof s.filename === 'string') {
+          const artifact = shotByName.get(s.filename);
+          if (artifact) {
+            return { ...s, path: artifact.path, sha256: artifact.sha256, byteSize: artifact.byteSize };
+          }
+        }
+        return s;
+      });
+
+      const assertions: VerificationAssertion[] = [
+        {
+          label: 'native RMVA sandbox exited cleanly',
+          passed: sandboxResult.exited && !sandboxResult.timedOut && sandboxResult.exitCode === 0,
+          expected: 'exitCode=0',
+          actual: sandboxResult.timedOut ? 'timed_out' : `exitCode=${String(sandboxResult.exitCode)}`
+        }
+      ];
+      if (parsedResult?.error) {
+        assertions.push({ label: 'native RGSS3 driver completed without error', passed: false, actual: parsedResult.error });
+      }
+      for (const s of stepRecords) {
+        const summaryVal = s.kind === 'snapshot' && s.state && typeof s.state === 'object'
+          ? JSON.stringify(s.state)
+          : s.kind === 'screenshot' && typeof s.sha256 === 'string'
+            ? `${String(s.filename)} sha256=${s.sha256.slice(0, 16)}...`
+            : String(s.error ?? s.value ?? (s.ok !== false ? 'ok' : 'failed'));
+        assertions.push({
+          label: `${String(s.kind ?? 'step')}: ${String(s.label ?? '')}`,
+          passed: s.ok !== false,
+          actual: summaryVal.slice(0, 260)
+        });
+      }
+
+      const passed = Boolean(parsedResult?.ok)
+        && sandboxResult.exited
+        && !sandboxResult.timedOut
+        && sandboxResult.exitCode === 0
+        && assertions.every((a) => a.passed);
+
+      return {
+        status: passed ? 'passed' : 'failed',
+        summary: passed
+          ? `Native RMVA E2E passed (${stepRecords.length} steps, ${sandboxResult.screenshots.length} PNGs, ${sandboxResult.durationMs}ms) in isolated sandbox.`
+          : `Native RMVA E2E failed (${parsedResult?.error ?? (sandboxResult.timedOut ? 'timeout' : `exitCode=${String(sandboxResult.exitCode)}`)}).`,
+        evidence: {
+          channel: 'e2e',
+          targetRef: 'rmva:native:rmva-native',
+          passed,
+          assertions,
+          limitations: ['Runs in an isolated OS temp sandbox with read-only asset links; user project files are untouched.']
+        },
+        details: {
+          durationMs: sandboxResult.durationMs,
+          frames: parsedResult?.frames,
+          exitCode: sandboxResult.exitCode,
+          timedOut: sandboxResult.timedOut,
+          screenshots: sandboxResult.screenshots,
+          steps: stepRecords,
+          ...(sandboxResult.outputTail ? { outputTail: sandboxResult.outputTail } : {})
         }
       };
     }
