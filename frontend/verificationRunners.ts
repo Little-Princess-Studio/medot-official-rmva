@@ -605,21 +605,43 @@ export function registerRmvaVerificationRunners(): void {
         readonly outputTail: string;
       }
 
-      const sandboxResult = await invoke<NativeSandboxRunResponse>('project_native_sandbox_run', {
-        request: {
-          projectRoot: request.projectPath,
-          sourceDir: nativeRoot,
-          executableName: execName,
-          args: [...nativeTarget.args],
-          overrideFiles: [
-            { relativePath: 'Data/Scripts.rvdata2', bytes: Array.from(patchedScriptsBytes) }
-          ],
-          resultRelativePath: '__medot_e2e_result.json',
-          screenshotsRelativeDir: '__medot_e2e_shots',
-          outputArtifactsDir: artifactsDir,
-          timeoutMs: Math.max(5_000, request.timeoutMs - 1_000)
-        }
-      });
+      let sandboxResult: NativeSandboxRunResponse;
+      try {
+        sandboxResult = await invoke<NativeSandboxRunResponse>('project_native_sandbox_run', {
+          request: {
+            projectRoot: request.projectPath,
+            sourceDir: nativeRoot,
+            executableName: execName,
+            args: [...nativeTarget.args],
+            overrideFiles: [
+              { relativePath: 'Data/Scripts.rvdata2', bytes: Array.from(patchedScriptsBytes) }
+            ],
+            resultRelativePath: '__medot_e2e_result.json',
+            screenshotsRelativeDir: '__medot_e2e_shots',
+            outputArtifactsDir: artifactsDir,
+            timeoutMs: Math.max(5_000, request.timeoutMs - 1_000)
+          }
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const missingBackend = /not allowed|command not found/i.test(message);
+        return {
+          status: missingBackend ? 'unavailable' : 'failed',
+          reason: missingBackend ? 'nativeSandboxBackendNotBuilt' : 'nativeSandboxInvokeFailed',
+          summary: missingBackend
+            ? `Native E2E backend command 'project_native_sandbox_run' is not registered/permitted in the running Medot binary (${message}). Rebuild & restart via 'npm run tauri dev'.`
+            : `Native E2E sandbox invocation failed: ${message}`,
+          evidence: {
+            channel: 'e2e',
+            targetRef: 'rmva:native:rmva-native',
+            passed: false,
+            assertions: [{ label: 'invoke project_native_sandbox_run', passed: false, actual: message.slice(0, 240) }],
+            limitations: missingBackend
+              ? ['Rebuild and restart Medot via `npm run tauri dev` so the Tauri backend registers and permits `project_native_sandbox_run`.']
+              : undefined
+          }
+        };
+      }
 
       let parsedResult: { ok?: boolean; error?: string | null; frames?: number; steps?: Array<Record<string, unknown>> } | null = null;
       if (sandboxResult.resultJson) {
