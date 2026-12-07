@@ -9,7 +9,7 @@ export const WALKING_CANONICAL_PROJECT_TEMPLATE_ID = 'rmva';
 export const WALKING_CANONICAL_DOC =
   'Canonical RMVA 4-direction walk-sheet post-processing pipeline (192x256 PNG, 3 columns x 4 rows, 64x64 cells). ' +
   'Row order: down, left, right, up. Column order: [stepA, neutral, stepB] for RMVA 1-2-3-2 playback. ' +
-  'frameAdjust.cell is the OUTPUT canvas size (64x64) and frameAdjust.resize is the CONTENT scale size (68x68, offset -3,-3, sampling: lanczos). ' +
+  'frameAdjust.cell is the OUTPUT canvas size (64x64) and frameAdjust.resize is the CONTENT scale size (68x68, offset -3,-3, sampling: box). ' +
   'mirrorFrames (up-row middle frame only) MUST sit AFTER frameAdjust and BEFORE frameAlign.';
 
 export interface WalkSheetCanonicalDefaults {
@@ -49,7 +49,7 @@ export const WALK_SHEET_CANONICAL_DEFAULTS: WalkSheetCanonicalDefaults = {
     cell: { width: 64, height: 64 },
     resize: { width: 68, height: 68 },
     offset: { x: -3, y: -3 },
-    sampling: 'lanczos'
+    sampling: 'box'
   },
   mirrorFrames: { axis: 'horizontal' },
   frameAlign: {

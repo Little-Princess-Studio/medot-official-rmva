@@ -135,7 +135,7 @@ describe('rmva-support contributions', () => {
           kind: 'walking-canonical',
           insertion: 'wrap',
           label: 'RMVA 4-Dir Walk Sheet (Canonical 192x256)',
-          description: 'Canonical 6-node RMVA 4-direction walk-sheet post-processing chain (chromaKey #00ff00 tol 60 -> frameAdjust cell 64x64 / resize 68x68 / offset -3,-3 / sampling lanczos -> mirrorFrames [up middle frame, after adjust before align] -> frameAlign center/bottom pad 0 -> composeSpriteSheet 3 cols pad 0 powerOfTwo false -> outputImage 192x256). Row order: down, left, right, up; column order: [stepA, neutral, stepB] for 1-2-3-2 playback.',
+          description: 'Canonical 6-node RMVA 4-direction walk-sheet post-processing chain (chromaKey #00ff00 tol 60 -> frameAdjust cell 64x64 / resize 68x68 / offset -3,-3 / sampling box -> mirrorFrames [up middle frame, after adjust before align] -> frameAlign center/bottom pad 0 -> composeSpriteSheet 3 cols pad 0 powerOfTwo false -> outputImage 192x256). Row order: down, left, right, up; column order: [stepA, neutral, stepB] for 1-2-3-2 playback.',
           icon: 'walkingPreset',
           factory: 'insertCanonicalWalkingWorkflow'
         },

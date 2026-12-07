@@ -46,7 +46,7 @@ describe('rmvaWalkSheetNode', () => {
       cell: { width: 64, height: 64 },
       resize: { width: 68, height: 68 },
       offset: { x: -3, y: -3 },
-      sampling: 'lanczos'
+      sampling: 'box'
     });
     expect(align).toMatchObject(WALK_SHEET_CANONICAL_DEFAULTS.frameAlign);
     expect(compose).toMatchObject(WALK_SHEET_CANONICAL_DEFAULTS.composeSpriteSheet);
