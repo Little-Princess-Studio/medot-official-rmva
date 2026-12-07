@@ -16,6 +16,7 @@ import { createProjectFromTemplate, listProjectEngines, listTemplates } from '@c
 import { scaffoldRmva, scaffoldRmvaGodot } from './scaffold';
 import { rmvaAssetLandingProvider } from './assetLanding';
 import { insertWalkingWorkflow } from './templateCanvasWorkflows';
+import { insertCanonicalWalkingWorkflow } from './workflows/rmvaWalkSheetNode';
 import { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
 import { insertInteriorSceneLayeringWorkflow, insertOutdoorSceneLayeringWorkflow } from '@medot/asset-workflows/scene-layering';
 import { insertFastWalkingWorkflow } from '@medot/asset-workflows/fast-walking';
@@ -126,6 +127,17 @@ describe('rmva-support contributions', () => {
           description: 'assetCanvas.walkingFast.description',
           icon: 'walkingPreset',
           factory: 'insertFastWalkingWorkflow'
+        },
+        {
+          id: 'rmva-walking-canonical',
+          requiredModelCapabilities: [],
+          projectTemplateId: 'rmva',
+          kind: 'walking-canonical',
+          insertion: 'wrap',
+          label: 'RMVA 4-Dir Walk Sheet (Canonical 192x256)',
+          description: 'Canonical 6-node RMVA 4-direction walk-sheet post-processing chain (chromaKey #00ff00 tol 60 -> frameAdjust cell 64x64 / resize 68x68 / offset -3,-3 / sampling lanczos -> mirrorFrames [up middle frame, after adjust before align] -> frameAlign center/bottom pad 0 -> composeSpriteSheet 3 cols pad 0 powerOfTwo false -> outputImage 192x256). Row order: down, left, right, up; column order: [stepA, neutral, stepB] for 1-2-3-2 playback.',
+          icon: 'walkingPreset',
+          factory: 'insertCanonicalWalkingWorkflow'
         },
         {
           id: 'walking-preset',
@@ -243,7 +255,7 @@ describe('rmva-support contributions', () => {
       await registerRmvaSupportPlugin();
 
       expect(pluginRegistry.getTemplateCanvasWorkflows('rmva').map((workflow) => workflow.id))
-        .toEqual(['rmva-tilemap', 'rmva-scene-outdoor', 'rmva-scene-interior', 'rmva-walking-fast', 'walking-preset']);
+        .toEqual(['rmva-tilemap', 'rmva-scene-outdoor', 'rmva-scene-interior', 'rmva-walking-fast', 'rmva-walking-canonical', 'walking-preset']);
       expect(pluginRegistry.getTemplateCanvasWorkflows('standard')).toEqual([]);
       expect(pluginRegistry.getTemplateCanvasWorkflows(undefined)).toEqual([]);
 
@@ -321,17 +333,19 @@ describe('rmva-support contributions', () => {
         scaffoldRmvaGodot,
         rmvaAssetLandingProvider,
         insertWalkingWorkflow,
+        insertCanonicalWalkingWorkflow,
         insertFastWalkingWorkflow,
         insertTilemapWorkflow,
         insertOutdoorSceneLayeringWorkflow,
         insertInteriorSceneLayeringWorkflow,
+        registerRmvaRuntime: vi.fn(),
         registerRmvaProjectWorkflow: vi.fn()
       }));
       const loader = new PluginLoader(importRuntimeModuleMock);
 
       const bundledManifest = JSON.stringify({ ...manifest, bundle: 'rmva-support.mjs' });
       const bundleSource =
-        'export const RmvaCreationOptions = {}; export const RmvaMapEditor = {}; export const RmvaMapEventEditor = {}; export const RmvaTilesetPalette = {}; export async function importRmvaProjectCommand() {}; export async function exportRmvaProjectCommand() {}; export async function scaffoldRmva() {}; export async function scaffoldRmvaGodot() {}; export const rmvaAssetLandingProvider = { contributionId: "rmva-asset-landing", listTargets: async () => [], prepareLanding: async () => ({}), commitLanding: async () => ({ written: [] }) }; export const insertWalkingWorkflow = async () => ({ status: "refused" }); export const insertFastWalkingWorkflow = async () => ({ status: "refused" }); export const insertTilemapWorkflow = async () => ({ status: "refused" }); export const insertOutdoorSceneLayeringWorkflow = async () => ({ status: "refused" }); export const insertInteriorSceneLayeringWorkflow = async () => ({ status: "refused" });';
+        'export const RmvaCreationOptions = {}; export const RmvaMapEditor = {}; export const RmvaMapEventEditor = {}; export const RmvaTilesetPalette = {}; export async function importRmvaProjectCommand() {}; export async function exportRmvaProjectCommand() {}; export async function scaffoldRmva() {}; export async function scaffoldRmvaGodot() {}; export const rmvaAssetLandingProvider = { contributionId: "rmva-asset-landing", listTargets: async () => [], prepareLanding: async () => ({}), commitLanding: async () => ({ written: [] }) }; export const insertWalkingWorkflow = async () => ({ status: "refused" }); export const insertCanonicalWalkingWorkflow = async () => ({ status: "refused" }); export const insertFastWalkingWorkflow = async () => ({ status: "refused" }); export const insertTilemapWorkflow = async () => ({ status: "refused" }); export const insertOutdoorSceneLayeringWorkflow = async () => ({ status: "refused" }); export const insertInteriorSceneLayeringWorkflow = async () => ({ status: "refused" });';
       fsMocks.readTextFileMock.mockImplementation((path: string) => {
         if (path.endsWith('.plugin.json')) {
           return Promise.resolve(bundledManifest);
@@ -344,8 +358,8 @@ describe('rmva-support contributions', () => {
 
       const result = await loader.loadFromFile('/project/plugins/rmva-support.plugin.json');
 
-      expect(result.success).toBe(true);
       expect(result.errors).toEqual([]);
+      expect(result.success).toBe(true);
       expect(importRuntimeModuleMock).toHaveBeenCalledWith(blobUrl);
       expect(createObjectURLMock).toHaveBeenCalledWith(expect.any(Blob));
       expect(revokeObjectURLMock).toHaveBeenCalledWith(blobUrl);
@@ -354,7 +368,7 @@ describe('rmva-support contributions', () => {
       expect(pluginRegistry.getEditorSurface('event-editor')?.component).toBe('RmvaMapEventEditor');
       expect(pluginRegistry.getEditorSurface('palette')?.component).toBe('RmvaTilesetPalette');
       expect(pluginRegistry.getTemplateCanvasWorkflows('rmva').map((workflow) => workflow.id))
-        .toEqual(['rmva-tilemap', 'rmva-scene-outdoor', 'rmva-scene-interior', 'rmva-walking-fast', 'walking-preset']);
+        .toEqual(['rmva-tilemap', 'rmva-scene-outdoor', 'rmva-scene-interior', 'rmva-walking-fast', 'rmva-walking-canonical', 'walking-preset']);
       expect(pluginRegistry.getTemplateCanvasWorkflow('rmva', 'walking-preset')?.factory)
         .toBe(insertWalkingWorkflow);
 
