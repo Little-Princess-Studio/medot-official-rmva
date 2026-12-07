@@ -77,6 +77,11 @@ export function registerRmvaAgentTools(): void {
     description: 'Generate style-anchored scene & character assets via RMVA workflows (rmva-scene-interior/outdoor, rmva-walking-fast), land tileset sheets + .tileset.json sidecars, bind slots, and stamp maps.',
     instructions: () => import('./skills/role-artist/SKILL.md?raw').then(module => module.default)
   }, {
+    id: 'artist-self-check-after-generation',
+    name: 'Artist Self-Check After Generation',
+    description: 'Mandatory post-generation self-check checklist for rmva-support.artist: inspect new canvas.run variants with core.image.inspect and core.image.composeDiagnostic and report objective 5-point pixel observations before handing off to PM.',
+    instructions: () => import('./skills/artist-self-check-after-generation/SKILL.md?raw').then(module => module.default)
+  }, {
     id: 'role-qa',
     name: 'RMVA QA',
     description: 'Independently verify playability and event simulation, select rmva-native vs rmva-godot, launch read-only with skipSave:true, and run interactive keyPress/click/screenshot verification.',
