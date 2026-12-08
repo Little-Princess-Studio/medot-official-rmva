@@ -1,5 +1,8 @@
+export const NATIVE_E2E_STEP_KINDS = ['waitFrames', 'keyPress', 'ruby', 'snapshot', 'screenshot'] as const;
+export type NativeE2EStepKind = typeof NATIVE_E2E_STEP_KINDS[number];
+
 export interface NativeE2EStep {
-  readonly kind: 'waitFrames' | 'keyPress' | 'ruby' | 'snapshot' | 'screenshot';
+  readonly kind: NativeE2EStepKind;
   readonly label?: string;
   readonly frames?: number;
   readonly key?: string;
@@ -7,6 +10,102 @@ export interface NativeE2EStep {
   readonly repeat?: number;
   readonly code?: string;
   readonly filename?: string;
+}
+
+export interface NormalizedE2EStepEcho {
+  readonly index: number;
+  readonly kind: NativeE2EStepKind;
+  readonly label: string;
+  readonly resolved: Readonly<Record<string, unknown>>;
+}
+
+export interface ValidateE2EStepsResult {
+  readonly ok: boolean;
+  readonly errorCode?: string;
+  readonly errorMessage?: string;
+  readonly steps: readonly NativeE2EStep[];
+  readonly normalized: readonly NormalizedE2EStepEcho[];
+}
+
+export function validateAndNormalizeE2ESteps(
+  rawSteps: readonly unknown[],
+  allowedKinds: readonly NativeE2EStepKind[] = NATIVE_E2E_STEP_KINDS
+): ValidateE2EStepsResult {
+  const allowed = new Set<string>(allowedKinds);
+  const steps: NativeE2EStep[] = [];
+  const normalized: NormalizedE2EStepEcho[] = [];
+  const list = rawSteps.slice(0, 40);
+
+  for (let index = 0; index < list.length; index += 1) {
+    const entry = list[index];
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      return {
+        ok: false,
+        errorCode: 'invalid_step',
+        errorMessage: `steps[${index}] must be an object with required field 'kind' (allowed: ${allowedKinds.join(' | ')}).`,
+        steps: [],
+        normalized: []
+      };
+    }
+    const rec = entry as Record<string, unknown>;
+    if ('type' in rec && !('kind' in rec)) {
+      return {
+        ok: false,
+        errorCode: 'invalid_step_field',
+        errorMessage: `steps[${index}] invalid_step_field: expected 'kind', got 'type' (${JSON.stringify(rec.type)}). Allowed kinds: ${allowedKinds.join(' | ')}.`,
+        steps: [],
+        normalized: []
+      };
+    }
+    if (typeof rec.kind !== 'string' || !allowed.has(rec.kind)) {
+      return {
+        ok: false,
+        errorCode: 'invalid_step_kind',
+        errorMessage: `steps[${index}] invalid or missing 'kind': got ${JSON.stringify(rec.kind)}. Allowed kinds: ${allowedKinds.join(' | ')}.`,
+        steps: [],
+        normalized: []
+      };
+    }
+    const kind = rec.kind as NativeE2EStepKind;
+    const label = typeof rec.label === 'string' && rec.label.trim().length > 0 ? rec.label.trim() : `${kind}-${index + 1}`;
+    if (kind === 'waitFrames') {
+      const frames = Math.max(1, Math.min(600, Math.round(typeof rec.frames === 'number' ? rec.frames : 30)));
+      steps.push({ kind, label, frames });
+      normalized.push({ index, kind, label, resolved: { frames } });
+    } else if (kind === 'keyPress') {
+      const key = typeof rec.key === 'string' && rec.key.trim().length > 0 ? rec.key.trim() : 'Enter';
+      const symbol = normalizeStepKey(key);
+      const holdFrames = Math.max(1, Math.min(60, Math.round(typeof rec.holdFrames === 'number' ? rec.holdFrames : 4)));
+      const repeat = Math.max(1, Math.min(20, Math.round(typeof rec.repeat === 'number' ? rec.repeat : 1)));
+      steps.push({ kind, label, key, holdFrames, repeat });
+      normalized.push({ index, kind, label, resolved: { key, symbol, holdFrames, repeat } });
+    } else if (kind === 'screenshot') {
+      const rawName = typeof rec.filename === 'string' ? rec.filename.trim() : '';
+      const base = rawName
+        ? sanitizeFilenameSegment(rawName.replace(/\.png$/i, ''), `frame_${index + 1}`)
+        : `${String(index + 1).padStart(2, '0')}_${sanitizeFilenameSegment(label, 'frame')}`;
+      const filename = `${base}.png`;
+      steps.push({ kind, label, filename });
+      normalized.push({ index, kind, label, resolved: { filename } });
+    } else if (kind === 'ruby') {
+      if (typeof rec.code !== 'string' || rec.code.trim().length === 0) {
+        return {
+          ok: false,
+          errorCode: 'invalid_step_field',
+          errorMessage: `steps[${index}] kind='ruby' requires non-empty string field 'code'.`,
+          steps: [],
+          normalized: []
+        };
+      }
+      steps.push({ kind, label, code: rec.code });
+      normalized.push({ index, kind, label, resolved: { codeLength: rec.code.length } });
+    } else if (kind === 'snapshot') {
+      steps.push({ kind, label });
+      normalized.push({ index, kind, label, resolved: {} });
+    }
+  }
+
+  return { ok: true, steps, normalized };
 }
 
 export interface NativeE2EDriverOptions {
@@ -77,7 +176,10 @@ export function buildNativeRmvaE2ERubyDriver(options: NativeE2EDriverOptions): s
     if (step.kind === 'ruby') {
       return `{ :kind => "ruby", :label => ${rubyQuote(label)}, :code => ${rubyQuote(step.code ?? 'true')} }`;
     }
-    return `{ :kind => "snapshot", :label => ${rubyQuote(label)} }`;
+    if (step.kind === 'snapshot') {
+      return `{ :kind => "snapshot", :label => ${rubyQuote(label)} }`;
+    }
+    throw new Error(`Unsupported native E2E step kind at index ${index}: ${String((step as { kind?: unknown }).kind)}`);
   });
 
   return `# Medot Native RMVA E2E Deterministic Driver (injected into isolated temp copy only)

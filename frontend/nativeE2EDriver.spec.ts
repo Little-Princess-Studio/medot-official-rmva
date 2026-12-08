@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildNativeRmvaE2ERubyDriver, injectNativeE2EDriverSection } from './nativeE2EDriver';
+import {
+  buildNativeRmvaE2ERubyDriver,
+  injectNativeE2EDriverSection,
+  validateAndNormalizeE2ESteps
+} from './nativeE2EDriver';
 
 describe('nativeE2EDriver', () => {
   it('builds a deterministic RGSS3 Ruby driver with snapshot, keyPress, waitFrames, screenshot, and ruby steps', () => {
@@ -46,5 +50,29 @@ describe('nativeE2EDriver', () => {
     const original = [{ id: 5, name: 'Custom', file: 'Custom.rb', source: 'puts 1' }];
     const patched = injectNativeE2EDriverSection(original, '# driver');
     expect(patched.map((s) => s.name)).toEqual(['Custom', '__MedotNativeE2EDriver']);
+  });
+
+  it('rejects steps using type instead of kind or unknown kinds without silent fallback', () => {
+    const badType = validateAndNormalizeE2ESteps([{ type: 'keyPress', key: 'Enter' }]);
+    expect(badType.ok).toBe(false);
+    expect(badType.errorCode).toBe('invalid_step_field');
+    expect(badType.errorMessage).toContain("expected 'kind', got 'type'");
+
+    const missingKind = validateAndNormalizeE2ESteps([{ label: 'oops' }]);
+    expect(missingKind.ok).toBe(false);
+    expect(missingKind.errorCode).toBe('invalid_step_kind');
+
+    const badKind = validateAndNormalizeE2ESteps([{ kind: 'clickButton' }]);
+    expect(badKind.ok).toBe(false);
+    expect(badKind.errorCode).toBe('invalid_step_kind');
+
+    const valid = validateAndNormalizeE2ESteps([
+      { kind: 'snapshot', label: 'title' },
+      { kind: 'keyPress', key: 'Enter', holdFrames: 4 },
+      { kind: 'screenshot', label: 'shot', filename: 'map.png' }
+    ]);
+    expect(valid.ok).toBe(true);
+    expect(valid.normalized).toHaveLength(3);
+    expect(valid.normalized[1]).toMatchObject({ index: 1, kind: 'keyPress', resolved: { key: 'Enter', symbol: 'C', holdFrames: 4, repeat: 1 } });
   });
 });

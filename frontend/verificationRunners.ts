@@ -8,7 +8,12 @@ import { launchOwnedProjectTarget, listProjectRunTargets } from '@core/services/
 import { joinPaths } from '@core/utils/path';
 import { flowToCommandList } from './database/eventConvert';
 import { simulateRmvaCommandList, type RmvaSimulationStateInput } from './database/eventSimulator';
-import { buildNativeRmvaE2ERubyDriver, injectNativeE2EDriverSection, type NativeE2EStep } from './nativeE2EDriver';
+import {
+  buildNativeRmvaE2ERubyDriver,
+  injectNativeE2EDriverSection,
+  validateAndNormalizeE2ESteps,
+  type NativeE2EStep
+} from './nativeE2EDriver';
 import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
 import { exportRmvaScripts, packRmvaScripts } from './templateBridge';
 
@@ -324,7 +329,7 @@ export function registerRmvaVerificationRunners(): void {
     kind: 'e2e',
     templateId: 'rmva',
     pluginId: 'rmva-support',
-    description: 'Godot-only (`rmva-godot` target): runs a deterministic headless Godot E2E test script (`godot --headless -s <temp.gd>`) against the saved RMVA project without modifying project files or stealing window focus. Supports `args.steps`: `waitFrames`, `keyPress`, `snapshot`, and `ruby` assertions. For native Game.exe frames and assertions, use `rmva-support.e2e.native-script`.',
+    description: 'Godot-only (`rmva-godot` target): runs a deterministic headless Godot E2E script (`godot --headless -s <temp.gd>`) without modifying project files or stealing focus. `args.bootFrames` defaults to 90. Every item in `args.steps[]` MUST use discriminator key `kind` (NOT `type`): `waitFrames`, `keyPress`, `snapshot`, `ruby`. Example: `{ "bootFrames": 90, "steps": [{ "kind": "snapshot", "label": "title" }, { "kind": "keyPress", "key": "Enter", "holdFrames": 6 }, { "kind": "waitFrames", "frames": 60 }, { "kind": "snapshot", "label": "map" }] }`. For native Game.exe frames and assertions, use `rmva-support.e2e.native-script`.',
     async run(request): Promise<VerificationRunnerOutcome> {
       if (request.target && request.target !== 'rmva-godot') {
         return {
@@ -371,15 +376,32 @@ export function registerRmvaVerificationRunners(): void {
         };
       }
 
-      const rawSteps = Array.isArray(request.args?.steps) ? (request.args.steps as HeadlessE2EStep[]) : [];
-      const steps: HeadlessE2EStep[] = rawSteps.length > 0
-        ? rawSteps.slice(0, 40)
-        : [
+      const rawSteps = Array.isArray(request.args?.steps) ? request.args.steps : [];
+      let steps: HeadlessE2EStep[];
+      if (rawSteps.length > 0) {
+        const validated = validateAndNormalizeE2ESteps(rawSteps, ['waitFrames', 'keyPress', 'snapshot', 'ruby']);
+        if (!validated.ok) {
+          return {
+            status: 'failed',
+            reason: validated.errorCode ?? 'invalid_step',
+            summary: `Invalid args.steps for headless-script: ${validated.errorMessage}`,
+            evidence: {
+              channel: 'e2e',
+              targetRef: 'rmva:headless:rmva-godot',
+              passed: false,
+              assertions: [{ label: 'args.steps schema valid', passed: false, actual: validated.errorMessage }]
+            }
+          };
+        }
+        steps = validated.steps as HeadlessE2EStep[];
+      } else {
+        steps = [
           { kind: 'snapshot', label: 'title-ready' },
           { kind: 'keyPress', key: 'Enter', holdFrames: 6, repeat: 1, label: 'enter-new-game' },
           { kind: 'waitFrames', frames: 90, label: 'wait-map-load' },
           { kind: 'snapshot', label: 'map-loaded' }
         ];
+      }
       const bootFrames = typeof request.args?.bootFrames === 'number' ? request.args.bootFrames : 90;
 
       const runId = `medot-e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -389,7 +411,7 @@ export function registerRmvaVerificationRunners(): void {
       await mkdir(tempDir, { recursive: true });
       await safeWriteFile(
         scriptPath,
-        { kind: 'text', data: buildHeadlessE2EGdScript(steps, resultPath, bootFrames) },
+        buildHeadlessE2EGdScript(steps, resultPath, bootFrames),
         request.projectPath
       );
 
@@ -505,7 +527,7 @@ export function registerRmvaVerificationRunners(): void {
     kind: 'e2e',
     templateId: 'rmva',
     pluginId: 'rmva-support',
-    description: 'Native RMVA (`rmva-native` / `Game.exe` / RGSS3) deterministic in-process E2E & framebuffer screenshot runner. Runs in an isolated OS temp sandbox (read-only links for Graphics/Audio, hard-linked Data/*, injected temporary Scripts.rvdata2 — user project is never modified) with guaranteed process-tree teardown. Supports `args.steps`: `waitFrames`, `keyPress`, `snapshot` (scene/mapId/x/y/direction/characterName/characterIndex/canMove/passable/switches/message), `screenshot` (in-process Graphics.snap_to_bitmap PNG + sha256), and `ruby` assertions.',
+    description: 'Native RMVA (`rmva-native` / `Game.exe` / RGSS3) deterministic in-process E2E & framebuffer screenshot runner in an isolated OS temp sandbox (user project is never modified). `args.bootFrames` defaults to 60. Every entry in `args.steps[]` MUST use discriminator key `kind` (NOT `type`): `"waitFrames" | "keyPress" | "snapshot" | "screenshot" | "ruby"`. Unknown fields like `type` are rejected immediately. Copyable example: `{ "bootFrames": 60, "steps": [{ "kind": "snapshot", "label": "title" }, { "kind": "keyPress", "key": "Enter", "holdFrames": 4 }, { "kind": "waitFrames", "frames": 60 }, { "kind": "snapshot", "label": "map" }, { "kind": "screenshot", "label": "map", "filename": "map.png" }] }`.',
     async run(request): Promise<VerificationRunnerOutcome> {
       if (request.target && request.target !== 'rmva-native') {
         return {
@@ -568,16 +590,30 @@ export function registerRmvaVerificationRunners(): void {
         };
       }
 
-      const rawSteps = Array.isArray(request.args?.steps) ? (request.args.steps as NativeE2EStep[]) : [];
-      const steps: NativeE2EStep[] = rawSteps.length > 0
-        ? rawSteps.slice(0, 40)
-        : [
-          { kind: 'snapshot', label: 'title-ready' },
-          { kind: 'keyPress', key: 'Enter', holdFrames: 4, repeat: 1, label: 'enter-new-game' },
-          { kind: 'waitFrames', frames: 60, label: 'wait-map-load' },
-          { kind: 'snapshot', label: 'map-loaded' },
-          { kind: 'screenshot', label: 'map-loaded' }
-        ];
+      const rawSteps = Array.isArray(request.args?.steps) ? request.args.steps : [];
+      const defaultSteps: NativeE2EStep[] = [
+        { kind: 'snapshot', label: 'title-ready' },
+        { kind: 'keyPress', key: 'Enter', holdFrames: 4, repeat: 1, label: 'enter-new-game' },
+        { kind: 'waitFrames', frames: 60, label: 'wait-map-load' },
+        { kind: 'snapshot', label: 'map-loaded' },
+        { kind: 'screenshot', label: 'map-loaded' }
+      ];
+      const validated = validateAndNormalizeE2ESteps(rawSteps.length > 0 ? rawSteps : defaultSteps);
+      if (!validated.ok) {
+        return {
+          status: 'failed',
+          reason: validated.errorCode ?? 'invalid_step',
+          summary: `Invalid args.steps for native-script: ${validated.errorMessage}`,
+          evidence: {
+            channel: 'e2e',
+            targetRef: 'rmva:native:rmva-native',
+            passed: false,
+            assertions: [{ label: 'args.steps schema valid', passed: false, actual: validated.errorMessage }]
+          }
+        };
+      }
+      const steps = validated.steps;
+      const normalizedSteps = validated.normalized;
       const bootFrames = typeof request.args?.bootFrames === 'number' ? request.args.bootFrames : 60;
 
       const baseline = await readFile(scriptsPath);
@@ -623,7 +659,9 @@ export function registerRmvaVerificationRunners(): void {
           }
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = error instanceof Error
+          ? error.message
+          : (typeof error === 'string' ? error : (() => { try { return JSON.stringify(error); } catch { return String(error); } })());
         const missingBackend = /not allowed|command not found/i.test(message);
         return {
           status: missingBackend ? 'unavailable' : 'failed',
@@ -687,6 +725,21 @@ export function registerRmvaVerificationRunners(): void {
         });
       }
 
+      const lastSnapshot = [...stepRecords].reverse().find((s) => s.kind === 'snapshot' && s.state && typeof s.state === 'object');
+      const finalScene = lastSnapshot && typeof (lastSnapshot.state as Record<string, unknown>).scene === 'string'
+        ? String((lastSnapshot.state as Record<string, unknown>).scene)
+        : undefined;
+      const finalFrame = typeof parsedResult?.frames === 'number' ? parsedResult.frames : 0;
+      const hadKeyPress = steps.some((s) => s.kind === 'keyPress');
+      if (hadKeyPress && finalFrame <= bootFrames + 1) {
+        assertions.push({
+          label: 'frames advanced past bootFrames during keyPress steps',
+          passed: false,
+          expected: `> ${bootFrames + 1}`,
+          actual: String(finalFrame)
+        });
+      }
+
       const passed = Boolean(parsedResult?.ok)
         && sandboxResult.exited
         && !sandboxResult.timedOut
@@ -696,7 +749,7 @@ export function registerRmvaVerificationRunners(): void {
       return {
         status: passed ? 'passed' : 'failed',
         summary: passed
-          ? `Native RMVA E2E passed (${stepRecords.length} steps, ${sandboxResult.screenshots.length} PNGs, ${sandboxResult.durationMs}ms) in isolated sandbox.`
+          ? `Native RMVA E2E passed (${stepRecords.length} steps, ${sandboxResult.screenshots.length} PNGs, frame=${finalFrame}, scene=${finalScene ?? 'unknown'}, ${sandboxResult.durationMs}ms) in isolated sandbox.`
           : `Native RMVA E2E failed (${parsedResult?.error ?? (sandboxResult.timedOut ? 'timeout' : `exitCode=${String(sandboxResult.exitCode)}`)}).`,
         evidence: {
           channel: 'e2e',
@@ -707,9 +760,13 @@ export function registerRmvaVerificationRunners(): void {
         },
         details: {
           durationMs: sandboxResult.durationMs,
-          frames: parsedResult?.frames,
+          bootFrames,
+          frames: finalFrame,
+          frame: finalFrame,
+          ...(finalScene ? { scene: finalScene } : {}),
           exitCode: sandboxResult.exitCode,
           timedOut: sandboxResult.timedOut,
+          normalizedSteps,
           screenshots: sandboxResult.screenshots,
           steps: stepRecords,
           ...(sandboxResult.outputTail ? { outputTail: sandboxResult.outputTail } : {})
