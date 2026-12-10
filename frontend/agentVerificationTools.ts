@@ -178,6 +178,7 @@ export function createRmvaVerificationTools(projectPath: string): ToolDefinition
       name: 'rmva-support.events.simulate',
       effect: 'execute',
       verificationOnly: true,
+      codeModeOnly: true,
       persistence: 'none',
       audience: 'readers',
       description: 'Deterministically simulate a VX Ace event page command list (Game_Interpreter branches, choices, switches, variables, self-switches, items, gold, loops) across one or more scenarios without mutating the project. Returns structured VerificationEvidence ready for review.result.',

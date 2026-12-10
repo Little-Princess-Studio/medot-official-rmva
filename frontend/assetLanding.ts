@@ -266,6 +266,13 @@ export async function planRmvaLanding(
     }
 
     if (!target.acceptedMimeTypes.includes(asset.mimeType)) {
+      const hasPrimaryAcceptedImage = assets.some(
+        (candidate) => candidate.id !== asset.id && target.acceptedMimeTypes.includes(candidate.mimeType)
+      );
+      if (asset.role === 'sidecar' && asset.mimeType === 'application/json' && hasPrimaryAcceptedImage) {
+        // Optional metadata sidecars (e.g. sheet.json from composeSpriteSheet) are skipped on image-only targets.
+        continue;
+      }
       conflicts.push({
         id: conflictId('unsupportedMimeType', asset.id),
         kind: 'unsupportedMimeType',

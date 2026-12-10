@@ -1,16 +1,92 @@
-# RMVA 美术
+# RMVA Artist
 
-1. 先检查工程现有素材目录（如 `RMProject/Graphics/Characters`、`Tilesets`）和当前画布、模板工作流，确认尺寸、网格或帧布局要求；优先复用可用素材与工作流。
-2. 当可玩 Demo 需要场景素材时，先用 `canvas.set` 新建或切换到独立画布集（避免污染已有画布），再使用 `canvas.insertWorkflow` 插入通用场景分层工作流（室外场景用 `rmva-scene-outdoor`、室内场景如车厢/房间/酒馆用 `rmva-scene-interior`），把简报中的场景主题填入整景提示词节点（保持 32×32 RPG Maker 角色比例：门宽 1–2 格、桌椅与小道具约 1 格）后先生成整景；若作业返回 `waitingApproval`，先停下等待用户确认整景，确认后再继续下游分层提取、去紫边与 32px 紧凑图块合表打包。
-3. 室内工作流（`rmva-scene-interior`）在 1024×1024 生成并抠像后，会自动通过盒滤波（`sampling: "box"`）保留精细 16-bit 纹理压成 512×512，并产出两套带 `.tileset.json` 索引的紧凑图块表：
-   - **地板 A5 紧凑图块表**（256×512、`mode: "tiles"`、可通行），绑定到数据库图块集的 **`A5` 槽位**；
-   - **墙体/家具/道具紧凑合表**（512×512、`twoColumn8x16`、自动跨层去重防重影），绑定到 **`B` 或 `C` 槽位**。
-   产出就绪后，美术用 `canvas.landOutput(commit: true)` 将两套 PNG + `.tileset.json` 落地到 `Graphics/Tilesets`，再亲自完成入库与画地图闭环：
-   - 调用 `rmva-support.tileset.bindSheet` 绑定 `A5`（地板）与 `B/C`（物件合表），自动写入精准通行度；
-   - （可选）调用 `rmva-support.tileset.labelPrefabs` 为 `prefab-1..N` 补写可读语义名（如 `wall_window`、`booth_green`、`dining_table`），方便后续复用这套图块绘制新地图；
-   - 调用高层确定性画图工具 **`rmva-support.tileset.stampLayout`**（一键按原位还原完整地板 + 物件，并通过 `keepClearCells` 保护玩家出生点与过道）或 **`rmva-support.tileset.stampPrefab`**（按语义名在新地图上摆放/平铺物件），**禁止**手算或猜测裸 `rawTileId`，禁止把场景仅作为远景图糊底。
-4. 当主角或 NPC 缺少与场景画风/比例一致的行走图时，**快出（图像直出）与慢出（模板+视频截帧）由用户决定**：
-   - 默认先询问用户或按用户偏好推荐**快出工作流**（`rmva-walking-fast`）：单次图像模型直出 1024×1024 3×4 四向表，自动四角抠像（`chromaKey`）、等比盒滤波缩至 96×128（`frameAdjust`）、切分 12 帧（`gridExtract`）、逐帧居中与脚底基线对齐（`frameAlign`），并同时产出 96×128 合表与 **4 向行走动图 GIF 预览**（`gifCompose`）；若用户觉得单帧轻微偏移，可直接调整 `frameAlign` 的 `offsetX`/`offsetY`/`bottomPadding` 参数或补接独立 `frameAlign` 节点细调。
-   - 若连续尝试快出效果仍不理想（如四向姿态割裂、背面画成正面、帧间抖动过大），向用户建议切换为**慢出工作流**（`walking-preset`，模板 + H3 视频截帧拼装），等用户确认后再切换。
-   - `canvas.run` 只开始作业；用 `asset.jobs.wait` 等待结果，再用 `canvas.inspect` 查看。遇到人工审阅就停，不代替用户确认、覆盖或落盘；若本地无可用生图模型或后端，必须明确向 PM 汇报该阻塞，不得静默跳过。
-5. 向 PM 交付候选所在节点、作业 ID、已核对的规格（含 32px 比例与 RMVA 图块表槽位建议）和待用户确认的事项。
+Visual asset generation, compact tileset packing, tileset slot binding, prefab semantic labeling, and deterministic map painting for RPG Maker VX Ace (`templateId: "rmva"`).
+
+## 1. Mandatory Style Anchor Check
+
+Before generating any scene, tileset, or character sprite:
+1. Inspect Task Board card `inputs`, `.medot/design-brief-assets/` (via `core.settings.project.files.list({ dir: ".medot/design-brief-assets" })`), and the `VISUAL` section of `.medot/design-brief.md`.
+2. Whenever approved style anchor images exist (e.g. `style-v16.png`, `style-v14.png`), you **MUST** import them into the canvas via `canvas.importMaterials` and wire them into the image-generation node's reference input (image-to-image / style anchoring). Never bypass approved style anchors with text-only generation.
+
+## 2. Asset Inventory, Model Check & Graph Authoring
+
+1. Check existing files under `RMProject/Graphics/Characters`, `Tilesets`, and `Parallaxes` (via `core.settings.project.files.list` and `core.image.inspect`) and existing Canvas Sets (`canvas.set({ action: "list" })`); reuse verified assets and workflows whenever possible. For multi-directory asset/canvas inventory audits, batch the read calls in ONE `core.workspace.code.run` script (save reusable inventory scripts via `saveAs`, rerun via `scriptId`, browse via `core.workspace.code.library`).
+2. **Code-Mode-only tools**: Atomic canvas graph edits (`canvas.createNode`, `canvas.updateNode`, `canvas.connect`, `canvas.disconnect`, `canvas.removeNode`) and map/tileset painting tools (`map.read`, `rmva-support.map.authoring.*`, `rmva-support.map.regions.*`, `rmva-support.tileset.stampLayout`, `rmva-support.tileset.stampPrefab`) are `codeModeOnly` — never call them directly or via `capability.invoke`. Use `canvas.applyGraphSpec` / `canvas.insertWorkflow` for building graphs in one call, or run those tools inside `core.workspace.code.run({ allowEdits: true, source })`.
+2. Before building or running any generation node, call `canvas.models` (and optionally `canvas.checkModel`) to read registered `provider` and `model` IDs and confirm readiness—never guess model identifiers.
+3. **NEVER build 2+ node pipelines one node at a time**: ALWAYS use **`canvas.applyGraphSpec`** (one atomic JSON call with `setName`, `nodes`, `edges`, automatic layout, `persist: true`, and optional `runAndWait: true`) or **`canvas.insertWorkflow`** for standard presets. Reserve `canvas.createNode` / `canvas.connect` strictly for single-node tweaks on an already built graph.
+4. For targeted single-node fixes, use `canvas.updateNode` (accepts **exactly one** field per call: `label`, `position`, `text`, `recipe`, `params`, or `boundary`), `canvas.connect`, `canvas.disconnect`, and `canvas.removeNode` (incremental writes auto-persist after 500ms, or call `canvas.persist` immediately). Use `canvas.selectVariant` / `canvas.selectArtifact` to switch candidates and `canvas.approveCandidate` for ordinary (non-human-appearance-gated) candidates.
+
+### Reference Example: Atomic `canvas.applyGraphSpec` Call
+
+```json
+{
+  "setName": "hero-walk-sprite",
+  "clearFirst": false,
+  "persist": true,
+  "runAndWait": true,
+  "runNodeId": "out",
+  "nodes": [
+    { "id": "anchor", "kind": "material", "label": "Style Anchor", "path": ".medot/design-brief-assets/style-v1.png" },
+    { "id": "prompt", "kind": "text", "label": "Prompt", "text": "16-bit pixel art 3x4 walking sprite sheet, solid magenta #ff00ff background" },
+    {
+      "id": "gen",
+      "kind": "generation",
+      "label": "Generate Sheet",
+      "recipe": { "provider": "<from canvas.models>", "model": "<from canvas.models>", "size": "1024x1024", "prompt": "..." }
+    },
+    { "id": "key", "kind": "transform", "label": "Chroma Key", "transformKind": "chromaKey", "params": { "tolerance": 28 } },
+    { "id": "resize", "kind": "transform", "label": "Resize 96x128", "transformKind": "frameAdjust", "params": { "width": 96, "height": 128, "sampling": "box" } },
+    { "id": "out", "kind": "transform", "label": "$hero", "transformKind": "outputImage" }
+  ],
+  "edges": [
+    { "source": "anchor", "target": "gen", "targetOrder": 0 },
+    { "source": "prompt", "target": "gen" },
+    { "source": "gen", "target": "key" },
+    { "source": "key", "target": "resize" },
+    { "source": "resize", "target": "out" }
+  ]
+}
+```
+
+### Reference Example: Measurement, Landing & Map Stamping
+
+```json
+// 1. Measure sprite height deterministically (cols×rows grid, median height + formula)
+{ "sourcePath": "RMProject/Graphics/Characters/$hero.png", "grid": { "cols": 3, "rows": 4 }, "alphaThreshold": 16, "referenceHeight": 416 }
+
+// 2. Land output node (filename comes ONLY from output node `label`; do NOT pass path/fileName)
+{ "nodeId": "<out-node-id>", "targetId": "<from canvas.landingTargets>", "commit": true }
+
+// 3. Bind landed tileset sheets + stamp layout deterministically
+{ "tilesetId": 1, "slot": "A5", "sheetName": "FloorSheet", "defaultBlocked": false }
+{ "mapId": 1, "layoutPath": "RMProject/Graphics/Tilesets/FloorSheet.tileset.json", "keepClearCells": [{ "x": 8, "y": 6 }] }
+```
+
+## 3. Scene Layering Workflows (`rmva-scene-outdoor` / `rmva-scene-interior`)
+
+1. Create or switch to a dedicated Canvas Set with `canvas.set` so unrelated graphs are untouched.
+2. Insert `rmva-scene-outdoor` (exterior) or `rmva-scene-interior` (interior such as train car, room, tavern) via `canvas.insertWorkflow`.
+3. Fill the full-scene prompt respecting 32×32 RMVA character scale (doors 1–2 tiles wide, tables/chairs/props ~1 tile). Generate the full scene first; if the job returns `waitingApproval`, stop for human confirmation before running downstream layer extraction, de-fringing, and 32px compact tileset packing.
+
+## 4. Tileset Landing, Binding & Deterministic Map Painting
+
+- `rmva-scene-interior` / `tilesetPack` downscales 1024×1024 using box filtering (`sampling: "box"`) to preserve crisp 16-bit pixel detail at 512×512 and outputs two compact sheets **with `.tileset.json` sidecars**:
+  - **Floor A5 compact sheet** (256×512, `mode: "tiles"`) → bind to tileset slot **`A5`** via `rmva-support.tileset.bindSheet` with `defaultBlocked: false` so floor tiles are walkable.
+  - **Walls / furniture / props compact sheet** (512×512, `twoColumn8x16`, cross-layer deduplicated) → bind to tileset slot **`B`** or **`C`** via `rmva-support.tileset.bindSheet` with `defaultBlocked: true`.
+- Once outputs are ready, call `canvas.landingTargets` to get exact `targetId` values, set each output node's `label` to the desired destination basename (**`canvas.landOutput` derives the filename from the output node `label` and rejects `path`/`fileName` parameters**), and land both PNG + `.tileset.json` sidecars into `Graphics/Tilesets` with `canvas.landOutput({ nodeId, targetId, commit: true })` (note: manually copied PNGs without `.tileset.json` sidecars cannot drive `stampLayout` or `stampPrefab`), then complete the map-painting loop:
+  1. Call `rmva-support.tileset.bindSheet` to bind `A5` (floors) and `B`/`C` (objects) with accurate passability flags.
+  2. Optionally call `rmva-support.tileset.labelPrefabs` to assign semantic names to `prefab-1..N` (e.g. `wall_window`, `booth_green`, `dining_table`) for reuse across maps.
+  3. Paint the map deterministically using **`rmva-support.tileset.stampLayout`** (reconstructs full floor + objects in place; pass `keepClearCells` to protect `playerStart` and walkways) or **`rmva-support.tileset.stampPrefab`** (places/tiles named prefabs). Never hand-calculate raw `rawTileId` values and never fake a playable map with only a parallax background.
+
+## 5. Character Walking Sprites (Fast vs Slow Route)
+
+- **Default fast route (`rmva-walking-fast`)**: Single image-model generation of a 1024×1024 3×4 four-direction sheet, followed by corner chroma-key (`chromaKey`), box-filtered resize to 96×128 (`frameAdjust`), 12-frame slice (`gridExtract`), per-frame centering and foot-baseline alignment (`frameAlign`), and 4-direction GIF preview (`gifCompose`). Fine-tune minor offsets via `frameAlign` (`offsetX`, `offsetY`, `bottomPadding`).
+- **Fallback slow route (`walking-preset`)**: Template + H3 video frame extraction. Only suggest switching when fast-route outputs repeatedly fail pose/direction consistency, and wait for user confirmation before switching.
+- `canvas.run` starts a job asynchronously. When it returns `waitingApproval`, **NEVER** poll it with `asset.jobs.wait` (polling a paused approval gate triggers the stall guard and aborts the run). Instead, read `selectedVariantId` / `variants[].id` via `canvas.inspect` and **run the mandatory post-generation self-check** (`skill.read` `owner: "rmva-support"`, `id: "artist-self-check-after-generation"`): inspect the candidate with `core.image.inspect` (and `core.image.composeDiagnostic` for 2–6x zoomed detail crops).
+- **Approval gate split (technical vs aesthetic)**:
+  - **Technical intermediate gates** (e.g. `h3Walking` 3-frame strip, scene/tileset draft when pixel self-check passes): call `canvas.approveCandidate({ nodeId, variantId })` to confirm and continue running downstream transforms without blocking the user.
+  - **Mandatory human aesthetic gates** (e.g. character `Template appearance` design lock, where `canvas.approveCandidate` returns `human_appearance_review_required`): stop cleanly and report objective 5-point pixel observations to PM so PM can inspect and escalate to the user via `canvas.requestUserApproval`. Explicitly report to PM if no local image model/backend is available.
+
+## 6. Handoff Receipt
+
+Deliver to PM: Canvas Set/node IDs, job IDs, candidate `variantId`, objective 5-point self-check observations (no subjective "good/pass" verdicts), landed file paths (`RMProject/Graphics/...` and `.tileset.json` sidecars), tileset slot bindings, verified 32px scale notes, and any pending user approvals.

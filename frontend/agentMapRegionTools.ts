@@ -61,7 +61,7 @@ export function createRmvaRegionTools(projectPath: string): ToolDefinition[] {
     return { mapId, map, packed, read: (p: StartCoordinates) => (packed(p) & mask) >>> 8 };
   };
   const mutation = (op: 'apply' | 'fill' | 'rectangle', description: string, inputSchema: ToolDefinition['inputSchema']): ToolDefinition => ({
-    ...owner, name: `${name}.${op}`, effect: 'edit', audience: 'specialist', audited: true, description, inputSchema,
+    ...owner, name: `${name}.${op}`, effect: 'edit', audience: 'specialist', audited: true, batchPlan: 'allow', codeModeOnly: true, description, inputSchema,
     async invoke(args, context) {
       current(context);
       const { map, mapId, read, packed } = target(args.mapId);
@@ -107,7 +107,7 @@ export function createRmvaRegionTools(projectPath: string): ToolDefinition[] {
     }
   });
   return [
-    { ...owner, name: `${name}.read`, effect: 'read', audience: 'readers', persistence: 'none',
+    { ...owner, name: `${name}.read`, effect: 'read', audience: 'readers', persistence: 'none', codeModeOnly: true,
       description: 'Read VX Ace region IDs from an inclusive rectangle of up to 4096 cells.',
       inputSchema: schema({ ...base, ...geometry }, ['mapId', 'start', 'end']),
       async invoke(args, context) {

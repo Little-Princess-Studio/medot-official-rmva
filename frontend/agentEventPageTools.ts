@@ -33,7 +33,7 @@ export function createRmvaEventPageTools(projectPath: string): ToolDefinition[] 
   };
   const metadata = { owner: 'rmva-support', majorVersion: 1, scope: 'project' } as const;
   return [
-    { ...metadata, name: `${namespace}.read`, effect: 'read', audience: 'readers', persistence: 'none',
+    { ...metadata, name: `${namespace}.read`, effect: 'read', audience: 'readers', persistence: 'none', codeModeOnly: true,
       description: 'List VX Ace event pages in display order by stable document ID. If this event is open, also read the exact mounted editor revision and graph or legacy mode. For create, duplicate, reorder and delete use map.authoring.apply with page commands.',
       inputSchema: schema(targetFields), async invoke(args, context) { return owner(context).read(pageTarget(args)); } },
     { ...metadata, name: `${namespace}.select`, effect: 'edit', audience: 'navigation', persistence: 'draftApplied',

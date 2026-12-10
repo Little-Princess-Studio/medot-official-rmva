@@ -289,7 +289,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
               objectRef: { projectId: canonicalProjectIdentity(projectPath), kind: 'rmvaTileset', id: tilesetId },
               before: { revision: currentRev, fields: { tilesetNames: existing.tilesetNames } },
               after: { revision: afterRev, fields: { tilesetNames: nextNames } },
-              persistence: 'draftApplied',
+              persistence: 'memory',
               read: async () => {
                 const cur = database.getRow('tilesets', tilesetId) as TilesetRowLike | undefined;
                 return cur ? { revision: await revision(), fields: { tilesetNames: cur.tilesetNames } } : null;
@@ -302,6 +302,12 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
           }
         });
 
+        const walkableTileCount = opaqueCount - blockedCount;
+        const warnings: string[] = [];
+        if (slot === 'A5' && walkableTileCount === 0 && opaqueCount > 0) {
+          warnings.push('walkableTileCount is 0 on floor slot A5: all opaque tiles are marked blocked (flag 15). Pass defaultBlocked: false on bindSheet (or mode: "tiles" on tilesetPack) so players can walk on floor tiles.');
+        }
+
         return {
           status: 'applied',
           tilesetId,
@@ -313,7 +319,8 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
           usedSidecarManifest: Boolean(sidecar),
           opaqueTileCount: opaqueCount,
           blockedTileCount: blockedCount,
-          walkableTileCount: opaqueCount - blockedCount,
+          walkableTileCount,
+          ...(warnings.length > 0 ? { warnings } : {}),
           ...(sidecar?.prefabs ? {
             prefabs: sidecar.prefabs.map((p) => {
               const sem = defaultSemanticName(p);
@@ -349,7 +356,10 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
         type: 'object',
         properties: {
           tilesetId: { type: 'string', minLength: 1, maxLength: 32 },
-          slot: { type: 'string', enum: ['A5', 'B', 'C', 'D', 'E'] }
+          slot: { type: 'string', enum: ['A5', 'B', 'C', 'D', 'E'] },
+          category: { type: 'string', minLength: 1, maxLength: 64 },
+          offset: { type: 'integer', minimum: 0 },
+          limit: { type: 'integer', minimum: 1, maximum: 200 }
         },
         required: ['tilesetId', 'slot'],
         additionalProperties: false
@@ -366,6 +376,27 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
         if (!sidecar?.prefabs) {
           return { tilesetId, slot: args.slot, sheetName, hasSidecar: false, prefabs: [], placementCount: 0 };
         }
+        const categoryFilter = typeof args.category === 'string' && args.category.trim() ? args.category.trim().toLowerCase() : undefined;
+        const offset = typeof args.offset === 'number' && Number.isSafeInteger(args.offset) && args.offset >= 0 ? args.offset : 0;
+        const limit = typeof args.limit === 'number' && Number.isSafeInteger(args.limit) && args.limit >= 1 ? Math.min(200, args.limit) : 60;
+        const mapped = sidecar.prefabs.map((p) => {
+          const sem = defaultSemanticName(p);
+          return {
+            id: p.id,
+            name: sem.name,
+            category: sem.category,
+            description: p.description ?? '',
+            layerIndex: p.layerIndex ?? 0,
+            layerName: p.layerName,
+            blocked: p.blocked,
+            footprint: { w: p.cell.w, h: p.cell.h },
+            occurrenceCount: p.occurrenceCount
+          };
+        });
+        const filtered = categoryFilter
+          ? mapped.filter((p) => p.category.toLowerCase() === categoryFilter)
+          : mapped;
+        const page = filtered.slice(offset, offset + limit);
         return {
           tilesetId,
           slot: args.slot,
@@ -373,20 +404,9 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
           baseTileId,
           hasSidecar: true,
           placementCount: sidecar.placements?.length ?? 0,
-          prefabs: sidecar.prefabs.map((p) => {
-            const sem = defaultSemanticName(p);
-            return {
-              id: p.id,
-              name: sem.name,
-              category: sem.category,
-              description: p.description ?? '',
-              layerIndex: p.layerIndex ?? 0,
-              layerName: p.layerName,
-              blocked: p.blocked,
-              footprint: { w: p.cell.w, h: p.cell.h },
-              occurrenceCount: p.occurrenceCount
-            };
-          })
+          totalMatching: filtered.length,
+          ...(offset + page.length < filtered.length ? { nextOffset: offset + page.length } : {}),
+          prefabs: page
         };
       }
     },
@@ -400,8 +420,9 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
       audience: 'specialist',
       persistence: 'draftApplied',
       batchPlan: 'allow',
+      codeModeOnly: true,
       description:
-        'Deterministically stamp the full original scene layout from bound A5 (floor) and/or B/C/D/E (compact object) tileset sidecars onto a map in one atomic operation. Optionally clears existing layers first and protects specified walkable cells (e.g. playerStart) from blocked objects. Requires expectedRevision from map.read (not rmva-support.map.authoring.read).',
+        'Deterministically stamp the full original scene layout from bound A5 (floor) and/or B/C/D/E (compact object) tileset sidecars onto a map in one atomic operation. Optionally clears existing layers first and protects specified walkable cells (e.g. playerStart) from blocked objects. Requires expectedRevision from map.tiles.read (NOT map.read or rmva-support.map.authoring.read).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -474,7 +495,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
             assertCurrent(context);
             const currentRev = await contentRevision(map);
             if (args.expectedRevision !== currentRev) {
-              throw new Error('Map revision changed; read map again');
+              throw new Error(`Map revision changed (expected ${currentRev.slice(0, 12)}... from map.tiles.read, got ${String(args.expectedRevision).slice(0, 12)}...). Call map.tiles.read({ mapId: "${mapId}" }) — NOT map.read or rmva-support.map.authoring.read — to get the exact tile-layer revision.`);
             }
             const nextLayers = map.layers.map((layer) => ({
               ...layer,
@@ -555,7 +576,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
               objectRef: { projectId: canonicalProjectIdentity(projectPath), kind: 'map', id: mapId },
               before: { revision: currentRev, fields: { layers: map.layers } },
               after: { revision: afterRev, fields: { layers: nextLayers } },
-              persistence: 'draftApplied',
+              persistence: 'memory',
               read: async () => {
                 const cur = project.maps[mapId];
                 return cur ? { revision: await contentRevision(cur), fields: { layers: cur.layers } } : null;
@@ -594,7 +615,14 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
           objectPlacementsStamped,
           objectCellsStamped,
           skippedProtectedCells: skippedProtected,
-          operation
+          operation: {
+            operationId: operation.operationId,
+            tool: operation.tool,
+            state: operation.state,
+            persistence: operation.persistence,
+            beforeRevision: operation.before.revision,
+            afterRevision: operation.after.revision
+          }
         };
       }
     },
@@ -608,8 +636,9 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
       audience: 'specialist',
       persistence: 'draftApplied',
       batchPlan: 'allow',
+      codeModeOnly: true,
       description:
-        'Place one or more semantic prefabs (by prefab id or semantic name from .tileset.json) onto a map at target (x, y, layer) coordinates without needing raw tile IDs. Also supports filling a rectangle with a 1x1 floor prefab. Requires expectedRevision from map.read (not rmva-support.map.authoring.read).',
+        'Place one or more semantic prefabs (by prefab id or semantic name from .tileset.json) onto a map at target (x, y, layer) coordinates without needing raw tile IDs. Also supports filling a rectangle with a 1x1 floor prefab. Requires expectedRevision from map.tiles.read (NOT map.read or rmva-support.map.authoring.read).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -688,7 +717,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
             assertCurrent(context);
             const currentRev = await contentRevision(map);
             if (args.expectedRevision !== currentRev) {
-              throw new Error('Map revision changed; read map again');
+              throw new Error(`Map revision changed (expected ${currentRev.slice(0, 12)}... from map.tiles.read, got ${String(args.expectedRevision).slice(0, 12)}...). Call map.tiles.read({ mapId: "${mapId}" }) — NOT map.read or rmva-support.map.authoring.read — to get the exact tile-layer revision.`);
             }
             const nextLayers = map.layers.map((layer) => ({
               ...layer,
@@ -733,7 +762,7 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
               objectRef: { projectId: canonicalProjectIdentity(projectPath), kind: 'map', id: mapId },
               before: { revision: currentRev, fields: { layers: map.layers } },
               after: { revision: afterRev, fields: { layers: nextLayers } },
-              persistence: 'draftApplied',
+              persistence: 'memory',
               read: async () => {
                 const cur = project.maps[mapId];
                 return cur ? { revision: await contentRevision(cur), fields: { layers: cur.layers } } : null;
@@ -762,7 +791,14 @@ export function createRmvaTilesetTools(projectPath: string): ToolDefinition[] {
           sheetName,
           stampsApplied: stamps.length,
           cellsWritten,
-          operation
+          operation: {
+            operationId: operation.operationId,
+            tool: operation.tool,
+            state: operation.state,
+            persistence: operation.persistence,
+            beforeRevision: operation.before.revision,
+            afterRevision: operation.after.revision
+          }
         };
       }
     },
