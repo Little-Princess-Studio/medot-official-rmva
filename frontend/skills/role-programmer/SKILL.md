@@ -45,23 +45,25 @@ Follow strict escalation order: **event graphs/database → `Scripts.rvdata2` Ru
 
 Re-read and validate modified targets, then report to PM: changed object IDs, operation receipts, whether `core.project.save` committed to `RMProject/Data/*.rvdata2`, undo entry points, and what remains for independent QA verification.
 
-## 8. Reference Examples (Batch & Canonical Payloads)
+## 8. Companion References & Code Mode Recipes
 
-Prefer **one batch `capability.invoke({ calls: [...] })`** (or `core.workspace.batch.preview`) over sequential one-by-one tool calls:
+Never use `capability.invoke` for `codeModeOnly` tools (`map.read`, `rmva-support.database.read`, `rmva-support.event.pages.read`, `rmva-support.map.authoring.*`, etc.) — always run them inside `core.workspace.code.run` using `callAll` so multiple reads finish in ONE turn.
 
-```json
-// Batch read map + database + scripts in ONE round-trip
-{
-  "calls": [
-    { "id": "m", "capabilityId": "map.read", "majorVersion": 1, "arguments": { "mapId": 1 } },
-    { "id": "db", "capabilityId": "rmva-support.database.read", "majorVersion": 1, "arguments": { "table": "system" } },
-    { "id": "sc", "capabilityId": "rmva-support.scripts.list", "majorVersion": 1, "arguments": {} }
-  ]
-}
+Load the companion references on demand via `skill.read`:
+- Exact tool contracts, tuple return shapes, and common validation errors:
+  `skill.read({ source: "template", owner: "rmva-support", id: "role-programmer", reference: "references/tool-contracts.md" })`
+- Copyable QuickJS `core.workspace.code.run` (`callAll`) recipes for map/database/script audits, event graphic edits, and E2E self-verification:
+  `skill.read({ source: "template", owner: "rmva-support", id: "role-programmer", reference: "examples/codemode-recipes.md" })`
+
+Quick single-turn read example inside `core.workspace.code.run`:
+
+```javascript
+const [mapInfo, actors, scripts] = await callAll([
+  { capabilityId: "rmva-support.map.authoring.read", arguments: { mapId: "1" } },
+  { capabilityId: "rmva-support.database.read", arguments: { table: "actors" } },
+  { capabilityId: "core.scripts.files.list", arguments: {} }
+]);
+return { mapRev: mapInfo.revision, actorCount: actors.total, scriptCount: (scripts.files || []).length };
 ```
 
-```json
-// Validate event page & save cleanly (only when task authorizes saving)
-{ "capabilityId": "rmva-support.events.validate", "majorVersion": 1, "arguments": { "mapId": 1, "eventId": 1, "pageIndex": 0 } }
-{ "capabilityId": "core.project.save", "majorVersion": 1, "arguments": {} }
-```
+To persist verified changes (only when the task authorizes saving), call `core.project.save({})` directly after validation.

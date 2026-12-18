@@ -42,7 +42,7 @@ Call `core.runtime.preflight` first to inspect registered targets and obtain exa
 - **`rmva-native`** (vanilla `RMProject/Game.exe` / RGSS300; window title `"Medot Game"` or `Title=` in `RMProject/Game.ini`): Enforces a hard **640×480** engine cap on `Graphics.resize_screen` (default 544×416).
 - **`rmva-godot`** (embedded RGSS-Godot .NET; window title `"RGSS-Godot (DEBUG)"` with a space before `(DEBUG)` in debug builds, or `"RGSS-Godot"` in release builds): `Graphics.resize_screen` is **also clamped to `<= 640×480`** in `Scripts/Graphics.cs` AND overwrites `root.Size = size`, shrinking the OS window back to `<= 640×480` even if `project.godot` sets `window_*_override`. Custom widescreen resolutions (e.g. `1024×416`) come from `project.godot` `[display]` settings with no script calling `Graphics.resize_screen`. Use `core.runtime.targets.select` (or pass `targetId: "rmva-godot"` directly to `launch`) when verifying `rmva-godot` builds.
 
-## 4. Live Interactive Playtest Loop (Launch → Acquire → Input → Capture → Inspect → Stop)
+## 5. Live Interactive Playtest Loop (Window-Capture Fallback: Launch → Acquire → Input → Capture → Inspect → Stop)
 
 1. **Launch read-only**: Call `core.runtime.launch({ targetId, targetRevision, skipSave: true })` to obtain `pid` and `jobId`. **Always pass `skipSave: true`**—QA is a read-only role and omitting `skipSave: true` fails with `write_permission_required`.
 2. **Pre-check provider & acquire window session**:
@@ -65,13 +65,16 @@ Call `core.runtime.preflight` first to inspect registered targets and obtain exa
 6. **Inspect actual pixels**: Call `core.image.inspect({ path })` directly on every key captured screenshot returned by your script to verify actual rendered dimensions, layout, sprites, and scene transitions.
 7. **DEFAULT TO CODE MODE + REUSE SCRIPTS**: Do NOT run multi-step QA checks or capture sequences one tool call per turn. Write ONE `core.workspace.code.run` script that combines `verify.computerUse.step({ sessionId, actions: [...] })` + `core.runtime.evidence({ jobId })` + `verify.computerUse.release({ sessionId })` + `core.runtime.stop({ jobId })`, pass `saveAs: { id, description, inputHint }` on first verified run, and rerun via `core.workspace.code.run({ scriptId, input })` on future QA tasks.
 
-## 5. Structured Verdict (`review.result`)
+## 6. Structured Verdict (`review.result`)
 
 - **QA delivers via `review.result`, never `board.submit`**: QA's catalog intentionally excludes `board.submit` (Task Board review flow is driven by `review.result` + your final report). Do not search for or attempt `board.submit`.
-- **Standard visual acceptance SOP**: `core.runtime.preflight` → `core.runtime.launch({ targetId, targetRevision, skipSave: true })` → `verify.computerUse.acquire({ pid, jobId, reason })` (omit `windowTitle`; backend matches descendant child processes) → `wait` (1500–3000ms) + `screenshot` → `keyPress` + `screenshot` → `core.image.inspect` on every key native-resolution frame → `release` & `stop`. Metadata alone is not visual proof.
+- **Standard visual acceptance SOP**: Prefer `verify.runE2E({ runnerId: "rmva-support.e2e.native-script", ... })` first; fall back to `core.runtime.preflight` → `core.runtime.launch({ targetId, targetRevision, skipSave: true })` → `verify.computerUse.acquire({ pid, jobId, reason })` → batched `code.run` capture + evidence + release + stop → `core.image.inspect` on every key native-resolution frame. Metadata alone is not visual proof.
 - Submit `review.result` with an explicit `accepted: true | false`, verifiable object/operation IDs, screenshot paths, and structured `verificationEvidence` (channels, assertions, artifacts, and limitations). Never claim live playtest acceptance without captured and inspected frames.
 
-## 6. Reference Examples (Code-First Live Runtime Capture & Measurement)
+## 7. Companion Recipes & Reference Examples
+
+Load copyable deterministic E2E (`native-script` / `headless-script`) and single-turn `core.workspace.code.run` (`callAll`) audit scripts on demand:
+`skill.read({ source: "template", owner: "rmva-support", id: "role-qa", reference: "examples/e2e-verification.md" })`
 
 ```json
 // 1. Launch runtime without overwriting unsaved drafts

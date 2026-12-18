@@ -25,17 +25,19 @@ Read-only game design, architecture audit, and acceptance planning for an RPG Ma
    - At least one **verifiable acceptance scenario** for `rmva-support.qa` (specifying target runtime `rmva-native` vs `rmva-godot`, expected resolution, key inputs, and observable on-screen / state outcomes).
 3. Explicitly list any missing data, unresolved design decisions, or verification limits instead of guessing.
 
-## 4. Reference Examples (Read-Only Batch Inspection)
+## 4. Code-Mode-Only Tools & Companion Examples
 
-Gather project context in **one** batched `capability.invoke` call (pure reads omit `schemaHandle`) instead of serial probes:
+`rmva-support.database.read`, `rmva-support.map.authoring.read`, `rmva-support.event.pages.read`, `map.read`, and `map.tiles.read` are `codeModeOnly` (rejected by `capability.invoke`). Always batch them inside ONE `core.workspace.code.run` script using `callAll`:
 
-```json
-{
-  "calls": [
-    { "id": "ctx", "capabilityId": "project.context", "majorVersion": 1, "arguments": {} },
-    { "id": "sys", "capabilityId": "rmva-support.database.read", "majorVersion": 1, "arguments": { "table": "system" } },
-    { "id": "brief", "capabilityId": "core.settings.project.files.read", "majorVersion": 1, "arguments": { "path": ".medot/design-brief.md" } },
-    { "id": "anchors", "capabilityId": "core.settings.project.files.list", "majorVersion": 1, "arguments": { "dir": ".medot/design-brief-assets" } }
-  ]
-}
+```javascript
+const [ctx, sys, brief, anchors] = await callAll([
+  { capabilityId: "project.context", arguments: {} },
+  { capabilityId: "rmva-support.database.read", arguments: { table: "system" } },
+  { capabilityId: "core.settings.project.files.read", arguments: { path: ".medot/design-brief.md", limit: 200 } },
+  { capabilityId: "core.settings.project.files.list", arguments: { dir: ".medot/design-brief-assets", limit: 60 } }
+]);
+return { templateId: ctx.templateId, systemRev: sys.revision, hasBrief: Boolean(brief.content), anchors: (anchors.entries || []).length };
 ```
+
+Load the full multi-map audit script and downstream specialist handoff checklist on demand:
+`skill.read({ source: "template", owner: "rmva-support", id: "role-planner", reference: "examples/audit-and-spec-template.md" })`

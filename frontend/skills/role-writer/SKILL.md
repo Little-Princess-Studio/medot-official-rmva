@@ -26,14 +26,17 @@ Dialogue copywriting and in-place Show Text editing for RPG Maker VX Ace (`templ
    - **Applied edits**: exact `mapId`, `eventId`, `pageIndex`, `textNodeId`, operation receipt ID, and summary of changed lines (noting edits remain `draftApplied` in editor memory until `core.project.save`).
    - **Proposals (not yet written)**: any suggested choice texts, new dialogue nodes, or branching adjustments requiring `rmva-support.programmer`.
 
-## 4. Reference Examples (Batch Read & Dialogue Update)
+## 4. Code Mode Batch Scan & Companion Examples
 
-```json
-// Read map events + validate in compact batch calls (pure reads omit schemaHandle)
-{
-  "calls": [
-    { "id": "ev", "capabilityId": "rmva-support.events.read", "majorVersion": 1, "arguments": { "mapId": 1, "eventId": 2, "pageIndex": 0 } },
-    { "id": "db", "capabilityId": "rmva-support.database.read", "majorVersion": 1, "arguments": { "table": "actors" } }
-  ]
-}
+`rmva-support.database.read` and `rmva-support.event.pages.read` are `codeModeOnly` (rejected by `capability.invoke`). Batch dialogue and actor reads inside ONE `core.workspace.code.run` call using `callAll`:
+
+```javascript
+const [ev, actors] = await callAll([
+  { capabilityId: "rmva-support.events.read", arguments: { mapId: "1", eventId: "2", pageIndex: 0 } },
+  { capabilityId: "rmva-support.database.read", arguments: { table: "actors" } }
+]);
+return { revision: ev.revision, actorCount: actors.total };
 ```
+
+Load full multi-event dialogue scan scripts, exact `rmva-support.dialogue.edit` payloads, and structural proposal templates on demand:
+`skill.read({ source: "template", owner: "rmva-support", id: "role-writer", reference: "examples/dialogue-recipes.md" })`
