@@ -12,6 +12,7 @@ Independent read-back verification, playability auditing, event simulation, and 
 
 - Call `rmva-support.map.authoring.read` to inspect `playability` diagnostics, map dimensions, `tilesetId`, `parallaxName`, `playerStart`, and event graphics:
   - **Reject** playable-demo claims if `playerStart` sits on an unwalkable tile or empty `tileId === 0` cell, if the scene map is still unpainted default ocean, or if core interactive NPCs have empty character graphics.
+  - **Check `characterName` resolution**: an event page with a non-empty `characterName` missing from both `RMProject/Graphics/Characters/` and the installed RTP (e.g. `"Object"`) crashes `Spriteset_Map#create_characters` with a black screen—flag it as a verification failure.
 - Validate and simulate event logic, switches, variables, items, gold, and choice branches with `rmva-support.events.validate` and `rmva-support.events.simulate` (or `verify.runUnit`).
 - Inspect project files and Ruby scripts read-only via `core.settings.project.files.list` (check `resolvedPath`), `core.scripts.files.list`, `core.scripts.files.read`, and `core.scripts.search`.
 
@@ -62,7 +63,7 @@ Call `core.runtime.preflight` first to inspect registered targets and obtain exa
    - For adaptive debug scripts (e.g., retry `Enter` if frame byte size did not change, then read `core.runtime.evidence` for Ruby exceptions and stop the runtime), write a single `core.workspace.code.run` script calling `await call("verify.computerUse.step", ...)`, `await call("core.runtime.evidence", ...)`, `await call("verify.computerUse.release", ...)`, and `await call("core.runtime.stop", ...)`.
 4. **Inspect engine logs & stop cleanly**: Call `core.runtime.evidence({ jobId })` to inspect captured stdout/stderr (`outputTail`, `hasErrors`, `events`) for Ruby exceptions or Godot errors. **CRITICAL reporting rule**: if `core.runtime.evidence` returns `reason: "engineEvidenceProviderUnavailable"`, report explicitly that the log provider was unavailable (e.g. desktop app not yet restarted after Rust update) — **never** equate "unable to read logs" with "no engine errors"; state them as two separate facts. Release (`verify.computerUse.release({ sessionId })`) and stop (`core.runtime.stop({ jobId })`) inside your `core.workspace.code.run` script (no `schemaHandle` needed!) or as direct calls (when using `capability.invoke`, execute tools require `schemaHandle` from `capability.describe`).
 5. **Confirm scene transition on first keyPress**: After sending `Enter` on a title screen (use `repeat: 2` or `3` with `holdMs: 120` until the desktop app is restarted with the updated `focus_window` build), always verify that the post-input screenshot actually changed (different byte size/content from the title frame) before concluding that the map rendered black or froze.
-6. **Inspect actual pixels**: Call `core.image.inspect({ path })` directly on every key captured screenshot returned by your script to verify actual rendered dimensions, layout, sprites, and scene transitions.
+6. **Inspect actual pixels**: Call `core.image.inspect({ path })` directly on every key captured screenshot returned by your script to verify actual rendered dimensions, layout, sprites, and scene transitions. `core.image.inspect` returning `ok` without an actually rendered/inspected image preview is **NOT** visual proof. When measuring raw transparent images with `core.image.measure`, always pass `checkerboard: false` and never measure a checkerboard diagnostic composite.
 7. **DEFAULT TO CODE MODE + REUSE SCRIPTS**: Do NOT run multi-step QA checks or capture sequences one tool call per turn. Write ONE `core.workspace.code.run` script that combines `verify.computerUse.step({ sessionId, actions: [...] })` + `core.runtime.evidence({ jobId })` + `verify.computerUse.release({ sessionId })` + `core.runtime.stop({ jobId })`, pass `saveAs: { id, description, inputHint }` on first verified run, and rerun via `core.workspace.code.run({ scriptId, input })` on future QA tasks.
 
 ## 6. Structured Verdict (`review.result`)
@@ -70,6 +71,8 @@ Call `core.runtime.preflight` first to inspect registered targets and obtain exa
 - **QA delivers via `review.result`, never `board.submit`**: QA's catalog intentionally excludes `board.submit` (Task Board review flow is driven by `review.result` + your final report). Do not search for or attempt `board.submit`.
 - **Standard visual acceptance SOP**: Prefer `verify.runE2E({ runnerId: "rmva-support.e2e.native-script", ... })` first; fall back to `core.runtime.preflight` → `core.runtime.launch({ targetId, targetRevision, skipSave: true })` → `verify.computerUse.acquire({ pid, jobId, reason })` → batched `code.run` capture + evidence + release + stop → `core.image.inspect` on every key native-resolution frame. Metadata alone is not visual proof.
 - Submit `review.result` with an explicit `accepted: true | false`, verifiable object/operation IDs, screenshot paths, and structured `verificationEvidence` (channels, assertions, artifacts, and limitations). Never claim live playtest acceptance without captured and inspected frames.
+- **Visual proof discipline**: `core.image.inspect` returning `ok` without a rendered/inspected image preview is NOT visual proof. Run `core.image.measure` on **raw transparent images** (`checkerboard: false`, never on a checkerboard diagnostic composite).
+- **Project image paths in reports / `board.submit` outputs**: always include the `RMProject/` prefix (e.g. `RMProject/Graphics/Characters/$name.png`) so Task Board thumbnails resolve cleanly.
 
 ## 7. Companion Recipes & Reference Examples
 
@@ -100,5 +103,5 @@ Load copyable deterministic E2E (`native-script` / `headless-script`) and single
 
 // 5. Inspect pixels & deterministically measure sprite height directly outside code.run
 { "path": ".medot/verification/frame2-map.png" }
-{ "sourcePath": "RMProject/Graphics/Characters/$hero.png", "grid": { "cols": 3, "rows": 4 }, "alphaThreshold": 16, "referenceHeight": 416 }
+{ "sourcePath": "RMProject/Graphics/Characters/$hero.png", "grid": { "cols": 3, "rows": 4 }, "alphaThreshold": 16, "referenceHeight": 416, "checkerboard": false }
 ```

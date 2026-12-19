@@ -16,7 +16,7 @@ const calls = [
   ...eventIds.map((eventId) => ({ capabilityId: "rmva-support.event.pages.read", arguments: { mapId, eventId } })),
   ...spritePaths.map((sourcePath) => ({
     capabilityId: "core.image.measure",
-    arguments: { sourcePath, grid: { cols: 3, rows: 4 }, alphaThreshold: 16, referenceHeight: 416 }
+    arguments: { sourcePath, grid: { cols: 3, rows: 4 }, alphaThreshold: 16, referenceHeight: 416, checkerboard: false }
   }))
 ];
 const res = await callAll(calls);
@@ -61,6 +61,10 @@ Captures real `Game.exe` framebuffer PNGs with `sha256` and exact Ruby VM state 
 
 Then visually inspect all captured screenshots in ONE direct multimodal call (outside `code.run`):
 `core.image.inspect({ paths: ["<path1>", "<path2>", "<path3>"] })`.
+
+**Image tooling discipline**:
+- Always run `core.image.measure` on **raw transparent images** with `checkerboard: false`; never measure a checkerboard diagnostic composite.
+- `core.image.inspect` returning `ok` without an actually rendered/inspected image preview is **NOT** visual proof—confirm you actually viewed the rendered pixels.
 
 ## Recipe 3: Headless RGSS-Godot Logic E2E (`rmva-support.e2e.headless-script`)
 

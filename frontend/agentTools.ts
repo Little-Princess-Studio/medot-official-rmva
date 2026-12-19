@@ -10,6 +10,7 @@ import { createRmvaEventPageTools } from './agentEventPageTools';
 import { createRmvaDatabaseCommandTools } from './agentDatabaseCommandTools';
 import { createRmvaTilesetTools } from './agentTilesetTools';
 import { createRmvaVerificationTools } from './agentVerificationTools';
+import { createRmvaWalkSheetTools } from './agentWalkSheetTools';
 import { registerRmvaVerificationRunners } from './verificationRunners';
 import { RmvaDatabaseCommandError } from './database/eventDatabaseDrafts';
 import { registerRmvaDatabaseCommandSeed } from './database/eventDatabaseSeed';
@@ -101,7 +102,7 @@ export function registerRmvaAgentTools(): void {
       }
       return tool.invoke(args, context);
     }
-  })), ...createRmvaEventPageTools(projectPath), ...createRmvaMapTools(projectPath), ...createRmvaTilesetTools(projectPath), ...createRmvaExportTools(projectPath), ...createRmvaDatabaseCommandTools(projectPath), ...createRmvaVerificationTools(projectPath)]);
+  })), ...createRmvaEventPageTools(projectPath), ...createRmvaMapTools(projectPath), ...createRmvaTilesetTools(projectPath), ...createRmvaExportTools(projectPath), ...createRmvaDatabaseCommandTools(projectPath), ...createRmvaVerificationTools(projectPath), ...createRmvaWalkSheetTools()]);
   registerTemplateSkills('rmva-support', version, [{
     id: 'rmva-overview',
     name: 'RMVA template architecture & playbook',
@@ -160,6 +161,31 @@ export function registerRmvaAgentTools(): void {
     description: 'Mandatory post-generation self-check checklist for rmva-support.artist: inspect new canvas.run variants with core.image.inspect and core.image.composeDiagnostic and report objective 5-point pixel observations before handing off to PM.',
     instructions: () => import('./skills/artist-self-check-after-generation/SKILL.md?raw').then(module => module.default)
   }, {
+    id: 'canvas-single-run-landing',
+    name: 'Canvas Single-Run Landing',
+    description: 'Run the full generate → wire → transform → run → landOutput chain in one dispatch for non-persisted Canvas Sets, use node labels (not path/fileName) to land and rename, avoid unaddressable overwrite approvals, and verify landed bytes against disk.',
+    instructions: () => import('./skills/canvas-single-run-landing/SKILL.md?raw').then(module => module.default)
+  }, {
+    id: 'rmva-terrain-stamping-recipe',
+    name: 'RMVA Terrain Stamping Recipe',
+    description: 'Stamp walkable RMVA terrain deterministically: rebind the tileset sidecar, verify prefabs, read the correct revision from map.tiles.read, stamp atomically with a fresh operationId, and read back both tile IDs and player-start playability.',
+    instructions: () => import('./skills/rmva-terrain-stamping-recipe/SKILL.md?raw').then(module => module.default)
+  }, {
+    id: 'canvas-job-error-triage',
+    name: 'Canvas Job Error Triage',
+    description: 'Triage canvas.run jobs that end in error or blocked without an error field: distinguish waitingApproval/blocked/error, inspect node errors and required input edges, handle generation-vs-recipe updates, and know when to stop retrying.',
+    instructions: () => import('./skills/canvas-job-error-triage/SKILL.md?raw').then(module => module.default)
+  }, {
+    id: 'qa-acceptance-evidence-hygiene',
+    name: 'QA Acceptance Evidence Hygiene',
+    description: 'Write honest QA acceptanceChecks: distinguish fresh disk reads from quoted earlier receipts, disclose PM-approved rework deviations from ac text, establish existence by direct read-back, and use the review.result → board.submit order.',
+    instructions: () => import('./skills/qa-acceptance-evidence-hygiene/SKILL.md?raw').then(module => module.default)
+  }, {
+    id: 'capability-gap-blocker-card',
+    name: 'Capability Gap Blocker Card',
+    description: 'Handle genuine platform capability gaps: confirm via capability.dsearch before dispatch, stop immediately without workarounds when hit mid-task, collect raw schema/read evidence, report via board.reportBlocker, and give manual remediation steps.',
+    instructions: () => import('./skills/capability-gap-blocker-card/SKILL.md?raw').then(module => module.default)
+  }, {
     id: 'role-qa',
     name: 'RMVA QA',
     description: 'Independently verify playability and event simulation, select rmva-native vs rmva-godot, launch read-only with skipSave:true, and run interactive keyPress/click/screenshot verification.',
@@ -167,5 +193,20 @@ export function registerRmvaAgentTools(): void {
     references: {
       'examples/e2e-verification.md': () => import('./skills/role-qa/examples/e2e-verification.md?raw').then(module => module.default)
     }
+  }, {
+    id: 'walk-sheet-node-v2',
+    name: 'RMVA 4-Direction Walk Sheet Node & G0-G9 Gates',
+    description: 'Authoritative RMVA 4-direction 192x256 walk-sheet pipeline (box default sampling, 12-color palette lock, G0-G9 quantitative gates, 32-item lesson ledger L01-L32, and internalized rmva-support.walkSheet.* tools).',
+    instructions: () => import('./skills/walk-sheet-node-v2/SKILL.md?raw').then(module => module.default),
+    references: {
+      'references/lesson-ledger.md': () => import('./skills/walk-sheet-node-v2/references/lesson-ledger.md?raw').then(module => module.default),
+      'references/walk-sheet-node.md': () => import('./skills/walk-sheet-node-v2/references/walk-sheet-node.md?raw').then(module => module.default),
+      'references/ab-report.md': () => import('./skills/walk-sheet-node-v2/references/ab-report.md?raw').then(module => module.default)
+    }
+  }, {
+    id: 'walk-sheet-node',
+    name: 'RMVA Walk Sheet Node (Alias -> walk-sheet-node-v2)',
+    description: 'Backward-compatible alias pointing to walk-sheet-node-v2 for RMVA 4-direction walk-sheet generation and G0-G9 acceptance.',
+    instructions: () => import('./skills/walk-sheet-node/SKILL.md?raw').then(module => module.default)
   }]);
 }

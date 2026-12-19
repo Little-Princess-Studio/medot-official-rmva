@@ -9,13 +9,14 @@ Quick reference for the exact arguments, return shapes, and common validation er
 - **Return shape**: `{ table, rows: [ [id, rowObject], ... ], total, offset, revision }`.
   - Notice `rows` is an array of `[id, object]` tuples (not plain objects). Iterate with `for (const [id, row] of r.rows) { ... }`.
   - Always capture `r.revision` and pass it as `expectedRevision` to `rmva-support.database.edit`.
+- **Persistence & validation baseline**: `rmva-support.database.row.create` and `rmva-support.database.edit` only change editor memory until `core.project.save` is called—always save to commit to `RMProject/Data/*.rvdata2`. `rmva-support.database.validate` may return `ok: false` because of pre-existing stock rows (e.g. a blank `common_events.name`); inspect errors specifically for the modified table/row instead of treating a global `ok: false` blindly as a blocker.
 
 ## 2. `rmva-support.event.pages.read` (`codeModeOnly`) & `rmva-support.events.read`
 
 - **`rmva-support.event.pages.read`**: Requires **both** `mapId` (string or integer ID, e.g. `"1"`) AND `eventId` (e.g. `"EV_CLAUDE"` or numeric string). Omitting `eventId` fails with `"eventId: missing"`.
 - **Discovering event IDs on a map first**: Call `rmva-support.map.authoring.read({ mapId })` — its `events` array lists every event's `eventId`, `x`, `y`, `name`, and `pages` summary.
 - **`rmva-support.eventGraphic.edit`**: Sets visible sprite/tile graphic on an event page (`mapId`, `eventId`, `pageIndex`, `expectedRevision`, `characterName`, `characterIndex`, `direction`, `pattern`).
-  - Rule for `characterName`: safe if `<characterName>.png` exists in `RMProject/Graphics/Characters/` OR in the installed RMVA RTP; otherwise `Spriteset_Map#create_characters` throws a black-screen error at runtime. Single-character sheets prefixed with `$` (e.g. `$claude-4dir-walk`) use `characterIndex: 0`.
+  - Rule for `characterName`: safe only if `<characterName>.png` exists in `RMProject/Graphics/Characters/` OR in the installed RMVA RTP; otherwise `Spriteset_Map#create_characters` crashes with a black screen at runtime. A non-empty `characterName` missing from both (e.g. `"Object"`) is a known black-screen cause. Single-character sheets prefixed with `$` (e.g. `$claude-4dir-walk`) use `characterIndex: 0`.
 - **`rmva-support.eventCondition.edit`**: Edits Switch 1 conditions with exact `expectedRevision`.
 
 ## 3. `rmva-support.event.graph.*` vs `rmva-support.database.commands.*`
@@ -35,7 +36,18 @@ Quick reference for the exact arguments, return shapes, and common validation er
   - `core.scripts.prepare` — unpack `RMProject/Data/Scripts.rvdata2` into `RGSS/GameScripts/` (`godot-rmva`) or `GameScripts/` (pure RMVA) if not yet unpacked.
   - `core.scripts.files.list`, `core.scripts.order.read`, `core.scripts.search`, `core.scripts.files.read`, `core.scripts.files.diff`.
   - `core.scripts.files.edit`, `core.scripts.order.{insert,move,rename,delete}`, `core.scripts.package` (repacks back into `RMProject/Data/Scripts.rvdata2`).
-- **Resolution clamp**: Both `rmva-native` (RGSS300) and `rmva-godot` (`Scripts/Graphics.cs`) clamp `Graphics.resize_screen` to `<= 640x480`.
+- **RGSS3 runs Ruby 1.9.2 (NO `Module#prepend`)**: Vanilla `Game.exe` / RGSS300 does not have `Module#prepend` (`Module.method_defined?(:prepend) == false`). Wrapping `prepend` in `rescue Exception; nil` inside `Custom_Patch.rb` silently swallows `NoMethodError`, so hooks never run while the game boots normally. Always use guarded `alias_method` chaining and never swallow hook errors with `rescue Exception; nil`:
+
+```ruby
+unless Scene_Map.method_defined?(:medot_orig_update)
+  Scene_Map.class_eval do
+    alias_method :medot_orig_update, :update
+    def update; medot_orig_update; medot_custom_update; end
+  end
+end
+```
+
+- **Resolution clamp**: Both `rmva-native` (RGSS300) and `rmva-godot` (`Scripts/Graphics.cs`) silently ignore/clamp `Graphics.resize_screen` above `640x480`; widescreen requires `rmva-godot` + `project.godot`.
 
 ## 6. Project Files (`core.settings.project.files.*`)
 

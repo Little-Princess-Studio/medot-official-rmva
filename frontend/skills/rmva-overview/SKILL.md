@@ -29,10 +29,10 @@ An RMVA project with `backendEngineId: "godot-rmva"` registers **two** runtime t
 
 | Target ID | Runtime | Default Window Title | `Graphics.resize_screen` Behavior | Custom Widescreen (`> 640×480`) |
 | --- | --- | --- | --- | --- |
-| `rmva-native` | Original RPG Maker VX Ace (`RMProject/Game.exe`, RGSS300) | `Medot Game` (or `Title=` in `RMProject/Game.ini`) | **Clamped to `<= 640×480`** (default `544×416`) | Not supported by vanilla RGSS300. |
+| `rmva-native` | Original RPG Maker VX Ace (`RMProject/Game.exe`, RGSS300) | `Medot Game` (or `Title=` in `RMProject/Game.ini`) | **Silently ignores/clamps anything above `640×480`** (default `544×416`) | Not supported by vanilla RGSS300; requires `rmva-godot` + `project.godot`. |
 | `rmva-godot` | Embedded RGSS-Godot (.NET / Godot 4.6) | `RGSS-Godot (DEBUG)` (debug build, note the space before `(DEBUG)`) or `RGSS-Godot` (release build; from `project.godot` `config/name`) | **Also clamped to `<= 640×480`** in `Scripts/Graphics.cs` (`Math.Clamp(width, 1, 640)`, `Math.Clamp(height, 1, 480)`) AND overwrites `root.Size = size` (shrinking the OS window back to `<= 640×480` even if `project.godot` sets `window_*_override`) | Supported **only by editing project-local `project.godot`** `[display]` settings with no script calling `Graphics.resize_screen` (requires user approval via `core.settings.project.targetFiles.edit`). |
 
-**Hard rule**: Never use `Graphics.resize_screen(width, height)` for widescreen (such as `1024×416`)—both `rmva-native` and `rmva-godot` silently clamp it to `<= 640×480` (e.g. `1024×416` becomes `640×416`). To configure widescreen on `rmva-godot`, edit project-local `project.godot`:
+**Hard rule**: Never use `Graphics.resize_screen(width, height)` for widescreen (such as `1024×416`)—both `rmva-native` and `rmva-godot` silently ignore/clamp sizes above `640×480` (e.g. `1024×416` becomes `640×416`). Widescreen is only supported on `rmva-godot` via project-local `project.godot`:
 
 ```ini
 [display]
@@ -80,9 +80,16 @@ PM's catalog is intentionally read-only + coordination (`task.dispatch`, `task.r
   2. The built-in Windows provider (`core.native-window-capture`) declares `wait`, `screenshot`, `keyPress` (with `holdMs`/`repeat`), `click`, and `typeText` via `runtime_send_window_input`. Test one `keyPress` (e.g. `["Enter"]`) + `screenshot` to confirm input takes effect on the current editor build before running longer sequences (if `runtime_send_window_input` reports `Command not found`, the desktop Tauri Rust backend needs a rebuild/restart).
   3. If `keyPress` returns unsupported or fails against a window, stop and report the capability gap—**never write dirty autostart Ruby hooks** (unpacked scripts are not loaded unless `core.scripts.package` runs, and mistimed `Scene_Title#start` hooks cause double scene transitions that are harder to debug than missing input).
 
-## 6. Common Pitfalls to Avoid
+## 6. RGSS3 Ruby 1.9.2 Script Compatibility (No `Module#prepend`)
+
+- Vanilla RGSS3 (`Game.exe`) runs **Ruby 1.9.2**, where `Module#prepend` does **not exist** (`Module.method_defined?(:prepend) == false`).
+- Do **not** wrap `prepend` in `rescue Exception; nil` inside `Custom_Patch.rb`: the swallowed `NoMethodError` lets the game boot normally while every hook silently never runs.
+- Canonical fix: hook RGSS3 classes with **`alias_method` chaining** guarded against double-aliasing by a flag/constant, and **never** swallow hook errors with `rescue Exception; nil` (see `role-programmer` `references/tool-contracts.md`).
+
+## 7. Common Pitfalls to Avoid
 
 1. **Always pass `skipSave: true` for QA `core.runtime.launch`**: QA is read-only; omitting `skipSave: true` fails with `write_permission_required`.
 2. **Never leave `playerStart` on tile ID `0`**: In RMVA, tile `0` carries passability flag `16` (skip); an all-zero cell blocks movement completely.
 3. **Never confuse `data/` with `RMProject/Data/`**: Always check `resolvedPath`.
 4. **Never guess tool IDs or revisions**: Use `capability.search({ query, includeSchema: true })` (supports multi-word keywords and wildcards like `rmva-support.tileset.*`) and read fresh revisions before edits.
+5. **Never use `Module#prepend` in RGSS3 scripts**: Ruby 1.9.2 lacks it; use guarded `alias_method` chaining and never `rescue Exception; nil` around hooks.

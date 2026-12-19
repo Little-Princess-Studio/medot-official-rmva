@@ -67,6 +67,17 @@ Before generating any scene, tileset, or character sprite:
 { "mapId": 1, "layoutPath": "RMProject/Graphics/Tilesets/FloorSheet.tileset.json", "keepClearCells": [{ "x": 8, "y": 6 }] }
 ```
 
+### Canvas Execution Guardrails (A6, A7, A8)
+
+- **A6 — Triage `canvas.run` failures before retrying:**
+  - `status: "blocked"` means a required input port (most commonly `prompt`) has no incoming edge. Connect a text node to the required port and complete any other required edges before running again.
+  - A `"1-2000 characters"` prompt validation error usually means the recipe is invalid or stale—for example, an invalid or unknown recipe field (such as an unsupported `h3FrameIndices` field) or a stale `node.error` left on the node. Fix the recipe or remove the unsupported field, then call `canvas.run` with `retry: true` on the same node.
+  - Do not use `referenceMode: "templateAppearance"` with `pipeline: "qwenTemplate"` for H3 walking; that pairing is invalid. Use `referenceMode: "templateAppearance"` with `pipeline: "h3Walking"` for H3 walking.
+- **A7 — Never poll `waitingApproval` tasks in a loop.** Do not repeatedly call `asset.jobs.wait` or `asset.jobs.inspect` on a paused approval gate. Inspect once with `canvas.inspect`, run the mandatory post-generation self-check, then either confirm a technical intermediate candidate with `canvas.approveCandidate` or stop and report the mandatory human aesthetic gate.
+- **A8 — Re-read `epoch` after `canvas_scope_changed`.** Canvas `epoch` auto-increments periodically (roughly every 30–40 calls). When a call fails with `canvas_scope_changed`, re-read the current `epoch` via `canvas.inspect` or `canvas.set` and retry the same call once; do not switch sets or keep using the stale epoch.
+- **Persistence and run order:** `canvas.applyGraphSpec` auto-persists after about 500 ms. Run `canvas.run` serially per Canvas Set; never spam concurrent `canvas.run` calls against the same Set (the tool refuses with `{ "status": "refused", "reason": "busy" }`).
+- **Landing targets:** `canvas.landOutput` accepts `outputImage` nodes, generation nodes, or transform nodes that have produced image variants. It lands only to registered template landing targets (resolve IDs via `canvas.landingTargets`), never to `.medot/verification`.
+
 ## 3. Scene Layering Workflows (`rmva-scene-outdoor` / `rmva-scene-interior`)
 
 1. Create or switch to a dedicated Canvas Set with `canvas.set` so unrelated graphs are untouched.
@@ -75,9 +86,11 @@ Before generating any scene, tileset, or character sprite:
 
 ## 4. Tileset Landing, Binding & Deterministic Map Painting
 
+- **A2 pitfall:** `tilesetPack` with default settings can emit an all-blocked `tileFlags` sidecar: only `15` (blocked) and `16` (empty), with zero `0` (walkable) entries. `stampLayout` can then succeed silently while the player cannot move.
 - `rmva-scene-interior` / `tilesetPack` downscales 1024×1024 using box filtering (`sampling: "box"`) to preserve crisp 16-bit pixel detail at 512×512 and outputs two compact sheets **with `.tileset.json` sidecars**:
-  - **Floor A5 compact sheet** (256×512, `mode: "tiles"`) → bind to tileset slot **`A5`** via `rmva-support.tileset.bindSheet` with `defaultBlocked: false` so floor tiles are walkable.
+  - **Floor A5 compact sheet** (256×512): use the verified playable `tilesetPack` parameters `mode: "tiles"`, `defaultBlocked: false`, `layout: "grid"`, `256x512` (`sheetWidth: 256`, `sheetHeight: 512`), and `reserveFirstTile: false`. Bind it to tileset slot **`A5`** via `rmva-support.tileset.bindSheet` with `defaultBlocked: false` so floor tiles are walkable.
   - **Walls / furniture / props compact sheet** (512×512, `twoColumn8x16`, cross-layer deduplicated) → bind to tileset slot **`B`** or **`C`** via `rmva-support.tileset.bindSheet` with `defaultBlocked: true`.
+- **Acceptance rule — "Sidecar exists != playable":** Do not rely on `draftApplied` alone. Verify the landed `.tileset.json` sidecar's `tileFlags` actually contains `0` (walkable), and verify `rmva-support.tileset.bindSheet` reports `walkableTileCount > 0`. A sidecar with only `15`/`16` flags or a binding with `walkableTileCount === 0` is a blocking failure even if `stampLayout` reports success.
 - Once outputs are ready, call `canvas.landingTargets` to get exact `targetId` values, set each output node's `label` to the desired destination basename (**`canvas.landOutput` derives the filename from the output node `label` and rejects `path`/`fileName` parameters**), and land both PNG + `.tileset.json` sidecars into `Graphics/Tilesets` with `canvas.landOutput({ nodeId, targetId, commit: true })` (note: manually copied PNGs without `.tileset.json` sidecars cannot drive `stampLayout` or `stampPrefab`), then complete the map-painting loop:
   1. Call `rmva-support.tileset.bindSheet` to bind `A5` (floors) and `B`/`C` (objects) with accurate passability flags.
   2. Optionally call `rmva-support.tileset.labelPrefabs` to assign semantic names to `prefab-1..N` (e.g. `wall_window`, `booth_green`, `dining_table`) for reuse across maps.
@@ -86,7 +99,7 @@ Before generating any scene, tileset, or character sprite:
 ## 5. Character Walking Sprites (Fast vs Slow Route)
 
 - **Default fast route (`rmva-walking-fast`)**: Single image-model generation of a 1024×1024 3×4 four-direction sheet, followed by corner chroma-key (`chromaKey`), box-filtered resize to 96×128 (`frameAdjust`), 12-frame slice (`gridExtract`), per-frame centering and foot-baseline alignment (`frameAlign`), and 4-direction GIF preview (`gifCompose`). Fine-tune minor offsets via `frameAlign` (`offsetX`, `offsetY`, `bottomPadding`).
-- **Fallback slow route (`walking-preset`)**: Template + H3 video frame extraction. Only suggest switching when fast-route outputs repeatedly fail pose/direction consistency, and wait for user confirmation before switching.
+- **Fallback slow route (`walking-preset` / H3 `h3Walking`)**: Template + H3 video frame extraction. Generate `down`, `left`, and `up` individually; `right` is ALWAYS a strict horizontal pixel mirror of accepted `left` via `mirrorFrames(horizontal)`, and `up` must lock the rear-facing view (no face or eyes visible). Columns are ordered `[Step A, Neutral, Step B]` for RMVA's `1-2-3-2` playback. Follow the canonical post-processing chain, quantitative gates, and GIF review deliverable in `examples/h3-walking-pipeline.md` and `artist-self-check-after-generation`. Only suggest switching when fast-route outputs repeatedly fail pose/direction consistency, and wait for user confirmation before switching.
 - `canvas.run` starts a job asynchronously. When it returns `waitingApproval`, **NEVER** poll it with `asset.jobs.wait` (polling a paused approval gate triggers the stall guard and aborts the run). Instead, read `selectedVariantId` / `variants[].id` via `canvas.inspect` and **run the mandatory post-generation self-check** (`skill.read` `owner: "rmva-support"`, `id: "artist-self-check-after-generation"`): inspect the candidate with `core.image.inspect` (and `core.image.composeDiagnostic` for 2–6x zoomed detail crops).
 - **Approval gate split (technical vs aesthetic)**:
   - **Technical intermediate gates** (e.g. `h3Walking` 3-frame strip, scene/tileset draft when pixel self-check passes): call `canvas.approveCandidate({ nodeId, variantId })` to confirm and continue running downstream transforms without blocking the user.
