@@ -149,7 +149,7 @@ export function registerRmvaAgentTools(): void {
   }, {
     id: 'role-artist',
     name: 'RMVA Artist',
-    description: 'Generate style-anchored scene & character assets via RMVA workflows (rmva-scene-interior/outdoor, rmva-walking-fast), land tileset sheets + .tileset.json sidecars, bind slots, and stamp maps.',
+    description: 'Generate style-anchored scene & character assets via RMVA workflows (rmva-scene-interior/outdoor, walking-preset H3 INT8 standard walking pipeline), land tileset sheets + .tileset.json sidecars, bind slots, and stamp maps.',
     instructions: () => import('./skills/role-artist/SKILL.md?raw').then(module => module.default),
     references: {
       'examples/h3-walking-pipeline.md': () => import('./skills/role-artist/examples/h3-walking-pipeline.md?raw').then(module => module.default),
@@ -196,7 +196,7 @@ export function registerRmvaAgentTools(): void {
   }, {
     id: 'walk-sheet-node-v2',
     name: 'RMVA 4-Direction Walk Sheet Node & G0-G9 Gates',
-    description: 'Authoritative RMVA 4-direction 192x256 walk-sheet pipeline (box default sampling, 12-color palette lock, G0-G9 quantitative gates, 32-item lesson ledger L01-L32, and internalized rmva-support.walkSheet.* tools).',
+    description: 'Authoritative RMVA 4-direction 192x256 walk-sheet pipeline (H3 INT8 standard walking-preset, box default sampling, no forced 12-color quantization, G0-G9 quantitative gates, 32-item lesson ledger L01-L32, and internalized rmva-support.walkSheet.* tools).',
     instructions: () => import('./skills/walk-sheet-node-v2/SKILL.md?raw').then(module => module.default),
     references: {
       'references/lesson-ledger.md': () => import('./skills/walk-sheet-node-v2/references/lesson-ledger.md?raw').then(module => module.default),

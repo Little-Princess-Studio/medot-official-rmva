@@ -424,17 +424,6 @@
           "factory": "insertInteriorSceneLayeringWorkflow"
         },
         {
-          "id": "rmva-walking-fast",
-          "requiredModelCapabilities": ["image"],
-          "projectTemplateId": "rmva",
-          "kind": "walking-fast",
-          "insertion": "wrap",
-          "label": "assetCanvas.walkingFast.title",
-          "description": "assetCanvas.walkingFast.description",
-          "icon": "walkingPreset",
-          "factory": "insertFastWalkingWorkflow"
-        },
-        {
           "id": "rmva-walking-canonical",
           "requiredModelCapabilities": [],
           "projectTemplateId": "rmva",

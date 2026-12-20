@@ -17,7 +17,6 @@ import { insertWalkingWorkflow } from './templateCanvasWorkflows';
 import { insertCanonicalWalkingWorkflow, evaluateWalkSheetGates, WALK_SHEET_CANONICAL_DEFAULTS, WALKING_CANONICAL_DOC } from './workflows/rmvaWalkSheetNode';
 import { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
 import { insertInteriorSceneLayeringWorkflow, insertOutdoorSceneLayeringWorkflow } from '@medot/asset-workflows/scene-layering';
-import { insertFastWalkingWorkflow } from '@medot/asset-workflows/fast-walking';
 import { applyRmvaMapOrganization, readRmvaState, registerRmvaProjectWorkflow } from './projectWorkflow';
 import { importMapInfosGraph } from './mapInfos';
 import { rmvaSchemas } from './schemas/schemas';
@@ -55,7 +54,6 @@ export { insertWalkingWorkflow } from './templateCanvasWorkflows';
 export { insertCanonicalWalkingWorkflow, evaluateWalkSheetGates, WALK_SHEET_CANONICAL_DEFAULTS, WALKING_CANONICAL_DOC };
 export { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
 export { insertInteriorSceneLayeringWorkflow, insertOutdoorSceneLayeringWorkflow };
-export { insertFastWalkingWorkflow };
 export { registerRmvaProjectWorkflow };
 
 export const manifest: PluginManifest = {
@@ -113,7 +111,6 @@ export async function registerRmvaSupportPlugin(): Promise<boolean> {
     new Map([
       ['insertWalkingWorkflow', insertWalkingWorkflow],
       ['insertCanonicalWalkingWorkflow', insertCanonicalWalkingWorkflow],
-      ['insertFastWalkingWorkflow', insertFastWalkingWorkflow],
       ['insertTilemapWorkflow', insertTilemapWorkflow],
       ['insertOutdoorSceneLayeringWorkflow', insertOutdoorSceneLayeringWorkflow],
       ['insertInteriorSceneLayeringWorkflow', insertInteriorSceneLayeringWorkflow]

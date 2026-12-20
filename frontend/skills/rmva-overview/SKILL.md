@@ -55,7 +55,7 @@ PM's catalog is intentionally read-only + coordination (`task.dispatch`, `task.r
 - **Planner (`rmva-support.planner`) — Read-only Analysis**:
   - Adds `core.project.analysis.run`, `core.project.analysis.batch` for multi-map event auditing.
 - **Artist (`rmva-support.artist`) — Visual Assets, Tilesets & Map Painting**:
-  - Canvas workflows: `rmva-scene-interior`, `rmva-scene-outdoor`, `rmva-walking-fast`, `walking-preset`, `rmva-tilemap` via `canvas.applyGraphSpec` / `canvas.insertWorkflow` → `canvas.landOutput(commit: true)`.
+  - Canvas workflows: `rmva-scene-interior`, `rmva-scene-outdoor`, `walking-preset` (standard H3 INT8 walking pipeline), `rmva-walking-canonical` (post-processing chain), `rmva-tilemap` via `canvas.applyGraphSpec` / `canvas.insertWorkflow` → `canvas.landOutput(commit: true)`. (The legacy image-model `rmva-walking-fast` workflow is retired.)
   - Tileset binding & painting: `rmva-support.tileset.bindSheet` (`defaultBlocked: false` for floor `A5`, `true` for walls/props `B`/`C`) → `rmva-support.tileset.labelPrefabs` → `rmva-support.tileset.stampLayout` / `rmva-support.tileset.stampPrefab` (requires `.tileset.json` sidecar produced by `tilesetPack`).
 - **Programmer (`rmva-support.programmer`) — Logic, Scripts, Save & Runtime**:
   - Map & regions: `rmva-support.map.authoring.apply`, `rmva-support.map.regions.{apply,fill,rectangle}`.
