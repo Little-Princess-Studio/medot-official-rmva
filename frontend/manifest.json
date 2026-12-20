@@ -435,6 +435,17 @@
           "factory": "insertCanonicalWalkingWorkflow"
         },
         {
+          "id": "rmva-walking-h3-e2e",
+          "requiredModelCapabilities": ["image", "walking-video"],
+          "projectTemplateId": "rmva",
+          "kind": "walking-h3-e2e",
+          "insertion": "wrap",
+          "label": "RMVA One-Click H3 4-Dir Walk Sheet (192x256, INT8)",
+          "description": "End-to-end RMVA walking sprite workflow: Character reference -> Qwen template dressing -> 3x H3 INT8 (down/left/up, prefilled editable prompts + user framePick/h3FrameIndices) -> auto-corner chromaKey (gray-safe) -> per-frame bbox box-sampling normalization (64x64, h=63, y=1, unquantized) + exact right=mirror(left) -> 3x4 192x256 sheet + 4-beat preview GIFs -> $character-4dir-walk.png.",
+          "icon": "walkingPreset",
+          "factory": "insertRmvaH3WalkingE2EWorkflow"
+        },
+        {
           "id": "walking-preset",
           "requiredModelCapabilities": ["image", "walking-video"],
           "projectTemplateId": "rmva",
