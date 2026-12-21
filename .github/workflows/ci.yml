@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat/*]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: rmva-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Manifest, Skills, Ruby & Rust Format Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - name: Setup Rust (rustfmt)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Validate JSON manifests, skills & template contract
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+
+            function readJson(rel) {
+              const raw = fs.readFileSync(rel, "utf8");
+              return JSON.parse(raw);
+            }
+
+            const pkg = readJson("package.json");
+            const tpl = readJson("medot-template.json");
+            const manifest = readJson("frontend/manifest.json");
+            const lock = readJson("runtime/source-lock.json");
+
+            if (tpl.pluginId !== "rmva-support") throw new Error("Unexpected medot-template.json pluginId: " + tpl.pluginId);
+            if (!fs.existsSync(tpl.frontend)) throw new Error("Missing frontend entry: " + tpl.frontend);
+            for (const reader of tpl.offlineReaders || []) {
+              if (!fs.existsSync(reader.readerEntry)) throw new Error("Missing offline reader: " + reader.readerEntry);
+            }
+            if (!manifest.id || manifest.id !== tpl.pluginId) throw new Error("manifest.json id mismatch");
+
+            const roles = manifest.contributes?.agentRoles || [];
+            if (roles.length === 0) throw new Error("Expected at least one agentRole in frontend/manifest.json");
+            const seenRoles = new Set();
+            for (const role of roles) {
+              if (!role.id || seenRoles.has(role.id)) throw new Error("Duplicate or empty role id: " + role.id);
+              seenRoles.add(role.id);
+            }
+
+            const workflows = manifest.contributes?.templateCanvasWorkflows || [];
+            if (!workflows.some((w) => w.id === "rmva-walking-h3-e2e")) {
+              throw new Error("Expected rmva-walking-h3-e2e workflow in frontend/manifest.json");
+            }
+            if (workflows.some((w) => w.id === "rmva-walking-fast")) {
+              throw new Error("Retired rmva-walking-fast workflow must not be registered");
+            }
+
+            // Verify every skill directory has a non-empty SKILL.md
+            const skillsRoot = "frontend/skills";
+            for (const entry of fs.readdirSync(skillsRoot, { withFileTypes: true })) {
+              if (!entry.isDirectory()) continue;
+              const skillFile = path.join(skillsRoot, entry.name, "SKILL.md");
+              if (!fs.existsSync(skillFile)) throw new Error("Missing SKILL.md: " + skillFile);
+              const content = fs.readFileSync(skillFile, "utf8").trim();
+              if (content.length < 40) throw new Error("SKILL.md too short/empty: " + skillFile);
+            }
+
+            if (!lock || typeof lock !== "object") throw new Error("Invalid runtime/source-lock.json");
+            console.log("Manifest/skills/template validation OK:", {
+              package: pkg.name + "@" + pkg.version,
+              roles: roles.length,
+              workflows: workflows.map((w) => w.id)
+            });
+          '
+
+      - name: Check managed runtime script syntax
+        run: node --check runtime/build-managed-runtime.mjs
+
+      - name: Run pure-Ruby RGSS Marshal harness
+        run: ruby -I backend/rmva-ruby backend/rmva-ruby/test_pure_ruby.rb
+
+      - name: Check Rust formatting (backend)
+        run: cargo fmt --manifest-path backend/Cargo.toml --check

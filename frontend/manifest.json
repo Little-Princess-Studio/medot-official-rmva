@@ -331,16 +331,21 @@
               "Do NOT edit Medot Core or RGSS-Godot engine source; keep all changes inside the game project."
             ],
             "assetDeliverySpecs": [
-              "Character walking sheet: `RMProject/Graphics/Characters/$<name>.png` (single-character `$` prefix), `96x128` (3 columns x 4 rows x 32x32 px), transparent background.",
+              "Character walking sheet: `RMProject/Graphics/Characters/$<name>.png` (single-character `$` prefix), transparent background. Prefer the one-click `rmva-walking-h3-e2e` workflow (`192x256`, 3x4 x 64x64 px, INT8, bboxBox normalization, pixel-exact `right = mirror(left)`, unquantized) with serial per-direction `canvas.exportH3FramePool` + single-card batch `canvas.requestUserApproval({ mode: \"framePick\", tasks: [...] })`; classic `96x128` (3x4 x 32x32 px) remains supported when explicitly chosen.",
               "Parallax backdrop: `RMProject/Graphics/Parallaxes/<name>.png`, exact match to target viewport (e.g. `640x416` for native 640x416 or `1024x416` for widescreen `rmva-godot`).",
               "Floor tileset (slot `A5`): `256x512` PNG + `.tileset.json` sidecar under `RMProject/Graphics/Tilesets/`, packed with `tilesetPack` (`mode: \"tiles\"`, `layout: \"grid\"`, `defaultBlocked: false`, `reserveFirstTile: false`) and bound via `rmva-support.tileset.bindSheet(..., defaultBlocked: false)` so `walkableTileCount > 0`.",
               "Object/wall tileset (slots `B`/`C`): `512x512` PNG + `.tileset.json` sidecar (`twoColumn8x16`, `defaultBlocked: true`).",
-              "Landing contract: `canvas.landOutput` derives the output filename from the output node `label` (never pass `path`/`fileName`)."
+              "Landing contract: `canvas.landOutput` accepts explicit basename-only `fileName` (e.g. `$hero-4dir-walk.png`, no directory separators; overrides the output node `label`). Never pass a `path` argument."
             ],
             "verificationSop": [
               "Metadata alone is NOT visual proof. Live visual acceptance requires native-resolution captured frames inspected directly with `core.image.inspect`.",
-              "Standard QA verification chain (strict priority): (1) `verify.runE2E({ runnerId: 'rmva-support.e2e.native-script', args: { steps: [...] } })` for native Game.exe deterministic in-process screenshots + sha256 + state assertions (or `'rmva-support.e2e.headless-script'` for Godot headless logic); (2) `core.image.inspect({ paths: [...] })` on the returned PNG paths; (3) `verify.computerUse.*` ONLY as explicit degraded fallback when deterministic E2E runners are unavailable.",
+              "Standard QA verification chain (strict priority): (1) `verify.runE2E({ runnerId: 'rmva-support.e2e.native-script', args: { steps: [...] } })` for native Game.exe deterministic in-process screenshots + sha256 + state assertions (or `'rmva-support.e2e.headless-script'` for Godot headless logic); (2) `verify.anchorCompare({ anchorId, capturePath })` to generate the side-by-side live-vs-anchor comparison PNG + `*.receipt.json`; (3) `core.image.inspect({ paths: [...] })` on the returned PNG paths; (4) `verify.computerUse.*` ONLY as explicit degraded fallback when deterministic E2E runners are unavailable.",
               "QA delivers verdicts via `review.result` (not `board.submit`)."
+            ],
+            "visualAcceptanceSop": [
+              "Read `.medot/anchor-contract.json` and reuse the pre-seeded `Prototype Anchors` Asset Canvas Set as the mandatory visual source of truth for every scene and character task.",
+              "After landing a scene or character milestone, capture a live in-game frame via `verify.runE2E` and run `verify.anchorCompare({ anchorId, capturePath })` to emit the side-by-side comparison PNG and `*.receipt.json` under `.medot/verification/anchor-compare/`.",
+              "If `hardChecksPassed` is false, loop autonomously with artist/programmer until hard checks pass; then submit the side-by-side comparison PNG in Task Board `outputs` with `requiredBy: \"human\"` so semantic fidelity (lighting, composition, atmosphere, landmarks) is reviewed visually."
             ],
             "decisionQuestions": [
               {
