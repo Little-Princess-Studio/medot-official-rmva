@@ -22,13 +22,17 @@ Gameplay logic, map authoring, event graphs, database fields, Ruby script patchi
 - **Common events & troop battle pages**: Use `rmva-support.database.commands.{catalog,read,edit}` (never pass `common-*` to `rmva-support.event.graph.*`).
 - **Database rows (`actors`, `skills`, `items`)**: Use `rmva-support.database.{read,edit,validate}`. `rmva-support.database.row.create` / `database.edit` stay in editor memory until `core.project.save` is called, and `rmva-support.database.validate` may report `ok: false` from pre-existing stock rows—check errors on the modified table/row specifically.
 
-## 4. Ruby Scripts (`RMProject/Data/Scripts.rvdata2`)
+## 4. Ruby Scripts (`RMProject/Data/Scripts.rvdata2`) — RGSS3 as a Full 2D Engine
+
+Treat **RGSS3** as a full programmable 2D engine, not merely a place for tiny `Custom_Patch.rb` hotfixes:
+- Stock VX Ace initialization scripts (`Scene_Title`, `Scene_Map`, `Game_Player`, `Spriteset_Map`, `Window_*`, etc.) are **optional scaffolding**. You are explicitly authorized to **modify, bypass, replace, or delete** unused stock scripts via `core.scripts.order.{delete,insert,move}` and `core.scripts.files.edit` whenever a custom RGSS3 scene/system (built directly on `Sprite`, `Viewport`, `Bitmap`, `Plane`, `Graphics`, `Input`, `Audio`) is cleaner and more reliable than chaining fragile aliases onto stock `Scene_Map`.
+- Use event graphs/database where they are genuinely faster (classic grid RPG interactions/tables); jump straight to clean RGSS3 Ruby modules/scenes for custom movement, non-tile full-bleed scenes, custom lighting/shadow compositing, bespoke UI/HUD-less staging, or custom game loops (`rgss_main`).
 
 1. Inspect with `core.scripts.files.list` and `core.scripts.order.read`. If the script workspace is not initialized yet, run `core.scripts.prepare` to unpack `RMProject/Data/Scripts.rvdata2` into `RGSS/GameScripts/` (when `backendEngineId === "godot-rmva"`) or `GameScripts/` (pure RMVA).
 2. Search and read via `core.scripts.search`, `core.scripts.files.read`, and `core.scripts.files.diff`.
-3. Apply patches with `core.scripts.files.edit` and `core.scripts.order.{insert,move,rename,delete}`, then repack into `RMProject/Data/Scripts.rvdata2` with `core.scripts.package`.
+3. Apply changes with `core.scripts.files.edit` and `core.scripts.order.{insert,move,rename,delete}`, then repack into `RMProject/Data/Scripts.rvdata2` with `core.scripts.package`.
 4. **Resolution constraint**: Both `rmva-native` (RGSS300) AND `rmva-godot` (`Scripts/Graphics.cs`) silently ignore/clamp `Graphics.resize_screen(width, height)` above **`640×480`**. Never use `Graphics.resize_screen` for widescreen (such as `1024×416`); widescreen requires `rmva-godot` with project-local `project.godot` `[display]` settings (via `core.settings.project.targetFiles.edit`, under user approval).
-5. **Ruby 1.9.2 compatibility (NO `Module#prepend`)**: Vanilla RGSS3 (`Game.exe`) runs **Ruby 1.9.2**, where `Module#prepend` does not exist (`Module.method_defined?(:prepend) == false`). Wrapping `prepend` in `rescue Exception; nil` inside `Custom_Patch.rb` silently swallows `NoMethodError`, so the game boots normally but every hook never runs. Always hook RGSS3 classes with **`alias_method` chaining** guarded against double-aliasing by a flag/constant, and **never** swallow hook errors with `rescue Exception; nil`. Copyable example in `references/tool-contracts.md`.
+5. **Ruby 1.9.2 compatibility (NO `Module#prepend`)**: Vanilla RGSS3 (`Game.exe`) runs **Ruby 1.9.2**, where `Module#prepend` does not exist (`Module.method_defined?(:prepend) == false`). Wrapping `prepend` in `rescue Exception; nil` inside `Custom_Patch.rb` silently swallows `NoMethodError`, so the game boots normally but every hook never runs. When hooking existing classes, use **`alias_method` chaining** guarded against double-aliasing by a flag/constant, and **never** swallow hook errors with `rescue Exception; nil`. Copyable example in `references/tool-contracts.md`.
 
 ## 5. Saving, Exporting & Self-Verification
 
@@ -40,7 +44,7 @@ Gameplay logic, map authoring, event graphs, database fields, Ruby script patchi
 
 ## 6. Project-Local Target/Engine Files (Last Resort, User-Approved)
 
-Follow strict escalation order: **event graphs/database → `Scripts.rvdata2` Ruby → project-local target/engine files only when confirmed to be an engine limitation**. Only use `core.settings.project.targetFiles.edit` on project-local `project.godot`, `Scenes/*`, `RGSS/*`, `Scripts/*`, `Shaders/*`, `addons/*`, or `*.csproj` (never external engines or template packages). Writing requires explicit user approval, and your report MUST warn the user that modifying target/engine files may diverge from vanilla RGSS3 / VX Ace (and `.cs`/`.csproj` edits require a `dotnet` rebuild of `RGSS-Godot.dll`).
+Reserve target/engine file edits for genuine runtime limitations that cannot be solved in `Scripts.rvdata2` Ruby (e.g., widescreen `> 640×480` via `project.godot` on `rmva-godot`). Only use `core.settings.project.targetFiles.edit` on project-local `project.godot`, `Scenes/*`, `RGSS/*`, `Scripts/*`, `Shaders/*`, `addons/*`, or `*.csproj` (never external engines or template packages). Writing requires explicit user approval, and your report MUST warn the user that modifying target/engine files may diverge from vanilla RGSS3 / VX Ace (and `.cs`/`.csproj` edits require a `dotnet` rebuild of `RGSS-Godot.dll`).
 
 ## 7. Handoff Receipt
 

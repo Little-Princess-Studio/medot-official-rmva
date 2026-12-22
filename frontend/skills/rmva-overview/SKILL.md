@@ -2,7 +2,18 @@
 
 Read this overview first whenever working on an open RPG Maker VX Ace (`templateId: "rmva"`) project. It covers the exact physical layout, dual runtime targets, resolution limits, persistence rules, role-scoped capability map, and live verification loop.
 
-## 1. Physical Project Layout (Do Not Confuse `data/` with `RMProject/Data/`)
+## 1. Engine Ceiling: RGSS3 Is the Engine, Stock VX Ace Scripts Are Optional Scaffolding
+
+Do **not** equate the capability ceiling of `templateId: "rmva"` with RPG Maker VX Ace's default tile-based RPG template.
+
+- **True Runtime Ceiling (RGSS3 Primitives)**: The actual engine is **RGSS3** (`Sprite`, `Viewport`, `Bitmap`, `Plane`, `Tilemap`, `Window`, `Table`, `Tone`, `Color`, `Rect`, `Graphics`, `Input`, `Audio`, `Win32API`, plus Ruby 1.9.2 on `rmva-native` or mruby + Godot 4.6 on `rmva-godot`). With these primitives you can build free-pixel movement, custom cameras, layered parallax/hand-painted scenes, custom lighting/shadow compositing, bespoke non-window UI, action/real-time combat, cutscene-driven demos, or side-scrollers—none of which require stock tile grids or stock event commands.
+- **Stock Scripts Are Editable & Removable**: The default `Scripts.rvdata2` sections (`Scene_Title`, `Scene_Map`, `Scene_Menu`, `Scene_Battle`, `Game_Map`, `Game_Player`, `Spriteset_Map`, `Window_*`, etc.) are **optional starter scaffolding**, not immutable engine law. Any stock script may be rewritten, bypassed, or deleted via `core.scripts.order.{delete,insert}` and `core.scripts.files.edit` whenever the game prototype calls for a cleaner custom architecture.
+- **Choosing Between Stock RMVA and Custom RGSS3**:
+  - Use stock maps, 32×32 tilesets, database tables, and event graphs when they accelerate classic grid-RPG exploration, triggers, or dialogue.
+  - Switch directly to custom RGSS3 scenes/systems (full-canvas `Sprite`/`Viewport`/`Plane` rendering, pixel-space physics/collision, custom input/state machines, or a custom `rgss_main` loop) whenever fighting stock `Game_Player` / `Scene_Map` / `Window_Message` creates fragile workarounds.
+- **Only Real Hard Limits**: Ruby 1.9.2 syntax on `rmva-native` (no `Module#prepend`), `Graphics.resize_screen` clamped to `<= 640×480` (widescreen requires `rmva-godot` + `project.godot`), and no built-in 3D/GPU shader API inside vanilla RGSS300.
+
+## 2. Physical Project Layout (Do Not Confuse `data/` with `RMProject/Data/`)
 
 An RMVA project hosted in Medot has **two distinct layers** on disk:
 
