@@ -169,25 +169,37 @@ pub fn create_rmva_seed() -> Result<serde_json::Value, String> {
     let result = unsafe { mrb_load_string(state.as_ptr(), script.as_ptr()) };
     let payload = unsafe { mruby_value_to_string(state.as_ptr(), result) }?;
     let mut seed = parse_mruby_payload(&payload, &output.0)?;
-    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
-    encoder
-        .write_all(include_bytes!("../rmva-ruby/bootstrap.rb"))
-        .map_err(|error| format!("failed to compress starter script: {error}"))?;
-    let compressed = encoder
-        .finish()
-        .map_err(|error| format!("failed to finish starter script compression: {error}"))?;
-    let mut hex = String::with_capacity(compressed.len() * 2);
-    for byte in compressed {
-        let _ = write!(hex, "{byte:02x}");
-    }
+    let compress_script = |bytes: &[u8]| -> Result<String, String> {
+        let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        encoder
+            .write_all(bytes)
+            .map_err(|error| format!("failed to compress starter script: {error}"))?;
+        let compressed = encoder
+            .finish()
+            .map_err(|error| format!("failed to finish starter script compression: {error}"))?;
+        let mut hex = String::with_capacity(compressed.len() * 2);
+        for byte in compressed {
+            let _ = write!(hex, "{byte:02x}");
+        }
+        Ok(hex)
+    };
+    let tuning_hex = compress_script(include_bytes!("../rgss-tuning-ipc/MedotTuningIpc.rb"))?;
+    let bootstrap_hex = compress_script(include_bytes!("../rmva-ruby/bootstrap.rb"))?;
     seed["Scripts.rvdata2"] = serde_json::json!({
         "__id": 1,
         "__class": "Array",
-        "items": [{
-            "__id": 2,
-            "__class": "Array",
-            "items": [0, "Medot bootstrap", {"__bytes": hex}]
-        }]
+        "items": [
+            {
+                "__id": 2,
+                "__class": "Array",
+                "items": [0, "Medot_Tuning_IPC", {"__bytes": tuning_hex}]
+            },
+            {
+                "__id": 3,
+                "__class": "Array",
+                "items": [1, "Medot bootstrap", {"__bytes": bootstrap_hex}]
+            }
+        ]
     });
     Ok(seed)
 }
