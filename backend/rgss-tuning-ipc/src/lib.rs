@@ -5,6 +5,118 @@ use std::net::TcpStream;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
+#[cfg(windows)]
+mod focus_keepalive {
+    use std::sync::atomic::{AtomicIsize, Ordering};
+
+    const GWLP_WNDPROC: i32 = -4;
+    const WM_ACTIVATE: u32 = 0x0006;
+    const WM_KILLFOCUS: u32 = 0x0008;
+    const WM_ACTIVATEAPP: u32 = 0x001C;
+    const WM_NCDESTROY: u32 = 0x0082;
+
+    static HOOKED_HWND: AtomicIsize = AtomicIsize::new(0);
+    static ORIG_WNDPROC: AtomicIsize = AtomicIsize::new(0);
+
+    type EnumWindowsProc = unsafe extern "system" fn(isize, isize) -> i32;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentProcessId() -> u32;
+    }
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn EnumWindows(lp_enum_func: EnumWindowsProc, lparam: isize) -> i32;
+        fn GetWindowThreadProcessId(hwnd: isize, lpdw_process_id: *mut u32) -> u32;
+        fn IsWindowVisible(hwnd: isize) -> i32;
+        fn SetWindowLongW(hwnd: isize, n_index: i32, dw_new_long: isize) -> isize;
+        fn CallWindowProcW(
+            lp_prev_wnd_func: isize,
+            hwnd: isize,
+            msg: u32,
+            wparam: usize,
+            lparam: isize,
+        ) -> isize;
+    }
+
+    unsafe extern "system" fn find_own_window_cb(hwnd: isize, lparam: isize) -> i32 {
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid == GetCurrentProcessId() && IsWindowVisible(hwnd) != 0 {
+            *(lparam as *mut isize) = hwnd;
+            return 0;
+        }
+        1
+    }
+
+    unsafe extern "system" fn keepalive_wndproc(
+        hwnd: isize,
+        msg: u32,
+        wparam: usize,
+        lparam: isize,
+    ) -> isize {
+        if msg == WM_ACTIVATE && (wparam & 0xFFFF) == 0 {
+            return 0;
+        }
+        if msg == WM_ACTIVATEAPP && wparam == 0 {
+            return 0;
+        }
+        if msg == WM_KILLFOCUS {
+            return 0;
+        }
+        let orig = ORIG_WNDPROC.load(Ordering::Acquire);
+        if msg == WM_NCDESTROY && orig != 0 {
+            SetWindowLongW(hwnd, GWLP_WNDPROC, orig);
+            HOOKED_HWND.store(0, Ordering::Release);
+            ORIG_WNDPROC.store(0, Ordering::Release);
+        }
+        if orig != 0 {
+            CallWindowProcW(orig, hwnd, msg, wparam, lparam)
+        } else {
+            0
+        }
+    }
+
+    pub fn install() {
+        if HOOKED_HWND.load(Ordering::Acquire) != 0 {
+            return;
+        }
+        let mut found: isize = 0;
+        unsafe {
+            EnumWindows(find_own_window_cb, (&mut found as *mut isize) as isize);
+            if found == 0 {
+                return;
+            }
+            let prev = SetWindowLongW(
+                found,
+                GWLP_WNDPROC,
+                keepalive_wndproc as *const () as usize as isize,
+            );
+            if prev != 0 {
+                ORIG_WNDPROC.store(prev, Ordering::Release);
+                HOOKED_HWND.store(found, Ordering::Release);
+            }
+        }
+    }
+
+    pub fn uninstall() {
+        let hwnd = HOOKED_HWND.swap(0, Ordering::AcqRel);
+        let orig = ORIG_WNDPROC.swap(0, Ordering::AcqRel);
+        if hwnd != 0 && orig != 0 {
+            unsafe {
+                SetWindowLongW(hwnd, GWLP_WNDPROC, orig);
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod focus_keepalive {
+    pub fn install() {}
+    pub fn uninstall() {}
+}
+
 struct ClientState {
     stream: TcpStream,
     read_buf: Vec<u8>,
@@ -137,6 +249,8 @@ pub unsafe extern "system" fn medot_tuning_connect(url: *const c_char) -> c_int 
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     *guard = Some(state);
+    drop(guard);
+    focus_keepalive::install();
     0
 }
 
@@ -218,6 +332,7 @@ pub unsafe extern "system" fn medot_tuning_poll(out_buf: *mut u8, cap: c_int) ->
 
 #[no_mangle]
 pub extern "system" fn medot_tuning_close() -> c_int {
+    focus_keepalive::uninstall();
     let mut guard = CLIENT
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

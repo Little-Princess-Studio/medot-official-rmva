@@ -13,12 +13,19 @@ namespace Medot.LiveTuning
     {
         private readonly Dictionary<string, Action<JsonElement>> _handlers = new();
         private readonly ConcurrentQueue<(string Key, JsonElement Value)> _pending = new();
+        private readonly ConcurrentQueue<bool> _pendingAlwaysOnTop = new();
         private readonly CancellationTokenSource _cts = new();
+        private Action<bool>? _alwaysOnTopHandler;
         private Task? _loopTask;
 
         public void Register(string key, Action<JsonElement> handler)
         {
             _handlers[key] = handler;
+        }
+
+        public void SetAlwaysOnTopHandler(Action<bool> handler)
+        {
+            _alwaysOnTopHandler = handler;
         }
 
         public void Start(string targetName = "rmva-godot")
@@ -37,6 +44,10 @@ namespace Medot.LiveTuning
                 {
                     handler(item.Value);
                 }
+            }
+            while (_pendingAlwaysOnTop.TryDequeue(out var alwaysOnTop))
+            {
+                _alwaysOnTopHandler?.Invoke(alwaysOnTop);
             }
         }
 
@@ -64,14 +75,24 @@ namespace Medot.LiveTuning
                     if (result.MessageType != WebSocketMessageType.Text) continue;
                     using var doc = JsonDocument.Parse(buffer.AsMemory(0, result.Count));
                     var root = doc.RootElement;
-                    if (root.TryGetProperty("type", out var tProp) && tProp.GetString() == "set"
-                        && root.TryGetProperty("key", out var kProp)
-                        && root.TryGetProperty("value", out var vProp))
+                    if (root.TryGetProperty("type", out var tProp))
                     {
-                        var key = kProp.GetString();
-                        if (!string.IsNullOrEmpty(key))
+                        var msgType = tProp.GetString();
+                        if (msgType == "set"
+                            && root.TryGetProperty("key", out var kProp)
+                            && root.TryGetProperty("value", out var vProp))
                         {
-                            _pending.Enqueue((key, vProp.Clone()));
+                            var key = kProp.GetString();
+                            if (!string.IsNullOrEmpty(key))
+                            {
+                                _pending.Enqueue((key, vProp.Clone()));
+                            }
+                        }
+                        else if (msgType == "window"
+                            && root.TryGetProperty("alwaysOnTop", out var topProp)
+                            && (topProp.ValueKind == JsonValueKind.True || topProp.ValueKind == JsonValueKind.False))
+                        {
+                            _pendingAlwaysOnTop.Enqueue(topProp.GetBoolean());
                         }
                     }
                 }
