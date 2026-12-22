@@ -70,3 +70,11 @@ return { mapRev: mapInfo.revision, actorCount: actors.total, scriptCount: (scrip
 ```
 
 To persist verified changes (only when the task authorizes saving), call `core.project.save({})` directly after validation.
+
+## 9. Live Tuning IPC Integration (`MEDOT_TUNING_IPC_URL`)
+
+When PM dispatches a subjective parameter for hands-on user tuning via Medot's **Live Tuning Panel**:
+- Never build an in-game debug HUD or keybind menu.
+- Read `MEDOT_TUNING_IPC_URL` and `MEDOT_TUNING_IPC_TOKEN` injected by Medot on launch and send `{ "type": "hello", "token": "...", "targetName": "...", "supportedKeys": [...] }`.
+- **`rmva-godot` target**: Reuse `backend/rgss-tuning-ipc/MedotTuningIpcClient.cs` (Godot 4 .NET `ClientWebSocket`), call `DrainOnMainThread()` inside `_Process`, and load committed defaults from `.medot/tuning.json` at startup.
+- **Vanilla `rmva-native` (`Game.exe` / RGSS300)**: Reuse `backend/rgss-tuning-ipc/MedotTuningIpc.rb` paired with the 32-bit (`i686-pc-windows-msvc`) native `medot_tuning_ws.dll` (built from `backend/rgss-tuning-ipc`) via RGSS `Win32API` (`medot_tuning_connect / send / poll / close`), strictly for development runs (omit the DLL from release exports).
