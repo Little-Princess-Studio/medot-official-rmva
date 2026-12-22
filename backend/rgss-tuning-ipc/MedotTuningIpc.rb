@@ -59,7 +59,7 @@ module MedotTuningIpc
       len = @fn_poll.call(@poll_buf, @poll_buf.bytesize)
       break if len <= 0
 
-      msg = @poll_buf.byteslice(0, len)
+      msg = @poll_buf[0, len]
       dispatch_json(msg)
     end
   end
