@@ -38,11 +38,12 @@ module MedotTuningIpc
     @fn_poll    = Win32API.new(DLL_NAME, 'medot_tuning_poll', 'PI', 'I')
     @fn_close   = Win32API.new(DLL_NAME, 'medot_tuning_close', 'V', 'I')
 
-    return false unless @fn_connect.call(url) == 0
+    url_buf = url.to_s.dup
+    return false unless @fn_connect.call(url_buf) == 0
 
     @connected = true
     keys_json = @handlers.keys.map { |k| "\"#{k}\"" }.join(',')
-    hello = "{\"type\":\"hello\",\"token\":\"#{token}\",\"targetName\":\"#{target_name}\",\"supportedKeys\":[#{keys_json}]}"
+    hello = "{\"type\":\"hello\",\"token\":\"#{token}\",\"targetName\":\"#{target_name}\",\"supportedKeys\":[#{keys_json}]}".dup
     @fn_send.call(hello)
     true
   rescue Exception
