@@ -1,7 +1,9 @@
 module MedotTuningIpc
   DLL_NAME = 'medot_tuning_ws.dll'
+  RETRY_INTERVAL = 2.0
   @started = false
   @connected = false
+  @next_retry_at = 0.0
   @handlers = {}
   @poll_buf = "\0" * 16384
 
@@ -25,13 +27,23 @@ module MedotTuningIpc
     default
   end
 
+  def self.close_ffi
+    return unless @fn_close
+    @fn_close.call
+  rescue Exception
+    nil
+  end
+
   def self.start(target_name = 'rmva-native')
     return @connected if @started
-    @started = true
+    @started = false
+    @connected = false
     url = ENV['MEDOT_TUNING_IPC_URL']
     token = ENV['MEDOT_TUNING_IPC_TOKEN'] || ''
-    return false if url.nil? || url.empty?
-    return false unless File.exist?(DLL_NAME)
+    if url.nil? || url.empty? || !File.exist?(DLL_NAME)
+      @next_retry_at = Time.now.to_f + RETRY_INTERVAL
+      return false
+    end
 
     @fn_connect = Win32API.new(DLL_NAME, 'medot_tuning_connect', 'P', 'I')
     @fn_send    = Win32API.new(DLL_NAME, 'medot_tuning_send', 'P', 'I')
@@ -39,25 +51,48 @@ module MedotTuningIpc
     @fn_close   = Win32API.new(DLL_NAME, 'medot_tuning_close', 'V', 'I')
 
     url_buf = url.to_s.dup
-    return false unless @fn_connect.call(url_buf) == 0
+    unless @fn_connect.call(url_buf) == 0
+      @next_retry_at = Time.now.to_f + RETRY_INTERVAL
+      return false
+    end
 
-    @connected = true
     keys_json = @handlers.keys.map { |k| "\"#{k}\"" }.join(',')
     hello = "{\"type\":\"hello\",\"token\":\"#{token}\",\"targetName\":\"#{target_name}\",\"supportedKeys\":[#{keys_json}]}".dup
-    @fn_send.call(hello)
+    unless @fn_send.call(hello) == 0
+      close_ffi
+      @next_retry_at = Time.now.to_f + RETRY_INTERVAL
+      return false
+    end
+
+    @connected = true
+    @started = true
     true
   rescue Exception
+    close_ffi
     @connected = false
+    @started = false
+    @next_retry_at = Time.now.to_f + RETRY_INTERVAL
     false
   end
 
   def self.poll
-    start unless @started
+    unless @started
+      return if Time.now.to_f < @next_retry_at
+      start
+    end
     return unless @connected && @fn_poll
 
     loop do
       len = @fn_poll.call(@poll_buf, @poll_buf.bytesize)
-      break if len <= 0
+      if len < 0
+        # -2: not connected, -3: peer closed, -4: read/protocol error, -99: FFI panic
+        close_ffi
+        @connected = false
+        @started = false
+        @next_retry_at = Time.now.to_f + RETRY_INTERVAL
+        break
+      end
+      break if len == 0
 
       msg = @poll_buf[0, len]
       dispatch_json(msg)
@@ -90,8 +125,10 @@ module MedotTuningIpc
   end
 
   def self.stop
-    @fn_close.call if @connected && @fn_close
+    close_ffi
     @connected = false
+    @started = false
+    @next_retry_at = 0.0
   end
 end
 

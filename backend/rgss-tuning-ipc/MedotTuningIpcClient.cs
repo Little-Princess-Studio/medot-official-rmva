@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -11,6 +12,9 @@ namespace Medot.LiveTuning
 {
     public sealed class MedotTuningIpcClient : IDisposable
     {
+        private const int MaxMessageBytes = 1024 * 1024;
+
+        private readonly object _handlersLock = new();
         private readonly Dictionary<string, Action<JsonElement>> _handlers = new();
         private readonly ConcurrentQueue<(string Key, JsonElement Value)> _pending = new();
         private readonly ConcurrentQueue<bool> _pendingAlwaysOnTop = new();
@@ -20,12 +24,18 @@ namespace Medot.LiveTuning
 
         public void Register(string key, Action<JsonElement> handler)
         {
-            _handlers[key] = handler;
+            lock (_handlersLock)
+            {
+                _handlers[key] = handler;
+            }
         }
 
         public void SetAlwaysOnTopHandler(Action<bool> handler)
         {
-            _alwaysOnTopHandler = handler;
+            lock (_handlersLock)
+            {
+                _alwaysOnTopHandler = handler;
+            }
         }
 
         public void Start(string targetName = "rmva-godot")
@@ -40,14 +50,21 @@ namespace Medot.LiveTuning
         {
             while (_pending.TryDequeue(out var item))
             {
-                if (_handlers.TryGetValue(item.Key, out var handler))
+                Action<JsonElement>? handler;
+                lock (_handlersLock)
                 {
-                    handler(item.Value);
+                    _handlers.TryGetValue(item.Key, out handler);
                 }
+                handler?.Invoke(item.Value);
+            }
+            Action<bool>? alwaysOnTopHandler;
+            lock (_handlersLock)
+            {
+                alwaysOnTopHandler = _alwaysOnTopHandler;
             }
             while (_pendingAlwaysOnTop.TryDequeue(out var alwaysOnTop))
             {
-                _alwaysOnTopHandler?.Invoke(alwaysOnTop);
+                alwaysOnTopHandler?.Invoke(alwaysOnTop);
             }
         }
 
@@ -57,23 +74,64 @@ namespace Medot.LiveTuning
             try
             {
                 await ws.ConnectAsync(new Uri(url), ct);
+                string[] supportedKeys;
+                lock (_handlersLock)
+                {
+                    supportedKeys = new string[_handlers.Count];
+                    _handlers.Keys.CopyTo(supportedKeys, 0);
+                }
                 var hello = JsonSerializer.Serialize(new
                 {
                     type = "hello",
                     token,
                     targetName,
-                    supportedKeys = _handlers.Keys
+                    supportedKeys
                 });
                 var helloBytes = Encoding.UTF8.GetBytes(hello);
                 await ws.SendAsync(helloBytes, WebSocketMessageType.Text, true, ct);
 
                 var buffer = new byte[16384];
+                using var messageBuffer = new MemoryStream();
                 while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
                 {
-                    var result = await ws.ReceiveAsync(buffer, ct);
-                    if (result.MessageType == WebSocketMessageType.Close) break;
-                    if (result.MessageType != WebSocketMessageType.Text) continue;
-                    using var doc = JsonDocument.Parse(buffer.AsMemory(0, result.Count));
+                    messageBuffer.SetLength(0);
+                    var oversized = false;
+                    while (true)
+                    {
+                        var result = await ws.ReceiveAsync(buffer.AsMemory(), ct);
+                        if (result.MessageType == WebSocketMessageType.Close)
+                        {
+                            await CloseGracefullyAsync(ws, ct);
+                            return;
+                        }
+                        if (result.MessageType != WebSocketMessageType.Text)
+                        {
+                            if (result.EndOfMessage) break;
+                            continue;
+                        }
+                        if (!oversized)
+                        {
+                            if (messageBuffer.Length + result.Count > MaxMessageBytes)
+                            {
+                                oversized = true;
+                                messageBuffer.SetLength(0);
+                            }
+                            else
+                            {
+                                messageBuffer.Write(buffer, 0, result.Count);
+                            }
+                        }
+                        if (result.EndOfMessage)
+                        {
+                            break;
+                        }
+                    }
+                    if (oversized || messageBuffer.Length == 0)
+                    {
+                        continue;
+                    }
+                    using var doc = JsonDocument.Parse(
+                        messageBuffer.GetBuffer().AsMemory(0, (int)messageBuffer.Length));
                     var root = doc.RootElement;
                     if (root.TryGetProperty("type", out var tProp))
                     {
@@ -99,6 +157,21 @@ namespace Medot.LiveTuning
             }
             catch
             {
+            }
+        }
+
+        private static async Task CloseGracefullyAsync(ClientWebSocket ws, CancellationToken ct)
+        {
+            try
+            {
+                if (ws.State == WebSocketState.CloseReceived)
+                {
+                    await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, string.Empty, ct);
+                }
+            }
+            catch
+            {
+                // The peer may already have torn down the connection; nothing left to close.
             }
         }
 

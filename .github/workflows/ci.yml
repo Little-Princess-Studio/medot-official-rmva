@@ -99,3 +99,6 @@ jobs:
 
       - name: Check Rust formatting (backend)
         run: cargo fmt --manifest-path backend/Cargo.toml --check
+
+      - name: Check Rust formatting (rgss-tuning-ipc)
+        run: cargo fmt --manifest-path backend/rgss-tuning-ipc/Cargo.toml --check

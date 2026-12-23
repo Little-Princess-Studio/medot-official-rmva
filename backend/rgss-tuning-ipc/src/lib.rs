@@ -1,9 +1,16 @@
 use std::collections::VecDeque;
-use std::ffi::{CStr, c_char, c_int};
+use std::ffi::{c_char, c_int, CStr};
 use std::io::{ErrorKind, Read, Write};
 use std::net::TcpStream;
-use std::sync::{LazyLock, Mutex};
-use std::time::Duration;
+use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+const MAX_FRAME_PAYLOAD_BYTES: usize = 1024 * 1024;
+const MAX_WS_HEADER_BYTES: usize = 14;
+const MAX_READ_BUF_BYTES: usize = MAX_FRAME_PAYLOAD_BYTES + MAX_WS_HEADER_BYTES;
+const SEND_DEADLINE: Duration = Duration::from_millis(200);
+const SEND_RETRY_BACKOFF: Duration = Duration::from_millis(1);
+const FFI_PANIC_CODE: c_int = -99;
 
 #[cfg(windows)]
 mod focus_keepalive {
@@ -125,6 +132,25 @@ struct ClientState {
 
 static CLIENT: LazyLock<Mutex<Option<ClientState>>> = LazyLock::new(|| Mutex::new(None));
 
+fn lock_client() -> MutexGuard<'static, Option<ClientState>> {
+    match CLIENT.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => {
+            let mut guard = poisoned.into_inner();
+            *guard = None;
+            focus_keepalive::uninstall();
+            guard
+        }
+    }
+}
+
+fn ffi_guard(operation: impl FnOnce() -> c_int) -> c_int {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(operation)) {
+        Ok(code) => code,
+        Err(_) => FFI_PANIC_CODE,
+    }
+}
+
 fn parse_loopback_ws_url(url: &str) -> Option<(String, String)> {
     let rest = url.strip_prefix("ws://")?;
     let (host_port, path) = match rest.find('/') {
@@ -158,9 +184,15 @@ fn encode_client_text_frame(payload: &[u8]) -> Vec<u8> {
     frame
 }
 
-fn decode_next_frame(buf: &mut Vec<u8>) -> Option<(u8, Vec<u8>)> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FrameError {
+    PayloadTooLarge(u64),
+    LengthOverflow,
+}
+
+fn decode_next_frame(buf: &mut Vec<u8>) -> Result<Option<(u8, Vec<u8>)>, FrameError> {
     if buf.len() < 2 {
-        return None;
+        return Ok(None);
     }
     let opcode = buf[0] & 0x0f;
     let masked = (buf[1] & 0x80) != 0;
@@ -168,37 +200,98 @@ fn decode_next_frame(buf: &mut Vec<u8>) -> Option<(u8, Vec<u8>)> {
     let mut len = (buf[1] & 0x7f) as usize;
     if len == 126 {
         if buf.len() < 4 {
-            return None;
+            return Ok(None);
         }
         len = u16::from_be_bytes([buf[2], buf[3]]) as usize;
         offset = 4;
     } else if len == 127 {
         if buf.len() < 10 {
-            return None;
+            return Ok(None);
         }
         let mut arr = [0u8; 8];
         arr.copy_from_slice(&buf[2..10]);
-        len = u64::from_be_bytes(arr) as usize;
+        let raw_len = u64::from_be_bytes(arr);
+        let Ok(fixed_len) = usize::try_from(raw_len) else {
+            return Err(FrameError::PayloadTooLarge(raw_len));
+        };
+        if fixed_len > MAX_FRAME_PAYLOAD_BYTES {
+            return Err(FrameError::PayloadTooLarge(raw_len));
+        }
+        len = fixed_len;
         offset = 10;
     }
-    let mask_len = if masked { 4 } else { 0 };
-    if buf.len() < offset + mask_len + len {
-        return None;
+    if len > MAX_FRAME_PAYLOAD_BYTES {
+        return Err(FrameError::PayloadTooLarge(len as u64));
     }
-    let mut payload = buf[offset + mask_len..offset + mask_len + len].to_vec();
+    let mask_len = if masked { 4 } else { 0 };
+    let header_len = offset
+        .checked_add(mask_len)
+        .ok_or(FrameError::LengthOverflow)?;
+    let total_len = header_len
+        .checked_add(len)
+        .ok_or(FrameError::LengthOverflow)?;
+    if buf.len() < total_len {
+        return Ok(None);
+    }
+    let mut payload = buf[header_len..total_len].to_vec();
     if masked {
-        let mask = [buf[offset], buf[offset + 1], buf[offset + 2], buf[offset + 3]];
+        let mask = [
+            buf[offset],
+            buf[offset + 1],
+            buf[offset + 2],
+            buf[offset + 3],
+        ];
         for (i, b) in payload.iter_mut().enumerate() {
             *b ^= mask[i & 3];
         }
     }
-    buf.drain(..offset + mask_len + len);
-    Some((opcode, payload))
+    buf.drain(..total_len);
+    Ok(Some((opcode, payload)))
+}
+
+fn write_all_nonblocking(stream: &mut TcpStream, mut data: &[u8]) -> std::io::Result<()> {
+    let deadline = Instant::now() + SEND_DEADLINE;
+    while !data.is_empty() {
+        match stream.write(data) {
+            Ok(0) => {
+                return Err(std::io::Error::new(
+                    ErrorKind::WriteZero,
+                    "failed to write WebSocket frame",
+                ));
+            }
+            Ok(written) => data = &data[written..],
+            Err(err) if err.kind() == ErrorKind::Interrupted => {}
+            Err(err) if err.kind() == ErrorKind::WouldBlock => {
+                if Instant::now() >= deadline {
+                    return Err(err);
+                }
+                std::thread::sleep(SEND_RETRY_BACKOFF);
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    Ok(())
+}
+
+fn drain_frames(state: &mut ClientState) -> Result<(), c_int> {
+    loop {
+        match decode_next_frame(&mut state.read_buf) {
+            Ok(Some((0x1, payload))) => {
+                if let Ok(text) = String::from_utf8(payload) {
+                    state.inbox.push_back(text);
+                }
+            }
+            Ok(Some((0x8, _))) => return Err(-3),
+            Ok(Some(_)) => {}
+            Ok(None) => return Ok(()),
+            Err(_) => return Err(-4),
+        }
+    }
 }
 
 fn connect_ws(url: &str) -> Result<ClientState, String> {
-    let (host_port, path) =
-        parse_loopback_ws_url(url).ok_or_else(|| "only loopback ws://127.0.0.1:<port> URLs are permitted".to_string())?;
+    let (host_port, path) = parse_loopback_ws_url(url)
+        .ok_or_else(|| "only loopback ws://127.0.0.1:<port> URLs are permitted".to_string())?;
     let mut stream = TcpStream::connect(&host_port).map_err(|e| e.to_string())?;
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
@@ -210,7 +303,9 @@ fn connect_ws(url: &str) -> Result<ClientState, String> {
     let req = format!(
         "GET {path} HTTP/1.1\r\nHost: {host_port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
     );
-    stream.write_all(req.as_bytes()).map_err(|e| e.to_string())?;
+    stream
+        .write_all(req.as_bytes())
+        .map_err(|e| e.to_string())?;
     stream.flush().map_err(|e| e.to_string())?;
 
     let mut header_buf = Vec::with_capacity(512);
@@ -236,108 +331,118 @@ fn connect_ws(url: &str) -> Result<ClientState, String> {
 /// `url` must be either null or a valid NUL-terminated UTF-8 C string.
 #[no_mangle]
 pub unsafe extern "system" fn medot_tuning_connect(url: *const c_char) -> c_int {
-    if url.is_null() {
-        return -1;
-    }
-    let Ok(url_str) = CStr::from_ptr(url).to_str() else {
-        return -2;
-    };
-    let Ok(state) = connect_ws(url_str) else {
-        return -3;
-    };
-    let mut guard = CLIENT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    *guard = Some(state);
-    drop(guard);
-    focus_keepalive::install();
-    0
+    ffi_guard(|| {
+        if url.is_null() {
+            return -1;
+        }
+        let Ok(url_str) = CStr::from_ptr(url).to_str() else {
+            return -2;
+        };
+        let Ok(state) = connect_ws(url_str) else {
+            return -3;
+        };
+        *lock_client() = Some(state);
+        focus_keepalive::install();
+        0
+    })
 }
 
 /// # Safety
 /// `json_utf8` must be either null or a valid NUL-terminated UTF-8 C string.
 #[no_mangle]
 pub unsafe extern "system" fn medot_tuning_send(json_utf8: *const c_char) -> c_int {
-    if json_utf8.is_null() {
-        return -1;
-    }
-    let Ok(text) = CStr::from_ptr(json_utf8).to_str() else {
-        return -2;
-    };
-    let mut guard = CLIENT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(state) = guard.as_mut() else {
-        return -3;
-    };
-    let frame = encode_client_text_frame(text.as_bytes());
-    if state.stream.write_all(&frame).is_err() {
-        *guard = None;
-        return -4;
-    }
-    0
+    ffi_guard(|| {
+        if json_utf8.is_null() {
+            return -1;
+        }
+        let Ok(text) = CStr::from_ptr(json_utf8).to_str() else {
+            return -2;
+        };
+        let mut guard = lock_client();
+        let Some(state) = guard.as_mut() else {
+            return -3;
+        };
+        let frame = encode_client_text_frame(text.as_bytes());
+        if write_all_nonblocking(&mut state.stream, &frame).is_err() {
+            *guard = None;
+            focus_keepalive::uninstall();
+            return -4;
+        }
+        0
+    })
 }
 
 /// # Safety
 /// `out_buf` must be either null or writable for at least `cap` bytes.
 #[no_mangle]
 pub unsafe extern "system" fn medot_tuning_poll(out_buf: *mut u8, cap: c_int) -> c_int {
-    if out_buf.is_null() || cap <= 1 {
-        return -1;
-    }
-    let mut guard = CLIENT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(state) = guard.as_mut() else {
-        return -2;
-    };
+    ffi_guard(|| {
+        if out_buf.is_null() || cap <= 1 {
+            return -1;
+        }
+        let mut guard = lock_client();
+        let Some(state) = guard.as_mut() else {
+            return -2;
+        };
 
-    let mut tmp = [0u8; 4096];
-    loop {
-        match state.stream.read(&mut tmp) {
-            Ok(0) => {
-                *guard = None;
-                return -3;
-            }
-            Ok(n) => state.read_buf.extend_from_slice(&tmp[..n]),
-            Err(err) if err.kind() == ErrorKind::WouldBlock => break,
-            Err(_) => {
-                *guard = None;
-                return -4;
+        let mut tmp = [0u8; 4096];
+        let mut disconnect_code: Option<c_int> = None;
+        loop {
+            match state.stream.read(&mut tmp) {
+                Ok(0) => {
+                    disconnect_code = Some(-3);
+                    break;
+                }
+                Ok(n) => {
+                    if state.read_buf.len().saturating_add(n)
+                        > MAX_READ_BUF_BYTES.saturating_add(tmp.len())
+                    {
+                        disconnect_code = Some(-4);
+                        break;
+                    }
+                    state.read_buf.extend_from_slice(&tmp[..n]);
+                    if let Err(code) = drain_frames(state) {
+                        disconnect_code = Some(code);
+                        break;
+                    }
+                    if state.read_buf.len() > MAX_READ_BUF_BYTES {
+                        disconnect_code = Some(-4);
+                        break;
+                    }
+                }
+                Err(err) if err.kind() == ErrorKind::WouldBlock => break,
+                Err(err) if err.kind() == ErrorKind::Interrupted => continue,
+                Err(_) => {
+                    disconnect_code = Some(-4);
+                    break;
+                }
             }
         }
-    }
-
-    while let Some((opcode, payload)) = decode_next_frame(&mut state.read_buf) {
-        if opcode == 0x1 {
-            if let Ok(text) = String::from_utf8(payload) {
-                state.inbox.push_back(text);
-            }
-        } else if opcode == 0x8 {
+        if let Some(code) = disconnect_code {
             *guard = None;
-            return -3;
+            focus_keepalive::uninstall();
+            return code;
         }
-    }
 
-    let Some(msg) = state.inbox.pop_front() else {
-        return 0;
-    };
-    let bytes = msg.as_bytes();
-    let max_copy = (cap as usize).saturating_sub(1);
-    let copy_len = bytes.len().min(max_copy);
-    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, copy_len);
-    *out_buf.add(copy_len) = 0;
-    copy_len as c_int
+        let Some(msg) = state.inbox.pop_front() else {
+            return 0;
+        };
+        let bytes = msg.as_bytes();
+        let max_copy = (cap as usize).saturating_sub(1);
+        let copy_len = bytes.len().min(max_copy);
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, copy_len);
+        *out_buf.add(copy_len) = 0;
+        copy_len as c_int
+    })
 }
 
 #[no_mangle]
 pub extern "system" fn medot_tuning_close() -> c_int {
-    focus_keepalive::uninstall();
-    let mut guard = CLIENT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    *guard = None;
-    0
+    ffi_guard(|| {
+        focus_keepalive::uninstall();
+        *lock_client() = None;
+        0
+    })
 }
 
 #[cfg(test)]
@@ -358,9 +463,24 @@ mod tests {
     fn roundtrips_masked_client_text_frame_encoding() {
         let frame = encode_client_text_frame(b"{\"type\":\"hello\"}");
         let mut buf = frame;
-        let decoded = decode_next_frame(&mut buf).expect("frame should decode");
+        let decoded = decode_next_frame(&mut buf)
+            .expect("frame decode should not fail")
+            .expect("frame should decode");
         assert_eq!(decoded.0, 0x1);
         assert_eq!(decoded.1, b"{\"type\":\"hello\"}");
         assert!(buf.is_empty());
+    }
+
+    #[test]
+    fn rejects_oversized_64_bit_frame_lengths_without_panicking() {
+        for raw_len in [0xffff_ffff_ffff_ffffu64, 0x0000_0001_0000_0000u64] {
+            let mut buf = vec![0x81, 0x80 | 127];
+            buf.extend_from_slice(&raw_len.to_be_bytes());
+            buf.extend_from_slice(&[0x01, 0x02, 0x03, 0x04]);
+            assert!(matches!(
+                decode_next_frame(&mut buf),
+                Err(FrameError::PayloadTooLarge(_))
+            ));
+        }
     }
 }

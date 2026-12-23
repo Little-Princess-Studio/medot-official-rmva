@@ -170,7 +170,8 @@ pub fn create_rmva_seed() -> Result<serde_json::Value, String> {
     let payload = unsafe { mruby_value_to_string(state.as_ptr(), result) }?;
     let mut seed = parse_mruby_payload(&payload, &output.0)?;
     let compress_script = |bytes: &[u8]| -> Result<String, String> {
-        let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        let mut encoder =
+            flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
         encoder
             .write_all(bytes)
             .map_err(|error| format!("failed to compress starter script: {error}"))?;
