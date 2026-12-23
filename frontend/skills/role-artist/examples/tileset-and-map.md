@@ -108,3 +108,44 @@ return {
   playerStart: verifyMap.playerStart
 };
 ```
+
+## 4. Scale Calibration, Hard Pixel Gates & Layered PSD Export (Copyable JSON Templates)
+
+Run this loop for multi-layer pixel scenes, buildings, and props so engine-ready PNGs and editable layered `.psd` deliverables stay consistent:
+
+```json
+// 1. Calibrate character-driven scaleSpec into .medot/anchor-contract.json (preserves existing anchors)
+{ "charSpritePath": "RMProject/Graphics/Characters/$hero.png", "tileGridPx": 32, "stories": 2, "charTo1FRatio": 0.55 }
+
+// 2. Hard pixel compliance gate (forbids #000000 and semi-transparent AA automatically; pass only exact schema keys)
+{ "imagePath": "RMProject/Graphics/Tilesets/PropsSheet.png", "expectedWidth": 512, "expectedHeight": 512, "maxIsolatedPixelRatio": 0.03 }
+
+// 3. Perceptual color-harmony + scaleSpec tolerance check against approved anchor
+{
+  "anchorId": "style-v1",
+  "capturePath": ".medot/verification/scene-interior-capture.png",
+  "scaleMeasurements": {
+    "observedCharHeightPx": 62,
+    "doorHeightPx": 96,
+    "story1fHeightPx": 112,
+    "propHeightPx": 34,
+    "toleranceRatio": 0.15
+  }
+}
+
+// 4. Layered editable PSD export (layers bottom-to-top; contiguous same `group` creates a PSD folder; opacity 0..255)
+{
+  "destPath": ".medot/deliverables/scene-interior.psd",
+  "width": 512,
+  "height": 512,
+  "layers": [
+    { "name": "floor_a5", "group": "Background", "imagePath": ".medot/verification/layers/floor.png", "x": 0, "y": 0, "opacity": 255, "visible": true },
+    { "name": "walls_structure", "group": "Walls", "imagePath": ".medot/verification/layers/walls.png", "x": 0, "y": 0, "opacity": 255, "visible": true },
+    { "name": "furniture_props", "group": "Props", "imagePath": ".medot/verification/layers/props.png", "x": 0, "y": 0, "opacity": 255, "visible": true },
+    { "name": "foreground_canopy", "group": "Foreground", "imagePath": ".medot/verification/layers/foreground.png", "x": 0, "y": 0, "opacity": 255, "visible": true },
+    { "name": "lamp_glow", "group": "Lighting", "imagePath": ".medot/verification/layers/lighting.png", "x": 0, "y": 0, "opacity": 180, "visible": true }
+  ]
+}
+```
+
+- **Failure retry rule**: if `verify.pixelCompliance` reports `#000000` pixels, semi-transparent AA, palette drift, or excessive isolated pixels, fix the upstream canvas transform (`chromaKey`, `quantize`, `frameAdjust` with `box`/`nearest` sampling—never `lanczos`/`bilinear`) and re-run `verify.pixelCompliance` before landing or exporting `.psd`.
