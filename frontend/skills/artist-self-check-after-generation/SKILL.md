@@ -34,9 +34,46 @@ Report concrete, verifiable pixel observations for all five items—never omit a
 4. **Identity & Style Consistency:** Cross-check against the approved style anchor and character/scene reference: palette, hair/costume silhouette, count and orientation of distinctive props/motifs, pixel density, and outline style.
 5. **Composition & Cleanliness:** Confirm framing scale (e.g., subject height proportion and centering), single-subject count when required, and absence of stray grids, text/watermarks, clipped limbs, or unwanted extra figures/artifacts.
 
+## H3 4-Direction Walking Sprite Quantitative Gates (Section B)
+
+Applies to every `h3Walking` 4-direction sheet (`192x256`, 3 columns × 4 rows of `64x64` cells) before landing or handoff.
+
+### Direction, Playback, and Chain Contract
+
+- Generate `down`, `left`, and `up` individually. `right` is ALWAYS a strict horizontal pixel mirror of accepted `left` via `mirrorFrames(horizontal)`—never accept an independently generated right row. `up` must lock the rear-facing view (no face or eyes visible).
+- Column order is `[Step A, Neutral, Step B]` for RMVA's `1-2-3-2` loop.
+- Canonical chain: `chromaKey` (`#00ff00`, tolerance 60, smoothness 0, spill 0) -> `frameAdjust` (cell output canvas `64x64`, content resize `68x68`, offset `(-3, -3)`, sampling `box` by default or `nearest`) -> `mirrorFrames(horizontal)` (mirror middle/right frames) -> `frameAlign` (horizontal center, vertical bottom, padding 0) -> `quantize` (`<= 12` colors, dither none) -> `composeSpriteSheet` (`columns: 3`, `padding: 0`, `powerOfTwo: false` => `192x256`; note `columns: 1` => `768x1024`).
+- NEVER use `lanczos` or `bilinear` sampling for pixel art. Also reject blank frames caused by an unconfigured default 3-way `frameAdjust` crop.
+
+### Mandatory Measurement and Gates
+
+Run `core.image.measure` with `checkerboard: false`, `grid: { cols: 3, rows: 4 }`, and `alphaThreshold: 16`:
+
+```json
+{ "sourcePath": "RMProject/Graphics/Characters/$name.png", "grid": { "cols": 3, "rows": 4 }, "alphaThreshold": 16, "checkerboard": false }
+```
+
+Report and enforce all seven gates:
+
+1. Frame height: `60-64px` for every frame.
+2. Cross-frame height delta: `<= 2px` (max frame height minus min frame height).
+3. Foot baseline: `y + h == 64` for every frame.
+4. Horizontal center spread: `<= 4px` (`max(centerX) - min(centerX)`, where `centerX = x + width / 2`).
+5. `uniqueColorCount <= 12`.
+6. Semi-transparent pixels: `<= 2%` of visible sprite pixels.
+7. Green chroma residue: `0` (no residual key-green pixels).
+
+`core.image.measure` provides per-frame `x`, `y`, `width`, and `height`, plus the top-level `uniqueColorCount`; compute the height delta, foot baseline, and center spread from `perFrame`, and verify the semi-transparent fraction and green residue from raw RGBA pixels. If any gate fails, write **unmet** with the exact measured values; do not report a pass or land the sheet as accepted.
+
+### Review Deliverable and Path Rules
+
+- Provide an animated GIF preview with `[A, N, B, N]` cadence (for a three-frame strip, `gifCompose.sequence: [0, 1, 2, 1]`).
+- In `board.submit` outputs, every project image path must include the `RMProject/` prefix (for example `RMProject/Graphics/Characters/$name.png`), never a bare `Graphics/Characters/...` path.
+
 ## Step 4: Write an Objective Handoff Receipt
 
 - Record all five observations factually with concrete measurements or visual facts (e.g., *"front foot baseline at y=842, rear lifted sole at y=818 (+24px clearance with clean background underneath); motif count matches anchor (1)"*).
+- For H3 walk sheets, also report all seven quantitative gate measurements, the `[A, N, B, N]` GIF review path, and `RMProject/`-prefixed output paths for `board.submit`.
 - **Do not** write subjective approval labels (*"looks great"*, *"passes"*, *"acceptable"*)—final judgment belongs to PM and the user.
 - If any requirement is unmet or uncertain, state **unmet** plainly without sugarcoating.
 

@@ -15,9 +15,9 @@ import { scaffoldRmva, scaffoldRmvaGodot } from './scaffold';
 import { rmvaAssetLandingProvider } from './assetLanding';
 import { insertWalkingWorkflow } from './templateCanvasWorkflows';
 import { insertCanonicalWalkingWorkflow, evaluateWalkSheetGates, WALK_SHEET_CANONICAL_DEFAULTS, WALKING_CANONICAL_DOC } from './workflows/rmvaWalkSheetNode';
+import { insertRmvaH3WalkingE2EWorkflow, RMVA_H3_E2E_WORKFLOW_ID, RMVA_H3_E2E_DEFAULTS, RMVA_H3_E2E_DEFAULT_PROMPTS } from './workflows/rmvaH3WalkingE2E';
 import { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
 import { insertInteriorSceneLayeringWorkflow, insertOutdoorSceneLayeringWorkflow } from '@medot/asset-workflows/scene-layering';
-import { insertFastWalkingWorkflow } from '@medot/asset-workflows/fast-walking';
 import { applyRmvaMapOrganization, readRmvaState, registerRmvaProjectWorkflow } from './projectWorkflow';
 import { importMapInfosGraph } from './mapInfos';
 import { rmvaSchemas } from './schemas/schemas';
@@ -53,9 +53,9 @@ export { scaffoldRmva, scaffoldRmvaGodot };
 export { rmvaAssetLandingProvider } from './assetLanding';
 export { insertWalkingWorkflow } from './templateCanvasWorkflows';
 export { insertCanonicalWalkingWorkflow, evaluateWalkSheetGates, WALK_SHEET_CANONICAL_DEFAULTS, WALKING_CANONICAL_DOC };
+export { insertRmvaH3WalkingE2EWorkflow, RMVA_H3_E2E_WORKFLOW_ID, RMVA_H3_E2E_DEFAULTS, RMVA_H3_E2E_DEFAULT_PROMPTS };
 export { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
 export { insertInteriorSceneLayeringWorkflow, insertOutdoorSceneLayeringWorkflow };
-export { insertFastWalkingWorkflow };
 export { registerRmvaProjectWorkflow };
 
 export const manifest: PluginManifest = {
@@ -113,7 +113,7 @@ export async function registerRmvaSupportPlugin(): Promise<boolean> {
     new Map([
       ['insertWalkingWorkflow', insertWalkingWorkflow],
       ['insertCanonicalWalkingWorkflow', insertCanonicalWalkingWorkflow],
-      ['insertFastWalkingWorkflow', insertFastWalkingWorkflow],
+      ['insertRmvaH3WalkingE2EWorkflow', insertRmvaH3WalkingE2EWorkflow],
       ['insertTilemapWorkflow', insertTilemapWorkflow],
       ['insertOutdoorSceneLayeringWorkflow', insertOutdoorSceneLayeringWorkflow],
       ['insertInteriorSceneLayeringWorkflow', insertInteriorSceneLayeringWorkflow]

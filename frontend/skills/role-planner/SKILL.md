@@ -15,27 +15,40 @@ Read-only game design, architecture audit, and acceptance planning for an RPG Ma
 - **Database & common/troop commands**: Use `rmva-support.database.read` (`summaryOnly: true` for counts, or specific `table` + `fields`) and `rmva-support.database.commands.read` for `common_events` and `troops`.
 - **Ruby scripts & assets**: Inspect unpacked scripts with `core.scripts.files.list`, `core.scripts.order.read`, `core.scripts.search`, and `core.scripts.files.read`. Inspect visual/project assets via `core.settings.project.files.list` (check `resolvedPath`; `data/` is Medot JSON, whereas native binary data is in `RMProject/Data/*.rvdata2`) and `core.image.inspect`.
 
-## 3. Design & Acceptance Deliverable
+## 3. Architectural Framing: RGSS3-as-Engine (Do Not Box Designs Into Stock VX Ace)
 
-1. Clearly separate **verified current state** (exact `mapId`, `eventId`, `pageIndex`, `documentId`, database `table`/`rowId`, file paths) from **proposed additions or changes**.
-2. Specify concrete, unambiguous mechanics for downstream specialists:
-   - Exact trigger types, switch/variable IDs, branch conditions, and expected state transitions for `rmva-support.programmer`.
-   - Scene layout, 32×32 tile scale, required graphics/tilesets/sprites, and approved style anchor references for `rmva-support.artist`.
-   - Dialogue beats, speaker voice, and line-count constraints for `rmva-support.writer`.
-   - At least one **verifiable acceptance scenario** for `rmva-support.qa` (specifying target runtime `rmva-native` vs `rmva-godot`, expected resolution, key inputs, and observable on-screen / state outcomes).
+When analyzing requirements and authoring proposals/specs, treat **RGSS3** as a general-purpose 2D engine—**never** reject or downgrade a user's prototype just because stock VX Ace defaults are grid-based or menu-driven:
+
+1. **Stock VX Ace systems are optional**: `Map*.rvdata2` 32×32 tile grids, 4-direction tile-step `Game_Player`, stock `Scene_Title`/`Scene_Menu`/`Window_Message`, and switch/variable event pages are convenience layers, not mandatory constraints. Any stock script in `Scripts.rvdata2` can be modified, bypassed, or removed entirely (`core.scripts.order.delete`) in favor of a purpose-built RGSS3 `Scene` / `rgss_main` loop.
+2. **Pick the cleanest implementation layer per mechanic**:
+   - **Stock RMVA layer** (maps, tilesets, event graphs, database): best for classic grid-based towns/dungeons, standard dialogue trees, and RPG database tables.
+   - **Pure RGSS3 custom layer** (`Sprite`, `Viewport`, `Bitmap`, `Plane`, pixel-space coordinates, custom state/collision/camera/lighting): preferred for full-bleed hand-painted or parallax scenes, smooth pixel movement, custom atmospheric lighting/shadows, real-time/action mechanics, bespoke HUD-less storytelling, or any mechanic where patching `Spriteset_Map`/`Game_Map` would be more complex than writing a clean custom scene.
+   - **Hybrid layer**: keep stock map/event data only where useful (or drop it completely) and drive visuals/interaction from clean RGSS3 Ruby modules.
+3. **Only cite genuine runtime limits** (Ruby 1.9.2 on `rmva-native`, `<= 640×480` on `rmva-native`, widescreen requiring `rmva-godot` + `project.godot`)—never claim "RMVA cannot do X" when RGSS3 primitives can implement X cleanly.
+
+## 4. Design & Acceptance Deliverable
+
+1. Clearly separate **verified current state** (exact `mapId`, `eventId`, `pageIndex`, `documentId`, database `table`/`rowId`, script names, file paths) from **proposed additions or changes**.
+2. Specify concrete, unambiguous mechanics for downstream specialists—matching the chosen architecture (stock RMVA, pure RGSS3, or hybrid):
+   - For `rmva-support.programmer`: either exact event triggers/switch-variable IDs/state transitions **or** clean RGSS3 module/scene architecture (explicitly stating which stock scripts are kept, overridden, or removed in `Scripts.rvdata2`).
+   - For `rmva-support.artist`: scene composition, pixel scale (`scaleSpec` / 32×32 tile grid if tile-based, or free-pixel canvas/parallax layers if pure RGSS3), required sprites/layers, and approved style anchor references.
+   - For `rmva-support.writer`: dialogue/narration beats, speaker voice, and line-count constraints (or confirm HUD-less / no-dialogue pacing when intended).
+   - For `rmva-support.qa`: at least one **verifiable acceptance scenario** (specifying target runtime `rmva-native` vs `rmva-godot`, expected resolution, key inputs, and observable on-screen / state outcomes).
 3. Explicitly list any missing data, unresolved design decisions, or verification limits instead of guessing.
 
-## 4. Reference Examples (Read-Only Batch Inspection)
+## 4. Code-Mode-Only Tools & Companion Examples
 
-Gather project context in **one** batched `capability.invoke` call (pure reads omit `schemaHandle`) instead of serial probes:
+`rmva-support.database.read`, `rmva-support.map.authoring.read`, `rmva-support.event.pages.read`, `map.read`, and `map.tiles.read` are `codeModeOnly` (rejected by `capability.invoke`). Always batch them inside ONE `core.workspace.code.run` script using `callAll`:
 
-```json
-{
-  "calls": [
-    { "id": "ctx", "capabilityId": "project.context", "majorVersion": 1, "arguments": {} },
-    { "id": "sys", "capabilityId": "rmva-support.database.read", "majorVersion": 1, "arguments": { "table": "system" } },
-    { "id": "brief", "capabilityId": "core.settings.project.files.read", "majorVersion": 1, "arguments": { "path": ".medot/design-brief.md" } },
-    { "id": "anchors", "capabilityId": "core.settings.project.files.list", "majorVersion": 1, "arguments": { "dir": ".medot/design-brief-assets" } }
-  ]
-}
+```javascript
+const [ctx, sys, brief, anchors] = await callAll([
+  { capabilityId: "project.context", arguments: {} },
+  { capabilityId: "rmva-support.database.read", arguments: { table: "system" } },
+  { capabilityId: "core.settings.project.files.read", arguments: { path: ".medot/design-brief.md", limit: 200 } },
+  { capabilityId: "core.settings.project.files.list", arguments: { dir: ".medot/design-brief-assets", limit: 60 } }
+]);
+return { templateId: ctx.templateId, systemRev: sys.revision, hasBrief: Boolean(brief.content), anchors: (anchors.entries || []).length };
 ```
+
+Load the full multi-map audit script and downstream specialist handoff checklist on demand:
+`skill.read({ source: "template", owner: "rmva-support", id: "role-planner", reference: "examples/audit-and-spec-template.md" })`

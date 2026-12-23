@@ -20,14 +20,19 @@ Gameplay logic, map authoring, event graphs, database fields, Ruby script patchi
 - **Map event graphs**: Use `rmva-support.event.graph.catalog` / `read` / `apply` for full command flows (branches, switches, variables, transfers, choices, parallel events).
 - **Event page conditions & graphics**: Use `rmva-support.eventCondition.edit` for Switch 1 conditions and `rmva-support.eventGraphic.edit` to assign visible sprites/tiles to interactive NPCs.
 - **Common events & troop battle pages**: Use `rmva-support.database.commands.{catalog,read,edit}` (never pass `common-*` to `rmva-support.event.graph.*`).
-- **Database rows (`actors`, `skills`, `items`)**: Use `rmva-support.database.{read,edit,validate}`.
+- **Database rows (`actors`, `skills`, `items`)**: Use `rmva-support.database.{read,edit,validate}`. `rmva-support.database.row.create` / `database.edit` stay in editor memory until `core.project.save` is called, and `rmva-support.database.validate` may report `ok: false` from pre-existing stock rows—check errors on the modified table/row specifically.
 
-## 4. Ruby Scripts (`RMProject/Data/Scripts.rvdata2`)
+## 4. Ruby Scripts (`RMProject/Data/Scripts.rvdata2`) — RGSS3 as a Full 2D Engine
+
+Treat **RGSS3** as a full programmable 2D engine, not merely a place for tiny `Custom_Patch.rb` hotfixes:
+- Stock VX Ace initialization scripts (`Scene_Title`, `Scene_Map`, `Game_Player`, `Spriteset_Map`, `Window_*`, etc.) are **optional scaffolding**. You are explicitly authorized to **modify, bypass, replace, or delete** unused stock scripts via `core.scripts.order.{delete,insert,move}` and `core.scripts.files.edit` whenever a custom RGSS3 scene/system (built directly on `Sprite`, `Viewport`, `Bitmap`, `Plane`, `Graphics`, `Input`, `Audio`) is cleaner and more reliable than chaining fragile aliases onto stock `Scene_Map`.
+- Use event graphs/database where they are genuinely faster (classic grid RPG interactions/tables); jump straight to clean RGSS3 Ruby modules/scenes for custom movement, non-tile full-bleed scenes, custom lighting/shadow compositing, bespoke UI/HUD-less staging, or custom game loops (`rgss_main`).
 
 1. Inspect with `core.scripts.files.list` and `core.scripts.order.read`. If the script workspace is not initialized yet, run `core.scripts.prepare` to unpack `RMProject/Data/Scripts.rvdata2` into `RGSS/GameScripts/` (when `backendEngineId === "godot-rmva"`) or `GameScripts/` (pure RMVA).
 2. Search and read via `core.scripts.search`, `core.scripts.files.read`, and `core.scripts.files.diff`.
-3. Apply patches with `core.scripts.files.edit` and `core.scripts.order.{insert,move,rename,delete}`, then repack into `RMProject/Data/Scripts.rvdata2` with `core.scripts.package`.
-4. **Resolution constraint**: Both `rmva-native` (RGSS300) AND `rmva-godot` (`Scripts/Graphics.cs`) clamp `Graphics.resize_screen(width, height)` to **`<= 640×480`**. Never use `Graphics.resize_screen` for widescreen (such as `1024×416`); on `rmva-godot`, widescreen viewport/window size must be configured in project-local `project.godot` `[display]` via `core.settings.project.targetFiles.edit` (under user approval).
+3. Apply changes with `core.scripts.files.edit` and `core.scripts.order.{insert,move,rename,delete}`, then repack into `RMProject/Data/Scripts.rvdata2` with `core.scripts.package`.
+4. **Resolution constraint**: Both `rmva-native` (RGSS300) AND `rmva-godot` (`Scripts/Graphics.cs`) silently ignore/clamp `Graphics.resize_screen(width, height)` above **`640×480`**. Never use `Graphics.resize_screen` for widescreen (such as `1024×416`); widescreen requires `rmva-godot` with project-local `project.godot` `[display]` settings (via `core.settings.project.targetFiles.edit`, under user approval).
+5. **Ruby 1.9.2 compatibility (NO `Module#prepend`)**: Vanilla RGSS3 (`Game.exe`) runs **Ruby 1.9.2**, where `Module#prepend` does not exist (`Module.method_defined?(:prepend) == false`). Wrapping `prepend` in `rescue Exception; nil` inside `Custom_Patch.rb` silently swallows `NoMethodError`, so the game boots normally but every hook never runs. When hooking existing classes, use **`alias_method` chaining** guarded against double-aliasing by a flag/constant, and **never** swallow hook errors with `rescue Exception; nil`. Copyable example in `references/tool-contracts.md`.
 
 ## 5. Saving, Exporting & Self-Verification
 
@@ -39,29 +44,41 @@ Gameplay logic, map authoring, event graphs, database fields, Ruby script patchi
 
 ## 6. Project-Local Target/Engine Files (Last Resort, User-Approved)
 
-Follow strict escalation order: **event graphs/database → `Scripts.rvdata2` Ruby → project-local target/engine files only when confirmed to be an engine limitation**. Only use `core.settings.project.targetFiles.edit` on project-local `project.godot`, `Scenes/*`, `RGSS/*`, `Scripts/*`, `Shaders/*`, `addons/*`, or `*.csproj` (never external engines or template packages). Writing requires explicit user approval, and your report MUST warn the user that modifying target/engine files may diverge from vanilla RGSS3 / VX Ace (and `.cs`/`.csproj` edits require a `dotnet` rebuild of `RGSS-Godot.dll`).
+Reserve target/engine file edits for genuine runtime limitations that cannot be solved in `Scripts.rvdata2` Ruby (e.g., widescreen `> 640×480` via `project.godot` on `rmva-godot`). Only use `core.settings.project.targetFiles.edit` on project-local `project.godot`, `Scenes/*`, `RGSS/*`, `Scripts/*`, `Shaders/*`, `addons/*`, or `*.csproj` (never external engines or template packages). Writing requires explicit user approval, and your report MUST warn the user that modifying target/engine files may diverge from vanilla RGSS3 / VX Ace (and `.cs`/`.csproj` edits require a `dotnet` rebuild of `RGSS-Godot.dll`).
 
 ## 7. Handoff Receipt
 
 Re-read and validate modified targets, then report to PM: changed object IDs, operation receipts, whether `core.project.save` committed to `RMProject/Data/*.rvdata2`, undo entry points, and what remains for independent QA verification.
 
-## 8. Reference Examples (Batch & Canonical Payloads)
+When citing project image artifacts in `board.submit` outputs (or any report), always include the `RMProject/` prefix (e.g. `RMProject/Graphics/Characters/$name.png`) so Task Board thumbnails resolve cleanly.
 
-Prefer **one batch `capability.invoke({ calls: [...] })`** (or `core.workspace.batch.preview`) over sequential one-by-one tool calls:
+## 8. Companion References & Code Mode Recipes
 
-```json
-// Batch read map + database + scripts in ONE round-trip
-{
-  "calls": [
-    { "id": "m", "capabilityId": "map.read", "majorVersion": 1, "arguments": { "mapId": 1 } },
-    { "id": "db", "capabilityId": "rmva-support.database.read", "majorVersion": 1, "arguments": { "table": "system" } },
-    { "id": "sc", "capabilityId": "rmva-support.scripts.list", "majorVersion": 1, "arguments": {} }
-  ]
-}
+Never use `capability.invoke` for `codeModeOnly` tools (`map.read`, `rmva-support.database.read`, `rmva-support.event.pages.read`, `rmva-support.map.authoring.*`, etc.) — always run them inside `core.workspace.code.run` using `callAll` so multiple reads finish in ONE turn.
+
+Load the companion references on demand via `skill.read`:
+- Exact tool contracts, tuple return shapes, and common validation errors:
+  `skill.read({ source: "template", owner: "rmva-support", id: "role-programmer", reference: "references/tool-contracts.md" })`
+- Copyable QuickJS `core.workspace.code.run` (`callAll`) recipes for map/database/script audits, event graphic edits, and E2E self-verification:
+  `skill.read({ source: "template", owner: "rmva-support", id: "role-programmer", reference: "examples/codemode-recipes.md" })`
+
+Quick single-turn read example inside `core.workspace.code.run`:
+
+```javascript
+const [mapInfo, actors, scripts] = await callAll([
+  { capabilityId: "rmva-support.map.authoring.read", arguments: { mapId: "1" } },
+  { capabilityId: "rmva-support.database.read", arguments: { table: "actors" } },
+  { capabilityId: "core.scripts.files.list", arguments: {} }
+]);
+return { mapRev: mapInfo.revision, actorCount: actors.total, scriptCount: (scripts.files || []).length };
 ```
 
-```json
-// Validate event page & save cleanly (only when task authorizes saving)
-{ "capabilityId": "rmva-support.events.validate", "majorVersion": 1, "arguments": { "mapId": 1, "eventId": 1, "pageIndex": 0 } }
-{ "capabilityId": "core.project.save", "majorVersion": 1, "arguments": {} }
-```
+To persist verified changes (only when the task authorizes saving), call `core.project.save({})` directly after validation.
+
+## 9. Live Tuning IPC Integration (`MEDOT_TUNING_IPC_URL`)
+
+When PM dispatches a subjective parameter for hands-on user tuning via Medot's **Live Tuning Panel**:
+- Never build an in-game debug HUD or keybind menu.
+- Read `MEDOT_TUNING_IPC_URL` and `MEDOT_TUNING_IPC_TOKEN` injected by Medot on launch and send `{ "type": "hello", "token": "...", "targetName": "...", "supportedKeys": [...] }`.
+- **`rmva-godot` target**: Reuse `backend/rgss-tuning-ipc/MedotTuningIpcClient.cs` (Godot 4 .NET `ClientWebSocket`), call `DrainOnMainThread()` inside `_Process`, and load committed defaults from `.medot/tuning.json` at startup.
+- **Vanilla `rmva-native` (`Game.exe` / RGSS300)**: `Medot_Tuning_IPC` (`backend/rgss-tuning-ipc/MedotTuningIpc.rb`) is built into the Medot RMVA starter script seed with automatic `Graphics.update` polling and `.medot/tuning.json` lookup (`MedotTuningIpc.committed_value(card_id, key, default)`), paired with the prebuilt 32-bit (`i686-pc-windows-msvc`) `backend/libs/medot_tuning_ws.dll` placed next to `RMProject/Game.exe` during development runs (omit the DLL from release exports; silent no-op when env var or DLL is absent). Programmer only needs 1 line per key: `MedotTuningIpc.register('key') { |v| ... }`.

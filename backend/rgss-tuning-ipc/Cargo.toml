@@ -1,0 +1,11 @@
+[package]
+name = "medot-tuning-ws"
+version = "0.1.0"
+edition = "2021"
+description = "32-bit Win32API-compatible non-blocking loopback WebSocket client DLL for vanilla RGSS300 live tuning IPC"
+
+[lib]
+name = "medot_tuning_ws"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]

@@ -1,4 +1,4 @@
-import { projectPath, setup } from './agentNativeMapFixture';
+import { firstPage, projectPath, secondPage, setup } from './agentNativeMapFixture';
 import { promises as fs } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import { importRmvaMapGraph } from './importer';
 import { exportRmvaMap } from './mapExport';
 import { collectRmvaSaveFiles, prepareRmvaProject } from './projectWorkflow';
 import { parseRvdata2, serializeRvdata2Bytes } from './templateBridge';
+import { pageGraph } from './database/eventPage';
 
 const nativeFile = (name: string) => join(projectPath, 'RMProject', 'Data', `${name}.rvdata2`);
 const start = (startMapId: number, startX: number, startY: number) => ({ startMapId, startX, startY });
@@ -187,6 +188,35 @@ it('acknowledges only the start tuple written by the captured native save, even 
   const receipts = await Promise.all([first, newer].map(({ operationId }) => fs.readFile(join(projectPath, '.medot', 'agent', 'operations', `${operationId}.receipt.json`), 'utf8')));
   expect(receipts.map(text => JSON.parse(text).persistence)).toEqual(['persisted', 'memory']);
 }, 120_000);
+
+it('returns per-page event graphics in map.authoring.read', async () => {
+  const { owner, service } = await setup();
+  const graphics = [
+    { documentId: firstPage, name: '$claude-4dir-walk', index: 2, direction: 4, pattern: 1 },
+    { documentId: secondPage, name: 'Actor1', index: 5, direction: 6, pattern: 0 }
+  ];
+  for (const entry of graphics) {
+    const document = await service.loadEventData(entry.documentId);
+    if (!document) throw new Error(`Missing fixture event document ${entry.documentId}`);
+    const page = pageGraph(document.templateData?.page);
+    const graphic = pageGraph(page?.ivars?.['@graphic'], page);
+    if (!page || !graphic?.ivars) throw new Error(`Missing fixture page graphic ${entry.documentId}`);
+    page.ivars = { ...page.ivars, '@graphic': { ...graphic, ivars: {
+      ...graphic.ivars, '@character_name': entry.name, '@character_index': entry.index,
+      '@direction': entry.direction, '@pattern': entry.pattern
+    } } };
+    document.templateData = { ...document.templateData, page };
+    await service.saveEventData(entry.documentId, document);
+  }
+  const snapshot = await owner.read();
+  const event = snapshot.maps.find(map => map.mapId === '1')?.events.find(entry => entry.eventId === '1');
+  expect(event?.pages).toEqual([
+    { pageIndex: 0, documentId: firstPage,
+      graphic: { characterName: '$claude-4dir-walk', characterIndex: 2, direction: 4, pattern: 1, tileId: 0 } },
+    { pageIndex: 1, documentId: secondPage,
+      graphic: { characterName: 'Actor1', characterIndex: 5, direction: 6, pattern: 0, tileId: 0 } }
+  ]);
+});
 
 it('rejects an out-of-range or non-UI property at the authoring boundary', async () => {
   const { owner } = await setup();

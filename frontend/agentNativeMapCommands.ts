@@ -28,6 +28,21 @@ function snapshotFields(revision: string, fields: AuthoringFields): OperationSna
   return { revision, fields };
 }
 
+function extractEventPageGraphic(document: EventDefinition | null | undefined) {
+  const page = pageGraph(document?.templateData?.page);
+  const graphic = pageGraph(page?.ivars?.['@graphic'], page);
+  if (!page || !graphic) return null;
+  const ivars = graphic.ivars ?? {};
+  const number = (value: unknown, fallback: number): number => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  return {
+    characterName: typeof ivars['@character_name'] === 'string' ? ivars['@character_name'] : '',
+    characterIndex: number(ivars['@character_index'], 0),
+    direction: number(ivars['@direction'], 2),
+    pattern: number(ivars['@pattern'], 1),
+    tileId: number(ivars['@tile_id'], 0)
+  };
+}
+
 /** Host transactions synchronously stage a validated document batch into the shared save owner. */
 type DocumentChange = { documentId: string; definition: EventDefinition | null };
 export interface RmvaNativeMapTransactions {
@@ -226,7 +241,13 @@ export function createRmvaNativeMapOwner(projectPath: string, transactions: Rmva
         parentId: map.parentId, order: map.order, expanded: map.expanded,
         properties: normalizeRmvaMapProperties(map.formatData?.[RMVA_MAP_PROPERTIES_KEY]), tilesetId: map.tilesetId,
         playability: evaluateMapPlayability(mapId, ids[mapId], map, snapshot.documents, snapshot.playerStart),
-        events: Object.entries(map.events).map(([eventId, event]) => ({ eventId, x: event.x, y: event.y, documentIds: documentIds(event) }))
+        events: Object.entries(map.events).map(([eventId, event]) => ({
+          eventId, x: event.x, y: event.y, documentIds: documentIds(event),
+          pages: documentIds(event).map((docId, pageIndex) => ({
+            pageIndex, documentId: docId,
+            graphic: extractEventPageGraphic(snapshot.documents[docId])
+          }))
+        }))
       })) };
     },
     readReceipt,

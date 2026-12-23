@@ -21,3 +21,4 @@ frontend/__fixtures__/golden/
 
 # Local frontend dependencies; package manifest and lock remain versioned.
 node_modules/
+target/

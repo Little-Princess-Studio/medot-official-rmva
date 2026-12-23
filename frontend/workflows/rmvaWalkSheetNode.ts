@@ -220,7 +220,7 @@ export const insertCanonicalWalkingWorkflow: TemplateCanvasWorkflowFactory = ({ 
     spill: d.chromaKey.spill
   });
 
-  const adjustId = addTransform('frameAdjust', 'Frame Adjust (cell 64x64, resize 68x68, lanczos)', 320, 0, {
+  const adjustId = addTransform('frameAdjust', 'Frame Adjust (cell 64x64, resize 68x68, box)', 320, 0, {
     cell: { ...d.frameAdjust.cell },
     resize: { ...d.frameAdjust.resize },
     offset: { ...d.frameAdjust.offset },
