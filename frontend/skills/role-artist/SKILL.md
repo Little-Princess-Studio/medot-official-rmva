@@ -105,6 +105,13 @@ Before generating any scene, tileset, or character sprite:
   - **Technical intermediate gates** (e.g. `h3Walking` 3-frame strip, scene/tileset draft when pixel self-check passes): call `canvas.approveCandidate({ nodeId, variantId })` to confirm and continue running downstream transforms without blocking the user.
   - **Mandatory human aesthetic gates** (e.g. character `Template appearance` design lock, where `canvas.approveCandidate` returns `human_appearance_review_required`): stop cleanly and report objective 5-point pixel observations to PM so PM can inspect and escalate to the user via `canvas.requestUserApproval`. Explicitly report to PM if no local image model/backend is available.
 
-## 6. Handoff Receipt
+## 6. Scale Calibration, Hard Pixel Gates & Layered PSD Delivery
 
-Deliver to PM: Canvas Set/node IDs, job IDs, candidate `variantId`, objective 5-point self-check observations (no subjective "good/pass" verdicts), landed file paths (`RMProject/Graphics/...` and `.tileset.json` sidecars), tileset slot bindings, verified 32px scale notes, and any pending user approvals.
+- **Calibrate `scaleSpec` before generating scenes/buildings/props**: run `verify.calibrateScaleSpec({ charSpritePath? | charHeightPx, tileGridPx: 32, stories?, charTo1FRatio? })` to persist the project's canonical `scaleSpec` into `.medot/anchor-contract.json` (preserving existing `anchors`). Pass measured scene/prop dimensions to `verify.anchorCompare({ ..., scaleMeasurements })` to verify scale tolerances alongside perceptual harmony.
+- **Hard pixel compliance gate (`verify.pixelCompliance`)**: before landing pixel-art outputs, call `verify.pixelCompliance({ imagePath, expectedWidth?, expectedHeight?, paletteHexes?, forbidPureBlack: true, maxSemiTransparentRatio?, maxIsolatedPixelRatio? })` to deterministically verify exact `WxH`, locked palette, no `#000000` pure black, no semi-transparent anti-aliasing, and isolated-pixel ratio.
+- **Editable layered PSD export (`core.image.exportLayeredPsd`)**: when delivering multi-layer scenes or props for manual touch-up, call `core.image.exportLayeredPsd({ destPath, width, height, layers: [{ name, imagePath, group?, x?, y?, opacity?, visible? }] })` to write a pure-code layered `.psd` (preserving exact z-order and groups; `.aseprite` remains optional).
+- **Non-blocking job waits**: for long-running generation jobs, prefer `monitor.watch({ source: "asset_job", eventPattern: "job.*", once: true, timeoutMs })` and end your turn (`waitingEvent`) rather than polling in a loop.
+
+## 7. Handoff Receipt
+
+Deliver to PM: Canvas Set/node IDs, job IDs, candidate `variantId`, objective 5-point self-check observations (no subjective "good/pass" verdicts), `verify.pixelCompliance` / `scaleSpec` gate results, landed file paths (`RMProject/Graphics/...`, `.tileset.json` sidecars, and any layered `.psd` path), tileset slot bindings, verified 32px scale notes, and any pending user approvals.
