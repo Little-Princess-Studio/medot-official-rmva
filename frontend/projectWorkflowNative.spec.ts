@@ -121,7 +121,7 @@ describe('RMVA workflow with real native serialization and filesystem', () => {
     await expect(collectRmvaSaveFiles({ project, databaseEntries: await entries(join(root, 'data', 'database')), eventEntries: await entries(join(root, 'data', 'events')) })).resolves.toEqual([
       expect.objectContaining({ path: expect.stringContaining('state.json') })
     ]);
-    expect((await rmvaRunTargets(project))[0].unavailableReason).toContain('Game.exe');
+    expect((await rmvaRunTargets(project, true))[0].unavailableReason).toContain('Game.exe');
     const before = await fs.readFile(join(root, 'RMProject', 'Data', 'Map001.rvdata2'));
     expect([...before.subarray(0, 2)]).toEqual([4, 8]);
     const map = project.maps['1'];

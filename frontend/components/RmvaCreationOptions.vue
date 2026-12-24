@@ -2,6 +2,7 @@
 // allow: SIZE_OK — Vue SFC co-locates bilingual RTP copy, async validation state machine, template markup, and scoped dark-theme styles per scope contract.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { i18n } from '@core/i18n';
+import { isWindows } from '@core/utils/path';
 import {
   browseRmvaRtpDirectory,
   detectRmvaRtp,
@@ -84,10 +85,11 @@ const detectedRtpName = ref('RPGVXAce');
 const isBrowsing = ref(false);
 const currentRtpPath = ref<string | null>(null);
 const rtpReady = ref(false);
+const isWindowsHost = computed(() => isWindows());
 const installationPath = ref<string | null>(null);
 const installationReady = ref(false);
-const nativeOptions = ref<Readonly<Record<string, unknown>>>({ nativeRuntime: true });
-const nativeReady = ref(false);
+const nativeOptions = ref<Readonly<Record<string, unknown>>>({ nativeRuntime: isWindows() });
+const nativeReady = ref(!isWindows());
 
 const isNewSource = computed(() => props.source.id === 'new');
 
@@ -329,7 +331,7 @@ watch(
       @change="handleInstallationChange"
     />
     <RmvaNativeCreationOptions
-      v-if="isNewSource"
+      v-if="isNewSource && isWindowsHost"
       :installation-path="installationPath"
       @change="handleNativeChange"
     />

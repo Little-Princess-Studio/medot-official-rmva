@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount } from '@vue/test-utils';
 
-import { manifest, registerRmvaSupportPlugin } from './index';
+import { manifest, registerRmvaSupportPlugin, resolveRmvaProjectTemplates } from './index';
 import { RmvaCreationOptions, RmvaGodotCreationOptions, RmvaMapEditor, RmvaMapEventEditor, RmvaTilesetPalette } from './editorSurfaces';
 import { RMVA_TABLE_IDS } from './mapper';
 import { pluginRegistry } from '@core/plugins/core/PluginRegistry';
@@ -151,6 +151,13 @@ describe('rmva-support contributions', () => {
           factory: 'insertWalkingWorkflow'
         }
       ]);
+    });
+    it('exposes only import creation source on non-Windows hosts while keeping new + import on Windows', () => {
+      const macTemplates = resolveRmvaProjectTemplates(false);
+      expect(macTemplates[0]?.creationSources?.map((source) => source.id)).toEqual(['import']);
+
+      const winTemplates = resolveRmvaProjectTemplates(true);
+      expect(winTemplates[0]?.creationSources?.map((source) => source.id)).toEqual(['new', 'import']);
     });
   });
 

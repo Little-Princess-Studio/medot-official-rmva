@@ -260,16 +260,16 @@ describe('persisted RMVA project workflow', () => {
     await expect(collectRmvaSaveFiles(snapshot(value))).rejects.toThrow('Import existing game');
   });
 
-  it('returns native runtime cwd and configured Godot .NET target with actionable availability', async () => {
+  it('returns native runtime cwd and configured Godot .NET target with actionable availability on Windows', async () => {
     const value = await seedProject();
-    expect((await rmvaRunTargets(value))[0].unavailableReason).toContain('Game.exe');
+    expect((await rmvaRunTargets(value, true))[0].unavailableReason).toContain('Game.exe');
     mocks.disk.set('/project/RMProject/Game.ini', new TextEncoder().encode('[Game]\nLibrary=System\\RGSS300.dll\n'));
     mocks.disk.set('/licensed/Game.exe', new Uint8Array([1]));
     mocks.disk.set('/licensed/System/RGSS300.dll', new Uint8Array([2]));
     mocks.disk.set('/godot/Godot.exe', new Uint8Array([1]));
     mocks.disk.set('/project/project.godot', new Uint8Array([1]));
     value.settings = { backendEngineId: 'godot-rmva', runtimeExecutables: { 'rmva-native': '/licensed/Game.exe', 'rmva-godot': '/godot/Godot.exe' } };
-    const targets = await rmvaRunTargets(value);
+    const targets = await rmvaRunTargets(value, true);
     // The external executable is not launched directly: a stock Game.exe reads
     // Game.ini from its own directory, so the project-local copy is the target.
     expect(targets[0]).toMatchObject({ executable: '/project/RMProject/Game.exe', workingDirectory: '/project/RMProject' });
@@ -283,10 +283,22 @@ describe('persisted RMVA project workflow', () => {
     expect(mocks.runProvider).toHaveBeenCalledWith('rmva-support', 'rmva', rmvaRunTargets);
   });
 
+  it('omits rmva-native on non-Windows hosts, exposing only rmva-godot when configured or no targets otherwise', async () => {
+    const value = await seedProject();
+    expect(await rmvaRunTargets(value, false)).toEqual([]);
+
+    mocks.disk.set('/godot/Godot', new Uint8Array([1]));
+    mocks.disk.set('/project/project.godot', new Uint8Array([1]));
+    value.settings = { backendEngineId: 'godot-rmva', runtimeExecutables: { 'rmva-godot': '/godot/Godot' } };
+    const targets = await rmvaRunTargets(value, false);
+    expect(targets.map((target) => target.id)).toEqual(['rmva-godot']);
+    expect(targets[0]).toMatchObject({ executable: '/godot/Godot', args: ['--path', '/project'], workingDirectory: '/project' });
+  });
+
   it('only repacks scripts for VX Ace after the external script workspace is initialized', async () => {
     const value = await seedProject();
     mocks.disk.set('/project/RMProject/Game.exe', new Uint8Array([1]));
-    const [target] = await rmvaRunTargets(value);
+    const [target] = await rmvaRunTargets(value, true);
     await target.prepare?.();
     expect(mocks.packScripts).not.toHaveBeenCalled();
 
