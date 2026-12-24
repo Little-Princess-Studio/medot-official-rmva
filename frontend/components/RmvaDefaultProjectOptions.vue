@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { i18n } from '@core/i18n';
 import { openDirectoryDialog } from '@core/services/dialogSystem';
-import { normalizePath } from '@core/utils/path';
+import { isWindows, normalizePath } from '@core/utils/path';
 import { RMVA_DATABASE_FILES } from '../importer';
 import { readRmvaDefaultProject, type RmvaDefaultProject } from '../templateBridge';
 
@@ -22,6 +22,7 @@ const REQUIRED_DEFAULT_FILES: readonly string[] = [
 
 type InstallationStatus =
   | { readonly kind: 'detecting' }
+  | { readonly kind: 'manual-required' }
   | { readonly kind: 'editing' }
   | { readonly kind: 'validating' }
   | { readonly kind: 'found'; readonly installationPath: string }
@@ -36,6 +37,10 @@ const COPY = {
     rescan: '重新检测',
     dialogTitle: '选择本地安装的 RPG Maker VX Ace 编辑器目录',
     detecting: '正在自动检测本地安装的 RPG Maker VX Ace 默认工程…',
+    manualRequiredNonWindows:
+      'macOS / Linux 无法通过 Windows 注册表自动检测。请选择从已购正版（Steam / rpgmakerweb.com）拷贝的便携版 RPG Maker VX Ace 目录，或改用「导入已有工程」。',
+    manualRequiredWindows:
+      '未自动检测到本地安装的 RPG Maker VX Ace（可前往 Steam 或 rpgmakerweb.com 获取正版）。请手动浏览选择安装目录，或改用「导入已有工程」。',
     editing: '输入完成后离开输入框以验证安装目录。',
     validating: '正在验证所选 RPG Maker VX Ace 安装目录…',
     found: '已从本地安装的编辑器读取原始默认脚本与数据库数据（完整 16 个文件）。',
@@ -54,6 +59,10 @@ const COPY = {
     rescan: 'Rescan',
     dialogTitle: 'Select your local RPG Maker VX Ace installation folder',
     detecting: 'Scanning for local RPG Maker VX Ace default project…',
+    manualRequiredNonWindows:
+      'Automatic Windows registry detection is unavailable on macOS/Linux. Choose a portable RPG Maker VX Ace folder from your licensed copy (Steam / rpgmakerweb.com), or switch to "Import existing game".',
+    manualRequiredWindows:
+      'No local RPG Maker VX Ace installation was detected automatically (available via Steam or rpgmakerweb.com). Browse for your installation folder, or switch to "Import existing game".',
     editing: 'Finish editing the folder path to validate this installation.',
     validating: 'Validating RPG Maker VX Ace installation folder…',
     found: 'Loaded original default scripts and database data from the locally installed editor (all 16 files).',
@@ -165,6 +174,8 @@ const statusMessage = computed<string>(() => {
   switch (current.kind) {
     case 'detecting':
       return copy.value.detecting;
+    case 'manual-required':
+      return isWindows() ? copy.value.manualRequiredWindows : copy.value.manualRequiredNonWindows;
     case 'editing':
       return copy.value.editing;
     case 'validating':
@@ -184,6 +195,7 @@ const statusTone = computed<'neutral' | 'ok' | 'error'>(() => {
   const current = status.value;
   switch (current.kind) {
     case 'detecting':
+    case 'manual-required':
     case 'editing':
     case 'validating':
       return 'neutral';
@@ -215,11 +227,12 @@ async function runAutomaticDetection(): Promise<void> {
   } catch (failure: unknown) { // no-excuse-ok: catch
     if (!alive || token !== requestSequence) return;
     installationInput.value = '';
-    publishState(
-      { kind: 'error', detail: extractErrorMessage(failure, copy.value.readFailedFallback) },
-      null,
-      false
-    );
+    const detail = extractErrorMessage(failure, copy.value.readFailedFallback);
+    if (detail.includes('HKLM\\SOFTWARE\\Enterbrain\\RPGVXAce\\ApplicationPath')) {
+      publishState({ kind: 'manual-required' }, null, false);
+      return;
+    }
+    publishState({ kind: 'error', detail }, null, false);
   }
 }
 

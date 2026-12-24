@@ -172,6 +172,23 @@ describe('RmvaDefaultProjectOptions', () => {
     expect(latestEmission(wrapper)).toEqual(['/recovered/VX Ace', true]);
   });
 
+  it('shows friendly cross-platform guidance instead of raw HKLM registry error when registry detection fails', async () => {
+    bridgeMocks.readRmvaDefaultProject.mockRejectedValueOnce(
+      new Error(
+        'RPG Maker VX Ace is not installed: HKLM\\SOFTWARE\\Enterbrain\\RPGVXAce\\ApplicationPath was not found. Pass installationPath to use a portable copy.'
+      )
+    );
+    const wrapper = mount(RmvaDefaultProjectOptions);
+    await flushPromises();
+
+    const status = wrapper.get('[data-testid="rmva-installation-status"]');
+    expect(status.attributes('data-status')).toBe('manual-required');
+    expect(status.attributes('role')).toBe('status');
+    expect(status.text()).not.toContain('HKLM\\SOFTWARE');
+    expect(status.text()).toContain('Steam');
+    expect(latestEmission(wrapper)).toEqual([null, false]);
+  });
+
   it('discards stale async responses from both automatic detection and manual validation', async () => {
     const initialDetect = createDeferred<RmvaDefaultProject>();
     const firstCheck = createDeferred<RmvaDefaultProject>();

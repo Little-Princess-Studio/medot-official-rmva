@@ -2,7 +2,7 @@ import manifestJson from './manifest.json';
 import { pluginRegistry } from '@core/plugins/core/PluginRegistry';
 import { registerProjectOpenHook } from '@core/plugins/core/projectHooks';
 import { useProjectStore } from '@core/store/useProjectStore';
-import { joinPaths } from '@core/utils/path';
+import { isWindows, joinPaths } from '@core/utils/path';
 import { readRmConf } from './readRmConf';
 import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
 import { resolveProjectRtpPath } from './rtpResolver';
@@ -66,6 +66,22 @@ export const manifest: PluginManifest = {
   }
 };
 
+export function resolveRmvaProjectTemplates(windowsHost: boolean = isWindows()): NonNullable<NonNullable<PluginManifest['contributes']>['projectTemplates']> {
+  const templates = manifest.contributes?.projectTemplates ?? [];
+  if (windowsHost) {
+    return templates;
+  }
+  return templates.map((template) => {
+    if (template.id !== 'rmva' || !template.creationSources) {
+      return template;
+    }
+    return {
+      ...template,
+      creationSources: template.creationSources.filter((source) => source.id !== 'new')
+    };
+  });
+}
+
 export async function registerRmvaSupportPlugin(): Promise<boolean> {
   ensureRmvaDatabaseWidgetsRegistered();
   ensureRmvaEventNodesRegistered('rmva-support');
@@ -98,6 +114,7 @@ export async function registerRmvaSupportPlugin(): Promise<boolean> {
     ...manifest,
     contributes: {
       ...manifest.contributes,
+      projectTemplates: resolveRmvaProjectTemplates(),
       schemas: [{ id: 'rmva-database', displayName: 'RMVA Database', icon: 'database', tables: rmvaSchemas }]
     },
     nodes: rmvaNodeDefinitions()

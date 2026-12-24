@@ -6,7 +6,7 @@ import { registerProjectSaveHook, type ProjectSaveContext } from '@core/plugins/
 import { registerProjectRunProvider, registerProjectScriptProvider, type ProjectRunTarget } from '@core/services/projectRun';
 import { prepareRmvaScriptDirectory, packRmvaScriptDirectory, rmvaScriptDirectory, loadRmvaScriptOrder, loadExistingRmvaScriptOrder, listUnregisteredRmvaScripts, saveRmvaScriptOrder, insertRmvaScript, includeRmvaScript } from './scriptWorkspace';
 import { safeWriteFile, type SavePlanFile } from '@core/services/persistence';
-import { joinPaths, normalizePath } from '@core/utils/path';
+import { isWindows, joinPaths, normalizePath } from '@core/utils/path';
 import { createRmvaSeed, parseRvdata2, serializeRvdata2Bytes } from './templateBridge';
 import { RMVA_DATABASE_FILES, importRmvaMapGraph, toStoreMaps, type ImportedRmvaMap } from './importer';
 import { mapRmvaDatabase, SCALAR_FIELD_DESCRIPTORS } from './mapper';
@@ -504,20 +504,26 @@ export async function collectRmvaSaveFiles(context: ProjectSaveContext): Promise
   return files;
 }
 
-export async function rmvaRunTargets(project: GameProject): Promise<readonly ProjectRunTarget[]> {
-  const nativeRoot = await resolveRmvaProjectRoot(project.projectPath);
-  // A stock Game.exe reads Game.ini and Data from its own directory, so an
-  // external executable must be staged into RMProject and launched there.
-  const runtime = await resolveRmvaNativeRuntime(project, nativeRoot);
-  const targets: ProjectRunTarget[] = [{ id: 'rmva-native', label: 'RPG Maker VX Ace', executable: runtime.executable, args: [], workingDirectory: nativeRoot,
-    prepare: async () => {
-      // Only an initialized script workspace takes ownership of the native archive.
-      if (await exists(joinPaths(rmvaScriptDirectory(project), 'scripts.config.json'))) {
-        await packRmvaScriptDirectory(project);
-      }
-      if (runtime.sourceExecutable !== null) await stageRmvaNativeRuntime(project, nativeRoot);
-    },
-    ...(runtime.unavailableReason ? { unavailableReason: runtime.unavailableReason } : {}) }];
+export async function rmvaRunTargets(
+  project: GameProject,
+  windowsHost: boolean = isWindows()
+): Promise<readonly ProjectRunTarget[]> {
+  const targets: ProjectRunTarget[] = [];
+  if (windowsHost) {
+    const nativeRoot = await resolveRmvaProjectRoot(project.projectPath);
+    // A stock Game.exe reads Game.ini and Data from its own directory, so an
+    // external executable must be staged into RMProject and launched there.
+    const runtime = await resolveRmvaNativeRuntime(project, nativeRoot);
+    targets.push({ id: 'rmva-native', label: 'RPG Maker VX Ace', executable: runtime.executable, args: [], workingDirectory: nativeRoot,
+      prepare: async () => {
+        // Only an initialized script workspace takes ownership of the native archive.
+        if (await exists(joinPaths(rmvaScriptDirectory(project), 'scripts.config.json'))) {
+          await packRmvaScriptDirectory(project);
+        }
+        if (runtime.sourceExecutable !== null) await stageRmvaNativeRuntime(project, nativeRoot);
+      },
+      ...(runtime.unavailableReason ? { unavailableReason: runtime.unavailableReason } : {}) });
+  }
   if (project.settings?.backendEngineId === 'godot-rmva') {
     const executable = project.settings.runtimeExecutables?.['rmva-godot'] ?? '';
     const runtimeExists = await exists(joinPaths(project.projectPath, 'project.godot'));

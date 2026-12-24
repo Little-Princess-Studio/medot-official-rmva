@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@core/i18n';
+import { isWindows } from '@core/utils/path';
 import type { RmvaRtpDetection, RmvaRtpValidation } from '../rtpResolver';
 import type { RmvaDefaultProject } from '../templateBridge';
 
@@ -87,6 +88,15 @@ function latestEmission(wrapper: ReturnType<typeof mount>): readonly [Readonly<R
 }
 
 describe('RmvaCreationOptions', () => {
+  const originalPlatformDescriptor = Object.getOwnPropertyDescriptor(window.navigator, 'platform');
+
+  function setNavigatorPlatform(platform: string): void {
+    Object.defineProperty(window.navigator, 'platform', {
+      value: platform,
+      configurable: true
+    });
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     setLocale('zh-CN');
@@ -115,6 +125,46 @@ describe('RmvaCreationOptions', () => {
 
   afterEach(() => {
     setLocale('en');
+    if (originalPlatformDescriptor) {
+      Object.defineProperty(window.navigator, 'platform', originalPlatformDescriptor);
+    } else {
+      Reflect.deleteProperty(window.navigator, 'platform');
+    }
+  });
+
+  it('hides the native Game.exe runtime options on non-Windows platforms and still becomes ready', async () => {
+    setNavigatorPlatform('MacIntel');
+    const wrapper = mount(RmvaCreationOptions, {
+      props: { source: { id: 'new' } }
+    });
+
+    await flushPromises();
+    expect(wrapper.find('#rmva-native-executable').exists()).toBe(false);
+    expect(bridgeMocks.readRmvaNativeRuntime).not.toHaveBeenCalled();
+    expect(latestEmission(wrapper)).toEqual([
+      { rtpPath: '/installed/RTP', installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: false },
+      true
+    ]);
+  });
+
+  it('shows the native Game.exe runtime options on Windows platforms', async () => {
+    setNavigatorPlatform('Win32');
+    const wrapper = mount(RmvaCreationOptions, {
+      props: { source: { id: 'new' } }
+    });
+
+    await flushPromises();
+    expect(wrapper.find('#rmva-native-executable').exists()).toBe(true);
+    expect(bridgeMocks.readRmvaNativeRuntime).toHaveBeenCalled();
+    expect(latestEmission(wrapper)).toEqual([
+      {
+        rtpPath: '/installed/RTP',
+        installationPath: '\\installed\\RPG Maker VX Ace',
+        nativeRuntime: true,
+        nativeExecutablePath: undefined
+      },
+      true
+    ]);
   });
 
   it('shows both VX Ace installation path and RTP path for new projects and emits combined options when both are ready', async () => {
@@ -131,7 +181,7 @@ describe('RmvaCreationOptions', () => {
     expect(wrapper.get<HTMLInputElement>('[data-testid="rmva-rtp-input"]').element.value).toBe('/installed/RTP');
     expect(wrapper.get('[data-testid="rmva-rtp-status"]').attributes('data-status')).toBe('found');
     expect(latestEmission(wrapper)).toEqual([
-      { rtpPath: '/installed/RTP', installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: true },
+      { rtpPath: '/installed/RTP', installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: isWindows() },
       true
     ]);
     expect(resolverMocks.browseRmvaRtpDirectory).not.toHaveBeenCalled();
@@ -153,7 +203,7 @@ describe('RmvaCreationOptions', () => {
 
     expect(wrapper.get('[data-testid="rmva-rtp-status"]').attributes('data-status')).toBe('found');
     expect(wrapper.get('[data-testid="rmva-installation-status"]').attributes('data-status')).toBe('error');
-    expect(latestEmission(wrapper)).toEqual([{ rtpPath: '/installed/RTP', installationPath: null, nativeRuntime: true }, false]);
+    expect(latestEmission(wrapper)).toEqual([{ rtpPath: '/installed/RTP', installationPath: null, nativeRuntime: isWindows() }, false]);
 
     // Selecting an installation missing one of the 16 default files keeps creation blocked.
     bridgeMocks.readRmvaDefaultProject.mockResolvedValueOnce({
@@ -165,7 +215,7 @@ describe('RmvaCreationOptions', () => {
     await flushPromises();
 
     expect(wrapper.get('[data-testid="rmva-installation-status"]').attributes('data-status')).toBe('error');
-    expect(latestEmission(wrapper)).toEqual([{ rtpPath: '/installed/RTP', installationPath: null, nativeRuntime: true }, false]);
+    expect(latestEmission(wrapper)).toEqual([{ rtpPath: '/installed/RTP', installationPath: null, nativeRuntime: isWindows() }, false]);
 
     // Editing installation path validates on change (not per keystroke) and enables creation once all 16 files exist.
     bridgeMocks.readRmvaDefaultProject.mockClear();
@@ -180,7 +230,7 @@ describe('RmvaCreationOptions', () => {
     await flushPromises();
     expect(bridgeMocks.readRmvaDefaultProject).toHaveBeenCalledWith('/chosen/VX Ace');
     expect(latestEmission(wrapper)).toEqual([
-      { rtpPath: '/installed/RTP', installationPath: '/chosen/VX Ace', nativeRuntime: true },
+      { rtpPath: '/installed/RTP', installationPath: '/chosen/VX Ace', nativeRuntime: isWindows() },
       true
     ]);
   });
@@ -217,7 +267,7 @@ describe('RmvaCreationOptions', () => {
     await flushPromises();
     await wrapper.get('[data-testid="rmva-use-rtp"]').setValue(false);
     await flushPromises();
-    expect(latestEmission(wrapper)).toEqual([{ rtpPath: null, installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: true }, true]);
+    expect(latestEmission(wrapper)).toEqual([{ rtpPath: null, installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: isWindows() }, true]);
     expect(wrapper.find('[data-testid="rmva-rtp-input"]').exists()).toBe(false);
     await wrapper.get('[data-testid="rmva-use-rtp"]').setValue(true);
     await flushPromises();
@@ -230,7 +280,7 @@ describe('RmvaCreationOptions', () => {
     });
     await flushPromises();
     expect(latestEmission(wrapper)).toEqual([
-      { rtpPath: '/installed/RTP', installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: true },
+      { rtpPath: '/installed/RTP', installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: isWindows() },
       true
     ]);
 
@@ -263,7 +313,7 @@ describe('RmvaCreationOptions', () => {
     rtpElement.value = '/stale-valid';
     await rtpInput.trigger('input');
     expect(latestEmission(wrapper)).toEqual([
-      { rtpPath: null, installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: true },
+      { rtpPath: null, installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: isWindows() },
       false
     ]);
     expect(wrapper.get('[data-testid="rmva-rtp-status"]').attributes('data-status')).toBe('validating');
@@ -275,7 +325,7 @@ describe('RmvaCreationOptions', () => {
     await flushPromises();
     expect(wrapper.get('[data-testid="rmva-rtp-status"]').attributes('data-status')).toBe('invalid');
     expect(latestEmission(wrapper)).toEqual([
-      { rtpPath: null, installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: true },
+      { rtpPath: null, installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: isWindows() },
       false
     ]);
 
@@ -300,13 +350,13 @@ describe('RmvaCreationOptions', () => {
     if (!(instElement instanceof HTMLInputElement)) throw new Error('Expected installation input');
     instElement.value = '/stale-install';
     await instInput.trigger('change');
-    expect(latestEmission(wrapper)).toEqual([{ rtpPath: '/fixed/RTP', installationPath: null, nativeRuntime: true }, false]);
+    expect(latestEmission(wrapper)).toEqual([{ rtpPath: '/fixed/RTP', installationPath: null, nativeRuntime: isWindows() }, false]);
 
     instElement.value = '/bad-install';
     await instInput.trigger('change');
     secondInstall.reject(new Error('Invalid installation'));
     await flushPromises();
-    expect(latestEmission(wrapper)).toEqual([{ rtpPath: '/fixed/RTP', installationPath: null, nativeRuntime: true }, false]);
+    expect(latestEmission(wrapper)).toEqual([{ rtpPath: '/fixed/RTP', installationPath: null, nativeRuntime: isWindows() }, false]);
 
     firstInstall.resolve({
       installationPath: '/stale-install',
@@ -314,7 +364,7 @@ describe('RmvaCreationOptions', () => {
     });
     await flushPromises();
     expect(wrapper.get('[data-testid="rmva-installation-status"]').attributes('data-status')).toBe('error');
-    expect(latestEmission(wrapper)).toEqual([{ rtpPath: '/fixed/RTP', installationPath: null, nativeRuntime: true }, false]);
+    expect(latestEmission(wrapper)).toEqual([{ rtpPath: '/fixed/RTP', installationPath: null, nativeRuntime: isWindows() }, false]);
   });
 
   it('opens the native directory picker only on Browse and supports Rescan after missing RTP detection', async () => {
@@ -330,7 +380,7 @@ describe('RmvaCreationOptions', () => {
 
     expect(wrapper.get('[data-testid="rmva-rtp-status"]').attributes('data-status')).toBe('missing');
     expect(latestEmission(wrapper)).toEqual([
-      { rtpPath: null, installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: true },
+      { rtpPath: null, installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: isWindows() },
       false
     ]);
     expect(resolverMocks.browseRmvaRtpDirectory).not.toHaveBeenCalled();
@@ -342,7 +392,7 @@ describe('RmvaCreationOptions', () => {
     expect(resolverMocks.browseRmvaRtpDirectory).toHaveBeenCalledTimes(1);
     expect(wrapper.get<HTMLInputElement>('[data-testid="rmva-rtp-input"]').element.value).toBe('/picked/RTP');
     expect(latestEmission(wrapper)).toEqual([
-      { rtpPath: '/picked/RTP', installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: true },
+      { rtpPath: '/picked/RTP', installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: isWindows() },
       true
     ]);
 
@@ -356,7 +406,7 @@ describe('RmvaCreationOptions', () => {
 
     expect(wrapper.get<HTMLInputElement>('[data-testid="rmva-rtp-input"]').element.value).toBe('/rescanned/RTP');
     expect(latestEmission(wrapper)).toEqual([
-      { rtpPath: '/rescanned/RTP', installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: true },
+      { rtpPath: '/rescanned/RTP', installationPath: '/installed/RPG Maker VX Ace', nativeRuntime: isWindows() },
       true
     ]);
   });
