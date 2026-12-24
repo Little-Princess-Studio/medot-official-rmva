@@ -260,16 +260,79 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
 <template>
   <div class="rmva-palette">
     <h3>{{ $t('map.tileset.title') }}</h3>
-    <div class="rmva-palette__modes">
+    <div
+      class="rmva-palette__modes"
+      role="group"
+      :aria-label="chinese ? '编辑模式' : 'Edit mode'"
+    >
       <button
         v-for="mode in modes"
         :key="mode.id"
         type="button"
+        class="rmva-palette__mode"
         :class="{ active: store.currentLayer === mode.id }"
         :aria-pressed="store.currentLayer === mode.id"
+        :aria-label="mode.label"
+        :title="mode.label"
         @click="selectMode(mode.id)"
       >
-        {{ mode.label }}
+        <svg
+          v-if="mode.id === 'auto'"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <rect
+            x="3"
+            y="3"
+            width="7"
+            height="7"
+          />
+          <rect
+            x="14"
+            y="3"
+            width="7"
+            height="7"
+          />
+          <rect
+            x="3"
+            y="14"
+            width="7"
+            height="7"
+          />
+          <rect
+            x="14"
+            y="14"
+            width="7"
+            height="7"
+          />
+        </svg>
+        <svg
+          v-else-if="mode.id === '3'"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <rect
+            x="4"
+            y="4"
+            width="16"
+            height="16"
+          />
+          <path d="M12 4v16M12 8l4-4M12 13l8-8M12 18l8-8M16 20l4-4" />
+        </svg>
+        <svg
+          v-else-if="mode.id === 'regions'"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18" />
+        </svg>
+        <svg
+          v-else
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+        </svg>
       </button>
     </div>
 
@@ -492,19 +555,57 @@ const autotileCanvasHeight = computed(() => autotileGridRows.value * tileSize.va
 
 .rmva-palette__tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 3px;
   padding: 4px;
   margin-bottom: 8px;
+  min-width: 0;
   border: 1px solid var(--medot-border, #30363d);
   border-radius: var(--ui-radius, 0px);
   background: var(--medot-surface, #161b22);
 }
-.rmva-palette__modes { display: flex; gap: 2px; padding: 3px; margin-bottom: 10px; background: var(--medot-canvas, #0d1117); border: 1px solid var(--medot-border, #30363d); border-radius: var(--ui-radius, 0px); }
-.rmva-palette__modes button { flex: 1; padding: 7px 10px; background: transparent; color: var(--medot-muted, #8b949e); border: 1px solid transparent; border-radius: var(--ui-radius, 0px); cursor: pointer; }
-.rmva-palette__modes button.active { color: var(--medot-text-strong, #e6edf3); background: var(--medot-border, #30363d); border-color: var(--medot-border-strong, #484f58); }
-.rmva-palette__modes button:hover { color: var(--medot-text-strong, #e6edf3); }
-.rmva-palette__modes button:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); }
+.rmva-palette__modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 10px;
+  min-width: 0;
+  background: var(--medot-canvas, #0d1117);
+  border: 1px solid var(--medot-border, #30363d);
+  border-radius: var(--ui-radius, 0px);
+}
+.rmva-palette__mode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  color: var(--medot-muted, #8b949e);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius, 0px);
+  cursor: pointer;
+}
+.rmva-palette__mode svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rmva-palette__mode.active {
+  color: var(--medot-text-strong, #e6edf3);
+  background: var(--medot-border, #30363d);
+  border-color: var(--medot-border-strong, #484f58);
+}
+.rmva-palette__mode:hover { color: var(--medot-text-strong, #e6edf3); }
+.rmva-palette__mode:focus-visible { outline: 2px solid var(--medot-accent, #58a6ff); outline-offset: -2px; }
 
 .rmva-palette__tool {
   display: flex;
