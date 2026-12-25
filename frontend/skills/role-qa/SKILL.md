@@ -16,7 +16,20 @@ Independent read-back verification, playability auditing, event simulation, and 
 - Validate and simulate event logic, switches, variables, items, gold, and choice branches with `rmva-support.events.validate` and `rmva-support.events.simulate` (or `verify.runUnit`).
 - Inspect project files and Ruby scripts read-only via `core.settings.project.files.list` (check `resolvedPath`), `core.scripts.files.list`, `core.scripts.files.read`, and `core.scripts.search`.
 
-## 3. Deterministic E2E Testing (STRICT PRIORITY — Use Before Computer Use)
+## 3. Scene Backdrop / Interior / Parallax Layering QA
+
+Run this check on every scene, interior, building, or backdrop card where a character can walk behind a foreground object (furniture, table, counter, doorway, canopy, tree, arch). In stock RMVA the map parallax is one flattened PNG drawn *below* all characters, so a walk-behind scene without a foreground overlay is a behavioral and visual defect.
+
+1. Confirm the three deliverables exist and are non-empty (verify real paths from the artist receipt with `core.settings.project.files.list` and `core.image.inspect`):
+   - the flattened engine-ready parallax PNG (or tile sheets) — the file the map actually references (`parallaxName` / `tilesetId`);
+   - the layered master `.medot/deliverables/<scene>.psd` (verify it exists and, when the inspector reports layers, carries the expected `Background / Walls / Props / Foreground / Lighting` groups);
+   - the separate transparent foreground occlusion PNG at the receipt path (and its landed `RMProject/Graphics/...` copy when an engine path is used).
+2. Verify the foreground PNG is occlusion-only and genuinely transparent-backed: inspect with `core.image.measure({ sourcePath, checkerboard: false })` — alpha coverage must be a subset of the occluding prop silhouettes (no opaque background slab or baked floor copy), and its canvas dimensions and origin must match the flattened PNG exactly.
+3. Verify clean alignment with no alpha haloing: composite the foreground over the flattened PNG at the same origin (`core.image.composeDiagnostic`, or compare a native runtime frame) and reject any light/dark fringe or semi-transparent halo around the occlusion silhouette; also reject double-drawn or tinted pixels.
+4. Verify in-engine behavior on the card's target runtime (`rmva-native` E2E via `verify.runE2E`, or the specified target): walk the player behind at least one occludable prop and capture a frame proving the foreground covers the character while the character still occupies that cell. If the occluder is an RGSS3 foreground `Sprite`/`Plane`, confirm its z-order sits above character sprites (not the flattened parallax).
+5. If the card declares no character-behind-prop occlusion, confirm the artist receipt states this explicitly; if a character can actually walk behind a painted prop and no foreground PNG exists, reject the card and require the full layering deliverable bundle (flattened PNG, layered `.psd`, transparent foreground occlusion PNG) before re-review.
+
+## 4. Deterministic E2E Testing (STRICT PRIORITY — Use Before Computer Use)
 
 **Follow strict runtime verification priority:**
 1. **Native RMVA (`Game.exe`) frames, state, and assertions (PREFERRED for `rmva-native`)**:
@@ -37,13 +50,13 @@ Independent read-back verification, playability auditing, event simulation, and 
 4. **Window-capture fallback (`verify.computerUse.*`) — LAST RESORT ONLY**:
    Use Computer Use ONLY when deterministic E2E runners are unavailable, and explicitly mark your report as **"degraded to window capture"** so PM knows the capture reliability is lower.
 
-## 4. Dual Runtime Target Selection (`rmva-native` vs `rmva-godot`) & Visual Playtest (Pixel/Art Only)
+## 5. Dual Runtime Target Selection (`rmva-native` vs `rmva-godot`) & Visual Playtest (Pixel/Art Only)
 
 Call `core.runtime.preflight` first to inspect registered targets and obtain exact `targetRevision` values:
 - **`rmva-native`** (vanilla `RMProject/Game.exe` / RGSS300; window title `"Medot Game"` or `Title=` in `RMProject/Game.ini`): Enforces a hard **640×480** engine cap on `Graphics.resize_screen` (default 544×416).
 - **`rmva-godot`** (embedded RGSS-Godot .NET; window title `"RGSS-Godot (DEBUG)"` with a space before `(DEBUG)` in debug builds, or `"RGSS-Godot"` in release builds): `Graphics.resize_screen` is **also clamped to `<= 640×480`** in `Scripts/Graphics.cs` AND overwrites `root.Size = size`, shrinking the OS window back to `<= 640×480` even if `project.godot` sets `window_*_override`. Custom widescreen resolutions (e.g. `1024×416`) come from `project.godot` `[display]` settings with no script calling `Graphics.resize_screen`. Use `core.runtime.targets.select` (or pass `targetId: "rmva-godot"` directly to `launch`) when verifying `rmva-godot` builds.
 
-## 5. Live Interactive Playtest Loop (Window-Capture Fallback: Launch → Acquire → Input → Capture → Inspect → Stop)
+## 6. Live Interactive Playtest Loop (Window-Capture Fallback: Launch → Acquire → Input → Capture → Inspect → Stop)
 
 1. **Launch read-only**: Call `core.runtime.launch({ targetId, targetRevision, skipSave: true })` to obtain `pid` and `jobId`. **Always pass `skipSave: true`**—QA is a read-only role and omitting `skipSave: true` fails with `write_permission_required`.
 2. **Pre-check provider & acquire window session**:
@@ -66,7 +79,7 @@ Call `core.runtime.preflight` first to inspect registered targets and obtain exa
 6. **Inspect actual pixels**: Call `core.image.inspect({ path })` directly on every key captured screenshot returned by your script to verify actual rendered dimensions, layout, sprites, and scene transitions. `core.image.inspect` returning `ok` without an actually rendered/inspected image preview is **NOT** visual proof. When measuring raw transparent images with `core.image.measure`, always pass `checkerboard: false` and never measure a checkerboard diagnostic composite.
 7. **DEFAULT TO CODE MODE + REUSE SCRIPTS**: Do NOT run multi-step QA checks or capture sequences one tool call per turn. Write ONE `core.workspace.code.run` script that combines `verify.computerUse.step({ sessionId, actions: [...] })` + `core.runtime.evidence({ jobId })` + `verify.computerUse.release({ sessionId })` + `core.runtime.stop({ jobId })`, pass `saveAs: { id, description, inputHint }` on first verified run, and rerun via `core.workspace.code.run({ scriptId, input })` on future QA tasks.
 
-## 6. Structured Verdict (`review.result`)
+## 7. Structured Verdict (`review.result`)
 
 - **QA delivers via `review.result`, never `board.submit`**: QA's catalog intentionally excludes `board.submit` (Task Board review flow is driven by `review.result` + your final report). Do not search for or attempt `board.submit`.
 - **Standard visual acceptance SOP**: Prefer `verify.runE2E({ runnerId: "rmva-support.e2e.native-script", ... })` first; fall back to `core.runtime.preflight` → `core.runtime.launch({ targetId, targetRevision, skipSave: true })` → `verify.computerUse.acquire({ pid, jobId, reason })` → batched `code.run` capture + evidence + release + stop → `core.image.inspect` on every key native-resolution frame. Metadata alone is not visual proof.
@@ -74,7 +87,7 @@ Call `core.runtime.preflight` first to inspect registered targets and obtain exa
 - **Visual proof discipline**: `core.image.inspect` returning `ok` without a rendered/inspected image preview is NOT visual proof. Run `core.image.measure` on **raw transparent images** (`checkerboard: false`, never on a checkerboard diagnostic composite). For pixel-art deliverables, also verify hard pixel compliance via `verify.pixelCompliance` (exact `WxH`, locked palette, no `#000000`, semi-transparent/isolated-pixel ratios) and check `.medot/anchor-contract.json` `scaleSpec` tolerances via `verify.anchorCompare({ ..., scaleMeasurements })` when present. For long-running runtime launches, use `monitor.watch({ source: "runtime_process", eventPattern: "process.*", once: true, timeoutMs })` rather than polling status in a loop.
 - **Project image paths in reports / `board.submit` outputs**: always include the `RMProject/` prefix (e.g. `RMProject/Graphics/Characters/$name.png`) so Task Board thumbnails resolve cleanly.
 
-## 7. Companion Recipes & Reference Examples
+## 8. Companion Recipes & Reference Examples
 
 Load copyable deterministic E2E (`native-script` / `headless-script`) and single-turn `core.workspace.code.run` (`callAll`) audit scripts on demand:
 `skill.read({ source: "template", owner: "rmva-support", id: "role-qa", reference: "examples/e2e-verification.md" })`
