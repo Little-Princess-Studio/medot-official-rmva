@@ -52,6 +52,53 @@ describe('nativeE2EDriver', () => {
     expect(patched.map((s) => s.name)).toEqual(['Custom', '__MedotNativeE2EDriver']);
   });
 
+  it('wraps rgss_main to capture uncaught errors, backtrace, and exit cleanly', () => {
+    const src = buildNativeRmvaE2ERubyDriver({
+      resultRelativePath: '__medot_e2e_result.json',
+      screenshotsRelativeDir: '__medot_e2e_shots',
+      steps: [{ kind: 'snapshot', label: 'ready' }]
+    });
+
+    expect(src).toContain('alias _medot_e2e_rgss_main rgss_main');
+    expect(src).toContain('def rgss_main(&block)');
+    expect(src).toContain('rescue SystemExit');
+    expect(src).toContain('rescue Exception => e');
+    expect(src).toContain('MedotNativeE2E.finish("#{e.class}: #{e.message}", e.backtrace, 1)');
+    expect(src).toContain('def self.finish(err = nil, backtrace = nil, exit_code = 0)');
+    expect(src).toContain('exit!(1)');
+    expect(src).toContain('@backtrace = backtrace.first(MAX_BACKTRACE_LINES) if backtrace.is_a?(Array)');
+    expect(src).toContain('payload["backtrace"] = @backtrace if @backtrace');
+    expect(src).toContain('SceneManager.exit');
+  });
+
+  it('overrides msgbox and msgbox_p to record into msgboxes without opening dialogs', () => {
+    const src = buildNativeRmvaE2ERubyDriver({
+      resultRelativePath: '__medot_e2e_result.json',
+      screenshotsRelativeDir: '__medot_e2e_shots',
+      steps: [{ kind: 'snapshot', label: 'ready' }]
+    });
+
+    expect(src).toContain('@msgboxes = []');
+    expect(src).toContain('def self.record_msgbox(args)');
+    expect(src).toContain('MAX_MSGBOXES = 50');
+    expect(src).toContain('MAX_MSGBOX_CHARS = 1000');
+    expect(src).toContain('def msgbox(*args)');
+    expect(src).toContain('def msgbox_p(*args)');
+    expect(src).toContain('MedotNativeE2E.record_msgbox(args)');
+    expect(src).toContain('payload["msgboxes"] = @msgboxes if @msgboxes && !@msgboxes.empty?');
+  });
+
+  it('avoids Ruby 2.0+ only syntax in the generated driver', () => {
+    const src = buildNativeRmvaE2ERubyDriver({
+      resultRelativePath: '__medot_e2e_result.json',
+      screenshotsRelativeDir: '__medot_e2e_shots',
+      steps: [{ kind: 'ruby', label: 'noop', code: '1' }]
+    });
+
+    expect(src).not.toMatch(/\bprepend\b/);
+    expect(src).not.toContain('&.');
+  });
+
   it('rejects steps using type instead of kind or unknown kinds without silent fallback', () => {
     const badType = validateAndNormalizeE2ESteps([{ type: 'keyPress', key: 'Enter' }]);
     expect(badType.ok).toBe(false);
