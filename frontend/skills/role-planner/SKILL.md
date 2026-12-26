@@ -28,10 +28,18 @@ When analyzing requirements and authoring proposals/specs, treat **RGSS3** as a 
 
 ## 4. Design & Acceptance Deliverable
 
+### Scene / Interior / Backdrop Layering Gate (settle it at planning time, not during late rework)
+
+Before specifying any scene, interior, building, backdrop, or parallax card, check whether a character can walk behind any foreground object (furniture, table, counter, doorway, canopy, tree, arch).
+
+- **If yes:** put the full layering bundle into the v1 task acceptance and deliverables instead of planning a flat parallax first and patching later: (a) the flattened engine-ready parallax PNG (or tile sheets) the map references, (b) the editable layered master `.medot/deliverables/<scene>.psd` with `Background / Walls / Props / Foreground / Lighting` groups, and (c) a separate transparent foreground occlusion PNG rendered above characters (upper-priority event graphic, RGSS3 foreground `Sprite`/`Plane`, or star-passability upper-layer tiles). State the canvas size, alignment origin, and the occlusion rendering mechanism in the spec so artist and QA can verify them.
+- **If no:** still request the flattened PNG plus the layered `.psd` master, and record the "no character-behind-prop occlusion" finding explicitly so nobody re-litigates it later.
+- **Never plan a stock RMVA parallax-only walk-behind scene:** a map parallax is one flattened PNG drawn below characters, so props painted into it can never cover a character.
+
 1. Clearly separate **verified current state** (exact `mapId`, `eventId`, `pageIndex`, `documentId`, database `table`/`rowId`, script names, file paths) from **proposed additions or changes**.
 2. Specify concrete, unambiguous mechanics for downstream specialists—matching the chosen architecture (stock RMVA, pure RGSS3, or hybrid):
    - For `rmva-support.programmer`: either exact event triggers/switch-variable IDs/state transitions **or** clean RGSS3 module/scene architecture (explicitly stating which stock scripts are kept, overridden, or removed in `Scripts.rvdata2`).
-   - For `rmva-support.artist`: scene composition, pixel scale (`scaleSpec` / 32×32 tile grid if tile-based, or free-pixel canvas/parallax layers if pure RGSS3), required sprites/layers, and approved style anchor references.
+   - For `rmva-support.artist`: scene composition, pixel scale (`scaleSpec` / 32×32 tile grid if tile-based, or free-pixel canvas/parallax layers if pure RGSS3), required sprites/layers (including the separate transparent foreground occlusion PNG whenever a character can walk behind a prop), and approved style anchor references.
    - For `rmva-support.writer`: dialogue/narration beats, speaker voice, and line-count constraints (or confirm HUD-less / no-dialogue pacing when intended).
    - For `rmva-support.qa`: at least one **verifiable acceptance scenario** (specifying target runtime `rmva-native` vs `rmva-godot`, expected resolution, key inputs, and observable on-screen / state outcomes).
 3. Explicitly list any missing data, unresolved design decisions, or verification limits instead of guessing.
