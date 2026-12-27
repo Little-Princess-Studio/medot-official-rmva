@@ -191,6 +191,10 @@ module MedotNativeE2E
     ${stepSpecs.join(',\n    ')}
   ]
 
+  MAX_MSGBOXES = 50
+  MAX_MSGBOX_CHARS = 1000
+  MAX_BACKTRACE_LINES = 20
+
   @started = false
   @finished = false
   @frame = 0
@@ -200,8 +204,20 @@ module MedotNativeE2E
   @results = []
   @failed = false
   @error = nil
+  @backtrace = nil
+  @msgboxes = []
   @forced_keys = {}
   @prev_forced_keys = {}
+
+  def self.record_msgbox(args)
+    return nil if @msgboxes.length >= MAX_MSGBOXES
+    text = args.map { |a| a.to_s }.join(" ")
+    text = text[0, MAX_MSGBOX_CHARS] if text.length > MAX_MSGBOX_CHARS
+    @msgboxes << text
+    nil
+  rescue Exception
+    nil
+  end
 
   def self.json_escape(str)
     s = str.to_s
@@ -358,21 +374,32 @@ module MedotNativeE2E
       "frames" => @frame,
       "steps" => @results
     }
+    payload["backtrace"] = @backtrace if @backtrace
+    payload["msgboxes"] = @msgboxes if @msgboxes && !@msgboxes.empty?
     File.open(RESULT_PATH, "wb") { |f| f.write(to_json(payload)) }
   rescue Exception
   end
 
-  def self.finish(err = nil)
+  def self.finish(err = nil, backtrace = nil, exit_code = 0)
     return if @finished
     @finished = true
-    @error = err if err
-    @failed = true if err
+    if err
+      @error = err
+      @failed = true
+      @backtrace = backtrace.first(MAX_BACKTRACE_LINES) if backtrace.is_a?(Array)
+    end
     @forced_keys.clear
     write_result
-    if defined?(SceneManager) && SceneManager.respond_to?(:exit)
+    if err
+      begin
+        exit!(1)
+      rescue Exception
+        exit(1)
+      end
+    elsif defined?(SceneManager) && SceneManager.respond_to?(:exit)
       SceneManager.exit
     else
-      exit(0)
+      exit(exit_code.to_i)
     end
   end
 
@@ -469,7 +496,43 @@ module MedotNativeE2E
 
     finish(nil)
   rescue Exception => e
-    finish("#{e.class}: #{e.message}")
+    finish("#{e.class}: #{e.message}", e.backtrace, 1)
+  end
+end
+
+module Kernel
+  unless method_defined?(:_medot_e2e_msgbox) || private_method_defined?(:_medot_e2e_msgbox)
+    def msgbox(*args)
+      MedotNativeE2E.record_msgbox(args)
+    end
+
+    def msgbox_p(*args)
+      MedotNativeE2E.record_msgbox(args.map { |a| a.inspect })
+    end
+
+    private :msgbox
+    private :msgbox_p
+  end
+
+  if method_defined?(:rgss_main) || private_method_defined?(:rgss_main)
+    unless method_defined?(:_medot_e2e_rgss_main) || private_method_defined?(:_medot_e2e_rgss_main)
+      alias _medot_e2e_rgss_main rgss_main
+
+      def rgss_main(&block)
+        _medot_e2e_rgss_main do
+          begin
+            block.call
+          rescue SystemExit
+            raise
+          rescue Exception => e
+            MedotNativeE2E.finish("#{e.class}: #{e.message}", e.backtrace, 1)
+          end
+        end
+      end
+
+      private :rgss_main
+      private :_medot_e2e_rgss_main
+    end
   end
 end
 
