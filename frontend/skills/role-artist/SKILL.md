@@ -22,27 +22,41 @@ Before generating any scene, tileset, or character sprite:
    - Scene layering, tileset landing with `.tileset.json` sidecars, slot binding, and deterministic map stamping in one Code Mode script:
      `skill.read({ source: "template", owner: "rmva-support", id: "role-artist", reference: "examples/tileset-and-map.md" })`
 
-### Reference Example: Atomic `canvas.applyGraphSpec` Call
+### Image Model vs Video Model Selection Matrix (Mandatory)
+
+Choose the generation model class strictly by asset type — **NEVER use a single-image model to draw a multi-frame walking sheet or continuous motion sprite grid** (unless the user explicitly requests a static concept/storyboard contact sheet):
+
+- **Use Image Models** (`qwen`, `flux`, `nano-banana`, `gpt-image`, etc.):
+  - Static scenes, empty room backdrops, interiors, exteriors, parallax backgrounds, foreground occlusion overlays, and lighting layers.
+  - Tilesets, buildings, standalone props/furniture, icons, UI elements, and item art.
+  - Single-pose character references: concept art, turnaround sheets, portraits/busts, and template appearance dressing (`qwenTemplate`).
+- **Use Video Models** (H3 `h3Walking` / `walking-video` pipeline — **not limited to walking**; it is Medot's general character-reference-to-motion-video frame-pool pipeline):
+  - **4-direction walking sprite sheets**: MUST use `rmva-walking-h3-e2e` (template dressing → 3× H3 INT8 `down/left/up` + exact `right = mirror(left)`).
+  - **Any multi-frame character motion / sprite sequence**: idle loops, attacks, emotes, carrying/sitting/bowing/speaking cutscene sequences, or custom action strips where cross-frame character identity and motion continuity matter.
+- **Mandatory User Frame Selection & Preview for ALL Sprite Sequences**:
+  - Whenever producing a video-generated sprite sequence (walking or custom motion), ALWAYS export the frame pool via `canvas.exportH3FramePool({})` and escalate to the user via `canvas.requestUserApproval({ mode: "framePick", framesDir, recommendedFrames, playbackMode, reviewBrief })` (with `playbackMode: "pingpong"` for 3-frame walking `[A, N, B, N]` or `playbackMode: "loop"` for N-frame custom action loops). This shows your recommended frames **and** lets the user browse the full frame pool, pick/adjust frames themselves, and preview the live animation before committing.
+
+### Reference Example: Atomic `canvas.applyGraphSpec` Call (Static Prop — Image Model)
 
 ```json
 {
-  "setName": "hero-walk-sprite",
+  "setName": "scene-kitchen-props",
   "clearFirst": false,
   "persist": true,
   "runAndWait": true,
   "runNodeId": "out",
   "nodes": [
     { "id": "anchor", "kind": "material", "label": "Style Anchor", "path": ".medot/design-brief-assets/style-v1.png" },
-    { "id": "prompt", "kind": "text", "label": "Prompt", "text": "16-bit pixel art 3x4 walking sprite sheet, solid magenta #ff00ff background" },
+    { "id": "prompt", "kind": "text", "label": "Prompt", "text": "16-bit pixel art old iron basin filled with steamed white rice, top-down 3/4 RPG prop, solid magenta #ff00ff background" },
     {
       "id": "gen",
       "kind": "generation",
-      "label": "Generate Sheet",
+      "label": "Generate Prop",
       "recipe": { "provider": "<from canvas.models>", "model": "<from canvas.models>", "size": "1024x1024", "prompt": "..." }
     },
     { "id": "key", "kind": "transform", "label": "Chroma Key", "transformKind": "chromaKey", "params": { "tolerance": 28 } },
-    { "id": "resize", "kind": "transform", "label": "Resize 96x128", "transformKind": "frameAdjust", "params": { "width": 96, "height": 128, "sampling": "box" } },
-    { "id": "out", "kind": "transform", "label": "$hero", "transformKind": "outputImage" }
+    { "id": "resize", "kind": "transform", "label": "Resize 32x32", "transformKind": "frameAdjust", "params": { "width": 32, "height": 32, "sampling": "box" } },
+    { "id": "out", "kind": "transform", "label": "!prop-rice-basin", "transformKind": "outputImage" }
   ],
   "edges": [
     { "source": "anchor", "target": "gen", "targetOrder": 0 },
