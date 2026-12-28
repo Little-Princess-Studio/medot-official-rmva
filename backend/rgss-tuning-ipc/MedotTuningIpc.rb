@@ -115,7 +115,12 @@ module MedotTuningIpc
   end
 
   def self.dispatch_json(raw)
-    return unless raw && raw.include?('"type":"set"')
+    return unless raw
+    if raw.include?('"type":"stage.') && defined?(MedotStageEdit) && MedotStageEdit.respond_to?(:handle_ipc_message)
+      MedotStageEdit.handle_ipc_message(raw)
+      return
+    end
+    return unless raw.include?('"type":"set"')
     key_match = raw.match(/"key"\s*:\s*"([^"]+)"/)
     val_match = raw.match(/"value"\s*:\s*([^,}]+)/)
     return unless key_match && val_match
