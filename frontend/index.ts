@@ -6,7 +6,8 @@ import { isWindows, joinPaths } from '@core/utils/path';
 import { readRmConf } from './readRmConf';
 import { resolveRmvaProjectRoot } from './rmvaProjectRoot';
 import { resolveProjectRtpPath } from './rtpResolver';
-import { createRmvaEditorComponents } from './editorSurfaces';
+import { createRmvaEditorComponents, RGSS_STAGE_SYNC_CARD_COMPONENT } from './editorSurfaces';
+import { exportRubyStageConstants } from './stage/exportRubyStageConstants';
 import { ensureRmvaDatabaseWidgetsRegistered } from './database/registerRmvaWidgets';
 import { ensureRmvaEventNodesRegistered, rmvaNodeDefinitions } from './nodes/registerRmvaNodes';
 import { createRmvaCommandHandlers } from './commands';
@@ -48,7 +49,8 @@ export {
   commonEventId
 } from './database/eventConvert';
 export { rmvaSchemas } from './schemas/schemas';
-export { RmvaMapEditor, RmvaMapEventEditor, RmvaCreationOptions, RmvaGodotCreationOptions } from './editorSurfaces';
+export { RmvaMapEditor, RmvaMapEventEditor, RmvaCreationOptions, RmvaGodotCreationOptions, RgssStageSyncCard } from './editorSurfaces';
+export { exportRubyStageConstants };
 export { scaffoldRmva, scaffoldRmvaGodot };
 export { rmvaAssetLandingProvider } from './assetLanding';
 export { insertWalkingWorkflow } from './templateCanvasWorkflows';
@@ -58,12 +60,34 @@ export { insertTilemapWorkflow } from '@medot/asset-workflows/tilemap';
 export { insertInteriorSceneLayeringWorkflow, insertOutdoorSceneLayeringWorkflow };
 export { registerRmvaProjectWorkflow };
 
+const RMVA_STAGE_EXTENSIONS = [
+  {
+    id: 'rmva.cutscene-stage',
+    label: 'RMVA Cutscene Stage',
+    templateIds: ['rmva'],
+    overlays: [
+      { id: 'rmva.tile-grid-32', label: '32x32 Tile Grid', defaultEnabled: true },
+      { id: 'rmva.dialogue-safe-zone', label: '4-Line Dialogue Safe Zone', defaultEnabled: true }
+    ],
+    trackTypes: [
+      { id: 'rmva.dialogue', label: 'Dialogue Beat', colorToken: '--medot-purple' }
+    ],
+    inspectorCards: [
+      { id: 'rmva.rgss-sync', label: 'RGSS3 Script Sync', component: RGSS_STAGE_SYNC_CARD_COMPONENT, order: 10 }
+    ],
+    adapters: [
+      { id: 'rmva.export-ruby-const', label: 'Export Ruby Stage Constants', handler: 'exportRubyStageConstants' }
+    ]
+  }
+];
+
 export const manifest: PluginManifest = {
   ...manifestJson as PluginManifest,
   contributes: {
     ...(manifestJson as PluginManifest).contributes,
-    schemas: [{ id: 'rmva-database', displayName: 'RMVA Database', icon: 'database', tables: rmvaSchemas }]
-  }
+    schemas: [{ id: 'rmva-database', displayName: 'RMVA Database', icon: 'database', tables: rmvaSchemas }],
+    stageExtensions: RMVA_STAGE_EXTENSIONS
+  } as PluginManifest['contributes']
 };
 
 export function resolveRmvaProjectTemplates(windowsHost: boolean = isWindows()): NonNullable<NonNullable<PluginManifest['contributes']>['projectTemplates']> {
