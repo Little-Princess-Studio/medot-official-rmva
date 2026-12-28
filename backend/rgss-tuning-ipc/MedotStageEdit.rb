@@ -110,53 +110,29 @@ module MedotStageEdit
     id = requested_stage_id
     return false if id.nil?
     connect_and_hello(id)
-    SceneManager.goto(Scene_MedotStageEdit) if defined?(SceneManager)
+    if defined?(SceneManager) && defined?(Scene_MedotStageEdit)
+      SceneManager.goto(Scene_MedotStageEdit)
+      return true
+    end
+    run_standalone_loop
     true
   end
-end
 
-class Scene_MedotStageEdit < Scene_Base
-  def start
-    super
-    @stage_id = MedotStageEdit.requested_stage_id || 'default'
-    @overlay_sprite = Sprite.new
-    @overlay_sprite.z = 9000
-    @overlay_sprite.bitmap = Bitmap.new(Graphics.width, Graphics.height)
-    redraw_overlays
-  end
-
-  def update
-    super
-    MedotTuningIpc.poll if defined?(MedotTuningIpc)
-    if MedotStageEdit.consume_dirty!
-      redraw_overlays
-    end
-  end
-
-  def terminate
-    if @overlay_sprite
-      @overlay_sprite.bitmap.dispose if @overlay_sprite.bitmap
-      @overlay_sprite.dispose
-    end
-    super
-  end
-
-  def redraw_overlays
-    bmp = @overlay_sprite.bitmap
+  def self.draw_overlays(bmp)
     bmp.clear
     w = Graphics.width
     h = Graphics.height
-    if MedotStageEdit.overlays['core.grid16']
+    if @overlays['core.grid16']
       c = Color.new(255, 255, 255, 18)
       (0...w).step(16) { |x| bmp.fill_rect(x, 0, 1, h, c) }
       (0...h).step(16) { |y| bmp.fill_rect(0, y, w, 1, c) }
     end
-    if MedotStageEdit.overlays['rmva.tile-grid-32']
+    if @overlays['rmva.tile-grid-32']
       c = Color.new(188, 140, 255, 48)
       (0...w).step(32) { |x| bmp.fill_rect(x, 0, 1, h, c) }
       (0...h).step(32) { |y| bmp.fill_rect(0, y, w, 1, c) }
     end
-    if MedotStageEdit.overlays['rmva.dialogue-safe-zone']
+    if @overlays['rmva.dialogue-safe-zone']
       box_h = 96
       box_y = h - box_h - 16
       bmp.fill_rect(16, box_y, w - 32, box_h, Color.new(13, 17, 23, 130))
@@ -165,6 +141,59 @@ class Scene_MedotStageEdit < Scene_Base
       bmp.fill_rect(16, box_y + box_h - 1, w - 32, 1, border)
       bmp.fill_rect(16, box_y, 1, box_h, border)
       bmp.fill_rect(w - 17, box_y, 1, box_h, border)
+    end
+  end
+
+  def self.run_standalone_loop
+    id = requested_stage_id || 'default'
+    connect_and_hello(id)
+    bg = Sprite.new
+    bg.z = 0
+    bg.bitmap = Bitmap.new(Graphics.width, Graphics.height)
+    bg.bitmap.fill_rect(0, 0, Graphics.width, Graphics.height, Color.new(25, 26, 40))
+    overlay = Sprite.new
+    overlay.z = 9000
+    overlay.bitmap = Bitmap.new(Graphics.width, Graphics.height)
+    draw_overlays(overlay.bitmap)
+    Graphics.transition
+    loop do
+      Graphics.update
+      Input.update
+      break if Input.trigger?(:B)
+      draw_overlays(overlay.bitmap) if consume_dirty!
+    end
+  ensure
+    [overlay, bg].each do |sp|
+      next unless sp
+      sp.bitmap.dispose if sp.bitmap
+      sp.dispose
+    end
+  end
+end
+
+if defined?(Scene_Base)
+  class Scene_MedotStageEdit < Scene_Base
+    def start
+      super
+      @stage_id = MedotStageEdit.requested_stage_id || 'default'
+      @overlay_sprite = Sprite.new
+      @overlay_sprite.z = 9000
+      @overlay_sprite.bitmap = Bitmap.new(Graphics.width, Graphics.height)
+      MedotStageEdit.draw_overlays(@overlay_sprite.bitmap)
+    end
+
+    def update
+      super
+      MedotTuningIpc.poll if defined?(MedotTuningIpc)
+      MedotStageEdit.draw_overlays(@overlay_sprite.bitmap) if MedotStageEdit.consume_dirty!
+    end
+
+    def terminate
+      if @overlay_sprite
+        @overlay_sprite.bitmap.dispose if @overlay_sprite.bitmap
+        @overlay_sprite.dispose
+      end
+      super
     end
   end
 end

@@ -1,6 +1,7 @@
 # Self-authored Medot starter for the RGSS3 runtime. No RPG Maker scripts/assets.
 module MedotBootstrap
   def self.run
+    return if defined?(MedotStageEdit) && MedotStageEdit.boot_if_requested!
     system = load_data('Data/System.rvdata2')
     map = load_data(sprintf('Data/Map%03d.rvdata2', system.start_map_id))
     tilesets = load_data('Data/Tilesets.rvdata2')
