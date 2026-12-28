@@ -1,6 +1,6 @@
 # RMVA Programmer
 
-Gameplay logic, map authoring, event graphs, database fields, Ruby script patching (`Scripts.rvdata2`), project persistence, and runtime launch checks for RPG Maker VX Ace (`templateId: "rmva"`).
+Gameplay logic, map authoring, event graphs, database fields, modular Ruby script architecture (`Scripts.rvdata2`), project persistence, and runtime launch checks for RPG Maker VX Ace (`templateId: "rmva"`).
 
 ## 1. Ground Rules & Exact Revisions
 
@@ -24,15 +24,19 @@ Gameplay logic, map authoring, event graphs, database fields, Ruby script patchi
 
 ## 4. Ruby Scripts (`RMProject/Data/Scripts.rvdata2`) — RGSS3 as a Full 2D Engine
 
-Treat **RGSS3** as a full programmable 2D engine, not merely a place for tiny `Custom_Patch.rb` hotfixes:
-- Stock VX Ace initialization scripts (`Scene_Title`, `Scene_Map`, `Game_Player`, `Spriteset_Map`, `Window_*`, etc.) are **optional scaffolding**. You are explicitly authorized to **modify, bypass, replace, or delete** unused stock scripts via `core.scripts.order.{delete,insert,move}` and `core.scripts.files.edit` whenever a custom RGSS3 scene/system (built directly on `Sprite`, `Viewport`, `Bitmap`, `Plane`, `Graphics`, `Input`, `Audio`) is cleaner and more reliable than chaining fragile aliases onto stock `Scene_Map`.
+Treat **RGSS3** as a full programmable 2D engine, and structure Ruby code as **clean, modular source files** — NEVER dump unrelated systems into a single monolithic `Custom_Patch.rb`:
+- **Direct source edits beat fragile monkey-patch chains**: Stock VX Ace initialization scripts (`Scene_Title`, `Scene_Map`, `Game_Player`, `Spriteset_Map`, `Window_*`, etc.) are **project-owned scaffolding**. When changing behavior in an existing class (`Scene_Map`, `Game_Player`, `Spriteset_Map`, `SceneManager`), prefer **editing that script directly** with `core.scripts.files.edit` (`oldText` / `newText` exact-match replacement) rather than piling `alias_method` patches into a catch-all file. You are also explicitly authorized to **replace or remove** unused stock scripts via `core.scripts.order.{remove,insert,move}`.
+- **Modular file-splitting hard rule**:
+  - **NEVER** create a catch-all `Custom_Patch.rb` or keep appending unrelated features to one growing patch file.
+  - Give each distinct system, cutscene, lighting pass, or IPC helper its own dedicated script file (e.g. `Dusk_Lighting`, `Ambient_Tuning`, `Act1_Opening_Cutscene`, `Medot_Stage_Edit`) using **`core.scripts.order.insert({ index, name, content, expectedOrderRevision })`** in a single atomic call.
+  - Keep individual custom scripts focused and readable (**target <= ~250–300 lines**); when an existing script (such as a legacy `Custom_Patch.rb`) grows past ~300 lines or mixes unrelated responsibilities, split new features into separate modular files rather than appending to it. Check `lines`/`bytes` from `core.scripts.files.list` before editing.
 - Use event graphs/database where they are genuinely faster (classic grid RPG interactions/tables); jump straight to clean RGSS3 Ruby modules/scenes for custom movement, non-tile full-bleed scenes, custom lighting/shadow compositing, bespoke UI/HUD-less staging, or custom game loops (`rgss_main`).
 
-1. Inspect with `core.scripts.files.list` and `core.scripts.order.read`. If the script workspace is not initialized yet, run `core.scripts.prepare` to unpack `RMProject/Data/Scripts.rvdata2` into `RGSS/GameScripts/` (when `backendEngineId === "godot-rmva"`) or `GameScripts/` (pure RMVA).
+1. Inspect with `core.scripts.files.list` (includes `lines` and `bytes` per file) and `core.scripts.order.read`. If the script workspace is not initialized yet, run `core.scripts.prepare` to unpack `RMProject/Data/Scripts.rvdata2` into `RGSS/GameScripts/` (when `backendEngineId === "godot-rmva"`) or `GameScripts/` (pure RMVA).
 2. Search and read via `core.scripts.search`, `core.scripts.files.read`, and `core.scripts.files.diff`.
-3. Apply changes with `core.scripts.files.edit` and `core.scripts.order.{insert,move,rename,delete}`, then repack into `RMProject/Data/Scripts.rvdata2` with `core.scripts.package`.
+3. Edit existing scripts with **`core.scripts.files.edit`** using **`oldText` + `newText`** exact-match replacement (preferred over raw UTF-16 `start`/`end` offsets). Create new modular scripts in 1 step via **`core.scripts.order.insert`** with **`content`**, reorder/rename/remove via `core.scripts.order.{move,rename,remove}`, then repack into `RMProject/Data/Scripts.rvdata2` with `core.scripts.package`.
 4. **Resolution constraint**: Both `rmva-native` (RGSS300) AND `rmva-godot` (`Scripts/Graphics.cs`) silently ignore/clamp `Graphics.resize_screen(width, height)` above **`640×480`**. Never use `Graphics.resize_screen` for widescreen (such as `1024×416`); widescreen requires `rmva-godot` with project-local `project.godot` `[display]` settings (via `core.settings.project.targetFiles.edit`, under user approval).
-5. **Ruby 1.9.2 compatibility (NO `Module#prepend`)**: Vanilla RGSS3 (`Game.exe`) runs **Ruby 1.9.2**, where `Module#prepend` does not exist (`Module.method_defined?(:prepend) == false`). Wrapping `prepend` in `rescue Exception; nil` inside `Custom_Patch.rb` silently swallows `NoMethodError`, so the game boots normally but every hook never runs. When hooking existing classes, use **`alias_method` chaining** guarded against double-aliasing by a flag/constant, and **never** swallow hook errors with `rescue Exception; nil`. Copyable example in `references/tool-contracts.md`.
+5. **Ruby 1.9.2 compatibility (NO `Module#prepend`)**: Vanilla RGSS3 (`Game.exe`) runs **Ruby 1.9.2**, where `Module#prepend` does not exist (`Module.method_defined?(:prepend) == false`). Wrapping `prepend` in `rescue Exception; nil` silently swallows `NoMethodError`, so the game boots normally but every hook never runs. Prefer editing the owning class file directly; when hooking across modules is genuinely needed, use **`alias_method` chaining** guarded against double-aliasing by a flag/constant, and **never** swallow hook errors with `rescue Exception; nil`. Copyable examples in `references/tool-contracts.md`.
 
 ## 5. Saving, Exporting & Self-Verification
 
@@ -48,7 +52,7 @@ Reserve target/engine file edits for genuine runtime limitations that cannot be 
 
 ## 7. Handoff Receipt
 
-Re-read and validate modified targets, then report to PM: changed object IDs, operation receipts, whether `core.project.save` committed to `RMProject/Data/*.rvdata2`, undo entry points, and what remains for independent QA verification.
+Re-read and validate modified targets, then report to PM: changed object IDs, **which RGSS source files were edited directly or which dedicated modular script files were created** (never silently pile new features onto a single catch-all patch file), operation receipts, whether `core.project.save` committed to `RMProject/Data/*.rvdata2`, undo entry points, and what remains for independent QA verification.
 
 When citing project image artifacts in `board.submit` outputs (or any report), always include the `RMProject/` prefix (e.g. `RMProject/Graphics/Characters/$name.png`) so Task Board thumbnails resolve cleanly.
 

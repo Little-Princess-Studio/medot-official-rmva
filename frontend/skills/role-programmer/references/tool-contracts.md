@@ -32,11 +32,14 @@ Quick reference for the exact arguments, return shapes, and common validation er
 
 ## 5. `core.scripts.*` (`RMProject/Data/Scripts.rvdata2`)
 
-- **Real tool names** (there is NO `rmva-support.scripts.list`):
+- **Real tool names** (there is NO `rmva-support.scripts.list` and NO `core.scripts.order.delete`):
   - `core.scripts.prepare` — unpack `RMProject/Data/Scripts.rvdata2` into `RGSS/GameScripts/` (`godot-rmva`) or `GameScripts/` (pure RMVA) if not yet unpacked.
-  - `core.scripts.files.list`, `core.scripts.order.read`, `core.scripts.search`, `core.scripts.files.read`, `core.scripts.files.diff`.
-  - `core.scripts.files.edit`, `core.scripts.order.{insert,move,rename,delete}`, `core.scripts.package` (repacks back into `RMProject/Data/Scripts.rvdata2`).
-- **RGSS3 runs Ruby 1.9.2 (NO `Module#prepend`)**: Vanilla `Game.exe` / RGSS300 does not have `Module#prepend` (`Module.method_defined?(:prepend) == false`). Wrapping `prepend` in `rescue Exception; nil` inside `Custom_Patch.rb` silently swallows `NoMethodError`, so hooks never run while the game boots normally. Always use guarded `alias_method` chaining and never swallow hook errors with `rescue Exception; nil`:
+  - `core.scripts.files.list` (returns `file`, `id`, `lines`, `bytes` per script), `core.scripts.order.read`, `core.scripts.search`, `core.scripts.files.read`, `core.scripts.files.diff`.
+  - `core.scripts.files.edit` — **prefer `oldText` + `newText` exact-match replacement** (unique match validated on server, zero UTF-16 offset math; `start`/`end`/`replacement` remains supported for legacy callers).
+  - `core.scripts.order.insert` — **supports optional `content`** to create and populate a new modular script file in ONE atomic call (`{ index, name, content, expectedOrderRevision }`).
+  - `core.scripts.order.{move,rename,remove,include,save}`, `core.scripts.package` (repacks back into `RMProject/Data/Scripts.rvdata2`).
+- **Modular coding rule**: Edit stock RGSS source files directly (`Scene_Map.rb`, `Game_Player.rb`, etc.) via `oldText`/`newText` when modifying existing classes, and put each independent system/cutscene in its own focused script file (`<= ~250–300` lines) via `core.scripts.order.insert({ ..., content })` instead of appending everything into a single `Custom_Patch.rb`.
+- **RGSS3 runs Ruby 1.9.2 (NO `Module#prepend`)**: Vanilla `Game.exe` / RGSS300 does not have `Module#prepend` (`Module.method_defined?(:prepend) == false`). Wrapping `prepend` in `rescue Exception; nil` silently swallows `NoMethodError`, so hooks never run while the game boots normally. Prefer direct source edits; when hooking is needed, use guarded `alias_method` chaining and never swallow hook errors:
 
 ```ruby
 unless Scene_Map.method_defined?(:medot_orig_update)
