@@ -1,5 +1,6 @@
 module MedotStageEdit
   @stage_id = nil
+  @selected_entity_id = nil
   @overlays = {
     'core.grid16' => true,
     'rmva.tile-grid-32' => true,
@@ -7,6 +8,7 @@ module MedotStageEdit
   }
   @seek_t = 0.0
   @playing = false
+  @timeline_raw = nil
   @patches = {}
   @dirty = false
 
@@ -20,6 +22,10 @@ module MedotStageEdit
     !requested_stage_id.nil?
   end
 
+  def self.selected_entity_id
+    @selected_entity_id
+  end
+
   def self.overlays
     @overlays
   end
@@ -30,6 +36,10 @@ module MedotStageEdit
 
   def self.playing?
     @playing
+  end
+
+  def self.timeline_raw
+    @timeline_raw
   end
 
   def self.patches
@@ -56,9 +66,9 @@ module MedotStageEdit
     MedotTuningIpc.start('rmva-stage-edit')
     send_raw(
       "{\"type\":\"stage.hello\",\"token\":\"#{ENV['MEDOT_TUNING_IPC_TOKEN'] || ''}\"," \
-      "\"stageId\":\"#{stage_id}\",\"engine\":\"rgss3\"," \
+      "\"stageId\":\"#{stage_id}\",\"engine\":\"rmva-native\",\"targetName\":\"rmva-native\"," \
       "\"viewport\":{\"width\":#{Graphics.width},\"height\":#{Graphics.height}}," \
-      "\"capabilities\":[\"seek\",\"overlays\",\"patch\"]}"
+      "\"capabilities\":[\"patch\",\"seek\",\"state\",\"timeline\",\"overlay\",\"select\",\"reload\"]}"
     )
     true
   rescue Exception
@@ -75,18 +85,39 @@ module MedotStageEdit
   end
 
   def self.send_patch(entity_id, patch_json)
-    send_raw("{\"type\":\"stage.patch\",\"entityId\":\"#{entity_id}\",\"patch\":#{patch_json}}")
+    send_raw("{\"type\":\"stage.patch\",\"stageId\":\"#{@stage_id || ''}\",\"entityId\":\"#{entity_id}\",\"patch\":#{patch_json}}")
+  end
+
+  def self.send_select(entity_id)
+    return false if entity_id.nil? || entity_id.to_s.empty?
+    @selected_entity_id = entity_id.to_s
+    send_raw("{\"type\":\"stage.select\",\"stageId\":\"#{@stage_id || ''}\",\"entityId\":\"#{@selected_entity_id}\"}")
   end
 
   def self.handle_ipc_message(raw_msg)
     return unless raw_msg.is_a?(String)
-    if raw_msg.include?('"type":"stage.seek"')
+    if raw_msg.include?('"type":"stage.state"') || raw_msg.include?('"type":"stage.seek"')
       if (m = raw_msg.match(/"t"\s*:\s*([0-9.+-]+)/))
-        @seek_t = [[m[1].to_f, 0.0].max, 1.0].min
+        @seek_t = [m[1].to_f, 0.0].max
         @dirty = true
       end
       if (pm = raw_msg.match(/"playing"\s*:\s*(true|false)/))
         @playing = (pm[1] == 'true')
+        @dirty = true
+      end
+    elsif raw_msg.include?('"type":"stage.timeline"')
+      @timeline_raw = raw_msg
+      if (m = raw_msg.match(/"t"\s*:\s*([0-9.+-]+)/))
+        @seek_t = [m[1].to_f, 0.0].max
+      end
+      if (pm = raw_msg.match(/"playing"\s*:\s*(true|false)/))
+        @playing = (pm[1] == 'true')
+      end
+      @dirty = true
+    elsif raw_msg.include?('"type":"stage.select"')
+      if (id_m = raw_msg.match(/"entityId"\s*:\s*"([^"]+)"/))
+        @selected_entity_id = id_m[1]
+        @dirty = true
       end
     elsif raw_msg.include?('"type":"stage.overlay"')
       id_m = raw_msg.match(/"(?:overlayId|id)"\s*:\s*"([^"]+)"/)
