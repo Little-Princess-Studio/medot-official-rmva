@@ -139,7 +139,7 @@ module MedotTuningIpc
   def self.foreground_window?
     return true unless defined?(Win32API)
     @fn_get_fg ||= Win32API.new('user32', 'GetForegroundWindow', 'v', 'i')
-    @fn_get_pid ||= Win32API.new('user32', 'GetWindowThreadProcessId', 'pp', 'l')
+    @fn_get_pid ||= Win32API.new('user32', 'GetWindowThreadProcessId', 'ip', 'l')
     @fn_cur_pid ||= Win32API.new('kernel32', 'GetCurrentProcessId', 'v', 'l')
     hwnd = @fn_get_fg.call
     return false if hwnd.nil? || hwnd == 0
