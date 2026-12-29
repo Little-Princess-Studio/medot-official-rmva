@@ -185,6 +185,7 @@ pub fn create_rmva_seed() -> Result<serde_json::Value, String> {
         Ok(hex)
     };
     let tuning_hex = compress_script(include_bytes!("../rgss-tuning-ipc/MedotTuningIpc.rb"))?;
+    let stage_edit_hex = compress_script(include_bytes!("../rgss-tuning-ipc/MedotStageEdit.rb"))?;
     let bootstrap_hex = compress_script(include_bytes!("../rmva-ruby/bootstrap.rb"))?;
     seed["Scripts.rvdata2"] = serde_json::json!({
         "__id": 1,
@@ -198,7 +199,12 @@ pub fn create_rmva_seed() -> Result<serde_json::Value, String> {
             {
                 "__id": 3,
                 "__class": "Array",
-                "items": [1, "Medot bootstrap", {"__bytes": bootstrap_hex}]
+                "items": [1, "Medot_Stage_Edit", {"__bytes": stage_edit_hex}]
+            },
+            {
+                "__id": 4,
+                "__class": "Array",
+                "items": [2, "Medot bootstrap", {"__bytes": bootstrap_hex}]
             }
         ]
     });

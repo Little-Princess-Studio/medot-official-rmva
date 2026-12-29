@@ -115,7 +115,12 @@ module MedotTuningIpc
   end
 
   def self.dispatch_json(raw)
-    return unless raw && raw.include?('"type":"set"')
+    return unless raw
+    if raw.include?('"type":"stage.') && defined?(MedotStageEdit) && MedotStageEdit.respond_to?(:handle_ipc_message)
+      MedotStageEdit.handle_ipc_message(raw)
+      return
+    end
+    return unless raw.include?('"type":"set"')
     key_match = raw.match(/"key"\s*:\s*"([^"]+)"/)
     val_match = raw.match(/"value"\s*:\s*([^,}]+)/)
     return unless key_match && val_match
@@ -130,6 +135,20 @@ module MedotTuningIpc
     @started = false
     @next_retry_at = 0.0
   end
+
+  def self.foreground_window?
+    return true unless defined?(Win32API)
+    @fn_get_fg ||= Win32API.new('user32', 'GetForegroundWindow', 'v', 'i')
+    @fn_get_pid ||= Win32API.new('user32', 'GetWindowThreadProcessId', 'ip', 'l')
+    @fn_cur_pid ||= Win32API.new('kernel32', 'GetCurrentProcessId', 'v', 'l')
+    hwnd = @fn_get_fg.call
+    return false if hwnd.nil? || hwnd == 0
+    pid = [0].pack('l')
+    @fn_get_pid.call(hwnd, pid)
+    pid.unpack('l')[0] == @fn_cur_pid.call
+  rescue Exception
+    true
+  end
 end
 
 if defined?(Graphics) && !Graphics.respond_to?(:medot_tuning_orig_update)
@@ -138,6 +157,30 @@ if defined?(Graphics) && !Graphics.respond_to?(:medot_tuning_orig_update)
     def update
       MedotTuningIpc.poll
       medot_tuning_orig_update
+    end
+  end
+end
+
+# Prevent background key leakage while Medot IPC focus_keepalive keeps Graphics.update running.
+if defined?(Input) && !Input.respond_to?(:medot_fg_orig_press?)
+  module Input
+    class << self
+      alias medot_fg_orig_press? press?
+      alias medot_fg_orig_trigger? trigger?
+      alias medot_fg_orig_repeat? repeat?
+      alias medot_fg_orig_dir4 dir4
+      alias medot_fg_orig_dir8 dir8
+
+      def medot_input_allowed?
+        return true if ENV['MEDOT_TUNING_IPC_URL'].to_s.empty? && ENV['MEDOT_STAGE_EDIT_ID'].to_s.empty?
+        MedotTuningIpc.foreground_window?
+      end
+
+      def press?(sym); medot_input_allowed? ? medot_fg_orig_press?(sym) : false; end
+      def trigger?(sym); medot_input_allowed? ? medot_fg_orig_trigger?(sym) : false; end
+      def repeat?(sym); medot_input_allowed? ? medot_fg_orig_repeat?(sym) : false; end
+      def dir4; medot_input_allowed? ? medot_fg_orig_dir4 : 0; end
+      def dir8; medot_input_allowed? ? medot_fg_orig_dir8 : 0; end
     end
   end
 end
