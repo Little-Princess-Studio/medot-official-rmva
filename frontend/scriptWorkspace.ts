@@ -113,17 +113,53 @@ async function migrateNumberedScripts(directory: string, configPath: string, all
   await safeWriteFile(configPath, JSON.stringify(updated, null, 2), allowedRoot);
   for (const entry of numbered) await remove(joinPaths(directory, String(entry.file)));
 }
-export async function packRmvaScriptDirectory(project: GameProject, document?: ProjectScriptOrderDocument, context?: ToolInvocationContext): Promise<readonly { path: string; revision: string }[]> {
+function toMtimeMs(value: unknown): number | null {
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  return null;
+}
+
+export async function packRmvaScriptDirectory(
+  project: GameProject,
+  document?: ProjectScriptOrderDocument,
+  context?: ToolInvocationContext,
+  options?: { readonly skipIfUpToDate?: boolean }
+): Promise<readonly { path: string; revision: string }[]> {
   if (document) await assertCurrentScriptOrder(project, document);
   const directory = document?.directory ?? await prepareRmvaScriptDirectory(project);
-  const orderRevision = document?.revision ?? await readOrderConfig(joinPaths(directory, 'scripts.config.json'));
+  const configPath = joinPaths(directory, 'scripts.config.json');
+  const orderRevision = document?.revision ?? await readOrderConfig(configPath);
   const config = parseConfigText(orderRevision);
-  const sections: RmvaScriptSection[] = [];
-  for (const entry of config.scripts) sections.push({ ...entry, file: entry.file ?? '', source: entry.file === null ? '' : configDecoder.decode(await readFile(joinPaths(directory, entry.file))) });
   const root = await resolveRmvaProjectRoot(project.projectPath);
   const path = joinPaths(root, 'Data', 'Scripts.rvdata2');
   const stat = await lstat(path);
   if (!stat.isFile || stat.isSymlink) throw new Error('Native script archive must be a regular file, not a link');
+  if (options?.skipIfUpToDate) {
+    const archiveMtime = toMtimeMs((stat as { mtime?: unknown }).mtime);
+    const configMtime = toMtimeMs(((await lstat(configPath)) as { mtime?: unknown }).mtime);
+    if (archiveMtime !== null && configMtime !== null && configMtime <= archiveMtime) {
+      const mtimes = await Promise.all(
+        config.scripts.map(async (entry) => {
+          if (entry.file === null) return 0;
+          const fileStat = await lstat(joinPaths(directory, entry.file));
+          return toMtimeMs((fileStat as { mtime?: unknown }).mtime);
+        })
+      );
+      if (mtimes.every((ms) => ms !== null && ms <= archiveMtime)) {
+        return [{ path, revision: '' }];
+      }
+    }
+  }
+  const sections: RmvaScriptSection[] = await Promise.all(
+    config.scripts.map(async (entry) => ({
+      ...entry,
+      file: entry.file ?? '',
+      source: entry.file === null ? '' : configDecoder.decode(await readFile(joinPaths(directory, entry.file)))
+    }))
+  );
   const baseline = await readFile(path);
   const [bytes, expectedHash] = await Promise.all([packRmvaScripts(baseline, sections), byteRevision(baseline)]);
   await assertCurrentScriptOrder(project, { directory, revision: orderRevision, entries: config.scripts });
