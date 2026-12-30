@@ -304,7 +304,7 @@ describe('persisted RMVA project workflow', () => {
 
     mocks.disk.set('/project/GameScripts/scripts.config.json', encode({ version: 1, scripts: [] }));
     await target.prepare?.();
-    expect(mocks.packScripts).toHaveBeenCalledExactlyOnceWith(value);
+    expect(mocks.packScripts).toHaveBeenCalledExactlyOnceWith(value, undefined, undefined, { skipIfUpToDate: true });
   });
 
   it('keeps each native page settings when the first page is deleted and documents lack page graphs', async () => {
