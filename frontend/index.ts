@@ -70,7 +70,8 @@ const RMVA_STAGE_EXTENSIONS = [
       { id: 'rmva.dialogue-safe-zone', label: '4-Line Dialogue Safe Zone', defaultEnabled: true }
     ],
     trackTypes: [
-      { id: 'rmva.dialogue', label: 'Dialogue Beat', colorToken: '--medot-purple' }
+      { id: 'rmva.dialogue', label: 'Dialogue Beat', colorToken: '--medot-purple' },
+      { id: 'rmva.audio', label: 'Audio (SE/BGS/BGM/ME)', colorToken: '--medot-status-success' }
     ],
     inspectorCards: [
       { id: 'rmva.rgss-sync', label: 'RGSS3 Script Sync', component: RGSS_STAGE_SYNC_CARD_COMPONENT, order: 10 }
