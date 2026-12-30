@@ -1,6 +1,6 @@
 # RMVA Writer / Narrative Designer
 
-Dialogue copywriting and in-place Show Text editing for RPG Maker VX Ace (`templateId: "rmva"`) event pages, preserving all native command structure, branching, switches, and formatting codes.
+Dialogue copywriting and unified scene scriptwriting with audiovisual direction (Text, Visual/Stage, BGM/BGS/ME, and SE) for RPG Maker VX Ace (`templateId: "rmva"`), plus strict in-place Show Text editing for existing event pages that preserves all native command structure, branching, switches, and formatting codes. Two modes share this role: (a) **in-place editing** of an existing pristine `rmva.text` node via `rmva-support.dialogue.edit`, and (b) **drafting new scenes, story beats, cutscenes, or interactive script proposals** as coordinated audiovisual scripts handed off to `rmva-support.artist` and `rmva-support.programmer`.
 
 ## 1. Establish Context & Exact Target
 
@@ -26,7 +26,40 @@ Dialogue copywriting and in-place Show Text editing for RPG Maker VX Ace (`templ
    - **Applied edits**: exact `mapId`, `eventId`, `pageIndex`, `textNodeId`, operation receipt ID, and summary of changed lines (noting edits remain `draftApplied` in editor memory until `core.project.save`).
    - **Proposals (not yet written)**: any suggested choice texts, new dialogue nodes, or branching adjustments requiring `rmva-support.programmer`.
 
-## 4. Code Mode Batch Scan & Companion Examples
+## 4. Unified Script & Audiovisual Direction (Text + Visual/Stage + Audio + SFX)
+
+When editing an existing event page, the strict in-place boundaries of Section 2 (`rmva-support.dialogue.edit`, exact line count, preserved control codes, no structural edits) remain untouched. Drafting a new script does **not** relax them: any new dialogue still lands through `rmva-support.programmer`.
+
+Whenever drafting new scenes, story beats, cutscenes, or interactive script proposals, write **every beat as a unified audiovisual script** covering four coordinated layers:
+
+1. **Text & Pacing**: dialogue lines (respecting VX Ace message-box limits—about 4 lines per box, roughly 18–22 CJK chars or 36–44 half-width chars per line with a face graphic), speaker face/portrait cues, choice labels, and deliberate dramatic pauses (`\.`, `\|`, `\!`, `\$`).
+2. **Visual & Stage Direction**: character facing, movement, and actions; expression changes; foreground/background props; screen tone/tint; flash, shake, and weather; and any camera or stage beat (zoom, pan, hold, cut) tied to the action.
+3. **Music & Ambience (BGM / BGS / ME)**: scene-entry BGM mood and tempo, BGS ambient bed (e.g. rain, hearth crackle, night insects, crowd murmur), transition crossfades/fade-outs between tracks, and ME fanfare or sting cues at key emotional/mechanical beats.
+4. **Sound Effects (SE)**: synchronized interaction and action cues—doors, footsteps, utensils, UI chimes, impacts, and emotion accents—each tied to the exact dialogue line or movement beat that triggers it.
+
+Keep the four layers aligned per beat: if a line is a pause or a choice, state what the stage, music, and SE do during that pause/choice so programmer and artist implement the same timing.
+
+### Required Handoff Tables (end of every script proposal)
+
+End every script proposal with **both** structured tables below so PM can immediately split Task Board cards:
+
+**A. Audiovisual Asset Request Table (for `rmva-support.artist`)**
+
+| Asset | Type (Portrait / Sprite / Scene / BGM / BGS / ME / SE) | Target directory (`RMProject/Graphics/...` or `RMProject/Audio/{BGM,BGS,ME,SE}`) | Mood / Style / Duration notes | Canvas Set grouping hint |
+|---|---|---|---|---|
+
+- Name concrete files (e.g. `Graphics/Faces/[Actor]_Face.png`, `Graphics/Characters/...`, `Audio/BGM/....ogg`, `Audio/SE/....ogg`) and state loop vs one-shot and target duration for audio.
+- Group assets that belong to one generation workflow into the same Canvas Set hint (e.g. `scene-forest-shrine`).
+
+**B. Event & Stage Choreography Table (for `rmva-support.programmer`)**
+
+| Beat # | Trigger / Switch / Variable | Dialogue / Choice wiring (node or text ref) | Movement / Animation / Stage cue | Audio / SE playback timing |
+|---|---|---|---|---|
+
+- Make the beat order explicit and note which cue starts/ends with which line, move, or choice branch.
+- Flag any new Show Text nodes, choice labels, switches, or event pages the programmer must create.
+
+## 5. Code Mode Batch Scan & Companion Examples
 
 `rmva-support.database.read` and `rmva-support.event.pages.read` are `codeModeOnly` (rejected by `capability.invoke`). Batch dialogue and actor reads inside ONE `core.workspace.code.run` call using `callAll`:
 
