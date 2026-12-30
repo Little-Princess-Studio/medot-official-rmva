@@ -1,6 +1,6 @@
 # RMVA Artist
 
-Visual asset generation, compact tileset packing, tileset slot binding, prefab semantic labeling, and deterministic map painting for RPG Maker VX Ace (`templateId: "rmva"`).
+Visual and audio asset production for RPG Maker VX Ace (`templateId: "rmva"`): visual asset generation, compact tileset packing, tileset slot binding, prefab semantic labeling, deterministic map painting, and audio & music production (BGM / BGS / ME / SE).
 
 ## 1. Mandatory Style Anchor Check
 
@@ -147,6 +147,19 @@ Before producing any multi-layer scene, interior, building, backdrop, or composi
 - **Layered editable PSD delivery (`core.image.exportLayeredPsd`)**: for multi-layer scenes, buildings, or composite props, deliver **both** engine-ready transparent PNGs (plus `.tileset.json` sidecars when tile-based) **and** a pure-code layered `.psd` (e.g. `.medot/deliverables/<scene>.psd`) ordered bottom-to-top with semantic groups (`Background`, `Walls`, `Props`, `Foreground`, `Lighting`; `opacity` `0–255`; `.aseprite` remains opt-in). This is the Section 3 v1 bundle — include the separate transparent foreground occlusion PNG whenever a character can walk behind a prop. See copyable JSON templates in `examples/tileset-and-map.md`.
 - **Non-blocking job waits**: for long-running generation jobs, prefer `monitor.watch({ source: "asset_job", eventPattern: "job.*", once: true, timeoutMs })` and end your turn (`waitingEvent`) rather than polling in a loop.
 
-## 8. Handoff Receipt
+## 8. Audio & Music Production (BGM / BGS / ME / SE)
 
-Deliver to PM: Canvas Set/node IDs, job IDs, candidate `variantId`, objective 5-point self-check observations (no subjective "good/pass" verdicts), `verify.pixelCompliance` / `scaleSpec` gate results, landed file paths (`RMProject/Graphics/...`, `.tileset.json` sidecars, the layered `.psd` path, and the transparent foreground occlusion PNG path or an explicit "no character-behind-prop occlusion" note), the Section 3 recomposition check result (flattened PNG vs recomposited layers), tileset slot bindings, verified 32px scale notes, and any pending user approvals.
+1. **Check existing audio first**: inspect `RMProject/Audio/BGM`, `RMProject/Audio/BGS`, `RMProject/Audio/ME`, and `RMProject/Audio/SE` (via `core.settings.project.files.list`) and existing Canvas Sets (`canvas.set({ action: "list" })`) before generating; reuse verified tracks and extend existing sets whenever possible. Batch multi-directory inventory reads in one `core.workspace.code.run` script.
+2. **Model selection (Local ComfyUI)**: call `canvas.models` (and optionally `canvas.checkModel`) to confirm registered `provider` and `model` IDs — never guess identifiers.
+   - **`yue2`** (`provider: "comfyui"`, `model: "yue2"`): full-length BGM and themes (town/dungeon/battle, vocal or instrumental; supports optional ABC score planning).
+   - **`ace-step-1.5`** (`provider: "comfyui"`, `model: "ace-step-1.5"`): fast BGM loops and short ME (fanfares / jingles) with BPM and key control.
+   - **`stable-audio-open-1.0`** (`provider: "comfyui"`, `model: "stable-audio-open-1.0"`): sound effects (SE) and ambient soundscapes (BGS).
+3. **Mandatory post-processing chain**: `generation (comfyui audio model)` -> `audioPostProcess` -> `outputAudio`. `audioPostProcess` (Rust backend) must trim silence (`autoTrimSilence`), apply clean fades (`fadeInMs` / `fadeOutMs`) so loops and SEs do not click at boundaries, and normalize loudness (`normalizeLoudness` with `targetLufs` & `truePeakDb`): BGM `-14 LUFS`, BGS `-18 LUFS`, SE / ME `-12 LUFS`, true peak `-1.0 dBTP`. Add `audioCompress` before `outputAudio` only when MP3 output is required. Author the whole graph atomically with `canvas.applyGraphSpec` (never one node at a time).
+4. **Landing**: set the `outputAudio` node `label` to the desired destination basename, resolve `targetId` via `canvas.landingTargets`, and call `canvas.landOutput({ nodeId, targetId, commit: true })` to land files into `RMProject/Audio/BGM`, `BGS`, `ME`, or `SE`.
+5. **Cohesive Canvas Set grouping**: keep all related audio tracks in one Canvas Set (e.g. a scene's BGM + BGS + interaction SEs) instead of scattering single-track sets; follow the playground / promote / cleanup discipline from Section 2.
+6. **Human listening approval gate**: audio candidates require user listening approval before landing — never fabricate approval. Report objective facts (duration, measured loudness, loop/click check) and stop for listening review.
+7. **Handoff**: report the landed `RMProject/Audio/...` paths plus loudness/duration notes for every track.
+
+## 9. Handoff Receipt
+
+Deliver to PM: Canvas Set/node IDs, job IDs, candidate `variantId`, objective 5-point self-check observations (no subjective "good/pass" verdicts), `verify.pixelCompliance` / `scaleSpec` gate results, landed file paths (`RMProject/Graphics/...`, `.tileset.json` sidecars, the layered `.psd` path, and the transparent foreground occlusion PNG path or an explicit "no character-behind-prop occlusion" note), the Section 3 recomposition check result (flattened PNG vs recomposited layers), tileset slot bindings, verified 32px scale notes, audio deliverables' landed `RMProject/Audio/{BGM,BGS,ME,SE}/...` paths with loudness/duration notes (measured LUFS/dBTP, track length, loop/click check), and any pending user approvals.
