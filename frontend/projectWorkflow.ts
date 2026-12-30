@@ -474,14 +474,16 @@ export async function prepareRmvaProject(context: ProjectSaveContext): Promise<P
   }
   const active = [...RMVA_DATABASE_FILES.map((file) => file.path.slice(5)), 'MapInfos.rvdata2', ...maps.map((map) => map.fileName)];
   if (state.hashes['Scripts.rvdata2'] && !await exists(joinPaths(rmvaScriptDirectory(context.project), 'scripts.config.json'))) active.push('Scripts.rvdata2');
-  for (const file of active) {
-    const hash = state.hashes[file];
-    if (!hash) continue;
-    const path = joinPaths(nativeRoot, 'Data', file);
-    if (!await exists(path) || await hashRmvaBytes(await readFile(path)) !== hash) {
-      throw new Error(`RMVA native data changed outside Medot: ${path}. Reimport the game into a new Medot project before saving.`);
-    }
-  }
+  await Promise.all(
+    active.map(async (file) => {
+      const hash = state.hashes[file];
+      if (!hash) return;
+      const path = joinPaths(nativeRoot, 'Data', file);
+      if (!await exists(path) || await hashRmvaBytes(await readFile(path)) !== hash) {
+        throw new Error(`RMVA native data changed outside Medot: ${path}. Reimport the game into a new Medot project before saving.`);
+      }
+    })
+  );
   return { state, stateHash, nativeRoot, maps, database, originalGraphs, databaseSeedOrigins };
 }
 
@@ -518,7 +520,7 @@ export async function rmvaRunTargets(
       prepare: async () => {
         // Only an initialized script workspace takes ownership of the native archive.
         if (await exists(joinPaths(rmvaScriptDirectory(project), 'scripts.config.json'))) {
-          await packRmvaScriptDirectory(project);
+          await packRmvaScriptDirectory(project, undefined, undefined, { skipIfUpToDate: true });
         }
         if (runtime.sourceExecutable !== null) await stageRmvaNativeRuntime(project, nativeRoot);
       },
@@ -529,7 +531,7 @@ export async function rmvaRunTargets(
     const runtimeExists = await exists(joinPaths(project.projectPath, 'project.godot'));
     targets.push({ id: 'rmva-godot', label: 'Godot (.NET / RGSS-Godot)', executable, args: ['--path', normalizePath(project.projectPath)], workingDirectory: project.projectPath,
       prepare: async () => {
-        await packRmvaScriptDirectory(project);
+        await packRmvaScriptDirectory(project, undefined, undefined, { skipIfUpToDate: true });
         if (!await exists(joinPaths(project.projectPath, '.godot', 'mono', 'temp', 'bin', 'Debug', 'RGSS-Godot.dll'))) {
           await scaffoldRmvaGodot(project.projectPath, project);
         }
